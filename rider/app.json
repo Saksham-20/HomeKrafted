@@ -1,0 +1,94 @@
+{
+  "expo": {
+    "name": "Homekrafted Rider",
+    "slug": "homekrafted-rider",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "scheme": "hkrider",
+    "userInterfaceStyle": "light",
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "icon": "./assets/icon.png",
+    "ios": {
+      "bundleIdentifier": "in.homekrafted.rider",
+      "supportsTablet": false,
+      "infoPlist": {
+        "NSLocationWhenInUseUsageDescription": "Homekrafted Rider uses your location while you are on duty so nearby orders can find you and so buyers can see your ETA.",
+        "NSLocationAlwaysAndWhenInUseUsageDescription": "Homekrafted Rider uses your location while you are online — including when the app is in the background mid-delivery — so orders can find you and buyers can see your ETA. It stops the moment you go offline."
+      }
+    },
+    "android": {
+      "package": "in.homekrafted.rider",
+      "permissions": [
+        "ACCESS_FINE_LOCATION",
+        "ACCESS_COARSE_LOCATION",
+        "ACCESS_BACKGROUND_LOCATION",
+        "FOREGROUND_SERVICE",
+        "FOREGROUND_SERVICE_LOCATION",
+        "CAMERA",
+        "POST_NOTIFICATIONS",
+        "WAKE_LOCK"
+      ],
+      "blockedPermissions": [
+        "READ_MEDIA_IMAGES",
+        "READ_EXTERNAL_STORAGE",
+        "RECORD_AUDIO"
+      ],
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png",
+        "backgroundColor": "#F4F3F0"
+      }
+    },
+    "plugins": [
+      "expo-router",
+      "expo-secure-store",
+      "expo-status-bar",
+      "expo-font",
+      [
+        "expo-location",
+        {
+          "locationAlwaysAndWhenInUsePermission": "Homekrafted Rider uses your location while you are online — including in the background mid-delivery — so orders can find you and buyers can see your ETA. It stops the moment you go offline.",
+          "locationWhenInUsePermission": "Homekrafted Rider uses your location while you are online so nearby orders can find you.",
+          "isAndroidBackgroundLocationEnabled": true,
+          "isAndroidForegroundServiceEnabled": true
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": false,
+          "cameraPermission": "Homekrafted Rider uses the camera for delivery proof photos — pickup, drop and your documents. There is no gallery picker; a proof photo has to be taken, not chosen.",
+          "microphonePermission": false
+        }
+      ],
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "resizeMode": "contain",
+          "backgroundColor": "#F4F3F0"
+        }
+      ],
+      [
+        "expo-audio",
+        {
+          "microphonePermission": false,
+          "recordAudioAndroid": false,
+          "enableBackgroundPlayback": false
+        }
+      ],
+      "expo-notifications",
+      "expo-asset",
+      "expo-web-browser"
+    ],
+    "experiments": {
+      "typedRoutes": true
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    }
+  }
+}

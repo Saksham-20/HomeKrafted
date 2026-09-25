@@ -4,8 +4,10 @@ Own-fleet delivery for Chandigarh tricity. **Android first.** The website's
 "quick delivery for food orders" comes *after* this app works end to end.
 
 Status: **R1 (server), R5a (app shell + onboarding) built 2026-09-14; R2
-(server), R5b (duty, offers, job flow) and R3 (server, cash and payouts)
-built 2026-09-15; R4 and R5c next.** Every number marked *(placeholder)*
+(server), R5b (duty, offers, job flow), R3 (server, cash and payouts) and
+R5c (money, account, help) built 2026-09-15 — none of it committed or
+deployed. R4 next. §3a (H3 hexagon zones, D16–D18) is planned and unbuilt
+as of 2026-09-25; it supersedes D5.** Every number marked *(placeholder)*
 is a business decision, editable in admin settings, not a constant in
 code.
 
@@ -19,7 +21,7 @@ code.
 | D2 | `rider/` does **not** compile `client/lib` | The shared-code contract (`docs/APP.md` §4–5) exists for catalogue/cart code a rider never touches. The rider app has its own ~200-line API client. One less set of Metro aliases to break. |
 | D3 | New `UserRole.rider`; sign-in is **phone OTP** | Riders are phone-first. Same `/auth/otp` flow, same JWT, `@Roles('rider')` on every `/rider/*` controller. |
 | D4 | New `DeliveryJob`, **not** a `Consignment` with a new provider | Consignment is a carrier record fed by untrusted callbacks and is **gifts-only** (`courier-eligibility.ts`). A fleet job carries food, has OTPs, photos, a rider, cash and pay. Different object. |
-| D5 | **Zones are circles**, centre + radius, radius validated 3–10 km, default 6 | Aggregator advice: 5–7 km. Circles are cheap to evaluate and an admin can draw one by typing a centre. Polygons later if needed. |
+| D5 | ~~**Zones are circles**, centre + radius~~ — **superseded 2026-09-25 by D16**: a zone is a set of **H3 res-7 hexagons** | Circles were cheap to type and are wrong at the edges: two of them overlap (so `zoneFor` has to pick a winner) and three of them leave a gap that belongs to nobody. See §3a. The circle columns stay for the map default and the migration. |
 | D6 | Dispatch = **one offer at a time**, nearest eligible online rider in the job's zone, 45 s to accept *(placeholder)* | What Zomato/Swiggy do. Broadcasting to all riders creates a race, and losers learn to ignore pings. |
 | D7 | **Polling first, FCM next** | FCM needs a Firebase project (config, not code). Online riders poll `/rider/offers/current` every 5 s from a foreground service. FCM data-message ring is milestone R6. Full-screen intents are **not available** to delivery apps on Android 14+ (Play revokes it) — we use a high-importance channel with a custom ring sound instead. |
 | D8 | **COD cash is a ledger, never a counter** | `RiderCashEntry` rows (collected / deposit / payout deduction / adjustment); balance is computed from rows — same rule as rating aggregates (M15). |
@@ -30,6 +32,9 @@ code.
 | D13 | The chef's pickup address is shown to **the assigned rider only, only while the job is active** (accepted → picked up) | This is a deliberate **third** surface for `VendorProfile.pickup*` (CLAUDE.md M36b names two). A rider cannot collect without it. It disappears from the rider's history once picked up. |
 | D14 | Buyer phone is shown to the assigned rider only until delivered/failed. Call masking (Exotel/Knowlarity) in R6 | Riders must be able to call a customer who is not answering the door. Masking is a provider key. |
 | D15 | Photos are **camera-only** (no gallery) for proofs, re-encoded and EXIF-stripped server-side like every upload | A gallery pick is not proof of anything. GPS from the phone is sent as separate fields, not left in EXIF. |
+| D16 | **A zone is a named set of H3 cells at resolution 7**, not a circle (owner asked after reading about Uber's H3, 2026-09-25) | The grid tiles the tricity with no gaps and no overlap, membership is a pure function of a coordinate (no distance query), and neighbours are addressable — which is what makes "one cell outside the zone" a rankable state instead of a cliff. §3a is the whole design. |
+| D17 | **H3 stays on the server.** `h3-js` may not enter `client/lib`, `mobile/` or `rider/` | It is a 464 KB Emscripten build with no tree-shaking — importing one function ships all of it. The apps send `lat`/`lng` and the server answers with a **zone name**; nothing on a phone needs to know what a cell is. |
+| D18 | **Hexagons order and route supply. They never decide whether somebody may order** | M12's "location is never a gate" and M36's `servicedPincodePrefixes` rule, arriving by a third door. A buyer outside every zone still sees the whole catalogue; what they lose is fleet delivery, and the screen says so. |
 
 ---
 
@@ -212,6 +217,143 @@ column changes meaning.
 
 ---
 
+## 3a. Zones are H3 hexagons (plan, 2026-09-25 — not built)
+
+The owner asked whether Uber's H3 grid can replace the circles. It can, and
+it should, but **not by making a hexagon the zone** — by making a hexagon
+the *tile* a zone is painted out of. The named zone stays exactly what it is
+today: the thing a rider picks, an admin staffs, and a payout is reported
+against. Only its geometry changes.
+
+### Why the circles have to go
+
+`zoneFor` (`server/src/rider/zones.ts`) tests a point against every circle
+and, when several contain it, picks the nearest centre. Two failures follow
+from the shape, not from the code:
+
+- **Overlap needs a tie-break, and the tie-break is arbitrary.** A kitchen
+  700 m inside Zone A and 900 m inside Zone B is filed under A because its
+  centre happens to be closer, which is not an operational decision anybody
+  made.
+- **Three circles always leave a gap.** A pickup in one is unzoned, and
+  `DispatchService.isZoneEligible` then **fails open** — `if (!job.zoneId)
+  return true`, deliberately, so the job is not stuck — so a gap silently
+  turns a zoned city into an unzoned one for that order.
+
+A hex grid has neither property: every point on earth is in exactly one cell
+at a given resolution, and a cell belongs to at most one zone.
+
+### The resolutions, and why these two
+
+H3 is hierarchical, so a fine cell rolls up to a coarse parent
+(`cellToParent`) and one stored value serves both readings.
+
+| Res | Avg area | Avg edge | What it is here |
+|---|---|---|---|
+| 6 | 36.13 km² | 3.72 km | ~one whole zone in one cell — too coarse to draw a boundary anywhere |
+| **7** | **5.16 km²** | **1.41 km** | **the zone tile.** 6–8 of them ≈ 31–41 km², which is the 5–7 km-wide area the local aggregator advised; the tricity is ~60 cells, a set an admin can actually curate |
+| 8 | 0.74 km² | 0.53 km | finer edges (one side of a highway), but ~400 cells to paint for the same city |
+| **9** | **0.11 km²** | **0.20 km** | **the demand bucket** — heatmaps, and later surge, per ~380 m across |
+
+`ZONE_RESOLUTION = 7` and `DEMAND_RESOLUTION = 9` live in one module. They
+are **stored constants, not tunables**: changing either invalidates every
+cell already written, so it is a data migration with a backfill, never an
+edit to a number.
+
+### What it buys beyond tidiness
+
+- **Membership becomes arithmetic.** `latLngToCell(lat, lng, 7)` is a pure
+  function (~430k ops/s) plus a map lookup — no per-candidate distance pass
+  over every zone on every dispatch tick.
+- **A soft edge instead of a cliff.** `gridDisk(jobCell, 1)` names the six
+  neighbouring cells, so a rider just outside the zone becomes *eligible and
+  ranked lower* rather than invisible. That is the current rule's worst
+  behaviour: a rider 200 m outside a circle loses an order to one 6 km away
+  inside it.
+- **Demand is countable without inventing a grid.** `GROUP BY` the res-9
+  cell on `DeliveryJob`/`RiderLocationPing` and the heatmap, the "busy
+  areas" screen and any future surge all read the same key. Uber's own use
+  of H3 is exactly this — supply and demand measured per hexagon — and
+  their reason for rejecting postal polygons applies to our sectors too:
+  odd shapes and sizes that change for reasons unrelated to delivery.
+
+### Rules that are easy to undo by accident
+
+- **A cell id is a 15-character hex string, never a number.** An H3 index is
+  64 bits and a JS number holds 53 — `Number(bigint)` truncates silently and
+  the result is still a plausible-looking id. `h3-js` already returns
+  strings; store `Char(15)`, index it, and never parse it. No Postgres
+  extension: `h3-pg` is not installed on the box and must not become a
+  deploy prerequisite.
+- **A cell is plumbing, and no human-facing surface may show one.** Riders,
+  kitchens and admins see the zone's name. `8618b0c2fffffff` on a screen is
+  the `Vendor.type` mistake with worse ergonomics.
+- **Never hand-roll ring traversal.** Use `gridDisk`; `gridRingUnsafe` is
+  documented to return *silently wrong* results when a ring encircles one of
+  the 12 pentagons without touching it (uber/h3 #1241), and a silent wrong
+  answer in dispatch is a rider who never gets offers. H3's icosahedron is
+  oriented to put those pentagons in the ocean — **prove it for our grid
+  with a script rather than trusting the sentence**, since the whole cost of
+  being wrong lands on one city.
+- **Adjacency is not drivability.** Two cells sharing an edge can be a
+  4 km drive apart with the Sukhna choe or a railway between them. Hexagons
+  answer *which zone* and *how much demand*; the distance a rider is ranked
+  on stays haversine × `ROAD_FACTOR`. Don't let a k-ring become an ETA.
+- **Keep both eligibility tests.** Today a rider matches on their **home
+  zone** *or* their live position's zone; a home-zone match is what keeps
+  somebody eligible while their GPS is briefly stale or they are a street
+  outside. The hex version must keep both, or riders lose offers on a bad
+  fix.
+- **A zone's cell set can still have a hole even though the grid cannot.**
+  An unassigned cell must keep the current fail-open behaviour *and* be
+  visible: the despatch queue says "no zone covers this kitchen", because
+  the alternative is a quietly unzoned city nobody notices.
+- **Uniqueness is the feature.** One active zone per cell, enforced by a
+  unique constraint — that is what deletes the overlap tie-break. A second
+  zone claiming a cell is a **409 naming the zone that already holds it**
+  (the M43 rule).
+
+### Data model
+
+```
+DeliveryZoneCell   zoneId, cell Char(15)   @@unique([cell])  @@index([zoneId])
+DeliveryZone       keeps name/city/isActive; centerLat/centerLng/radiusKm stay
+                   as the map's default view and the migration source, and stop
+                   deciding anything
+Rider              + lastCell Char(15)?      (res 7, written with every ping)
+DeliveryJob        + pickupCell, dropCell Char(15)?   (res 7, snapshot at creation)
+RiderLocationPing  + cell Char(15)?          (res 9 — the demand bucket)
+```
+
+Nothing is backfilled beyond the migration's own derivation (M36's rule): a
+pre-R7 ping has no cell, which correctly reads as "we did not compute one".
+
+### Migration, and the way back
+
+1. **Derive, don't redraw.** For each existing zone, take the circle and
+   keep the res-7 cells whose centroid falls inside it (`polygonToCells` over
+   the circle, or `gridDisk` from the centre cell to `round(radiusKm /
+   1.41)` rings). A cell claimed by two circles goes to the nearer centre —
+   the old rule, applied **once**, at migration time, by a script whose
+   output an admin reviews, instead of on every dispatch tick forever.
+2. **Shadow first.** `RIDER_ZONES_H3` (off by default, the
+   `SHADOWFAX_ENABLED`/`RIDER_DISPATCH_ENABLED` shape). While off, compute
+   both answers on every tick and log the disagreements; flip it when the log
+   is boring. The old code path is deleted only after that.
+3. **The admin paints cells on a map.** `/admin/deliveries/zones` gets a
+   cell editor: click to add or remove, the zone's cells tinted, unclaimed
+   cells hollow, a warning listing cells no zone holds. `cellToBoundary`
+   gives the outline for a Leaflet/MapLibre layer — **no Google Maps key**,
+   and `images.remotePatterns` stays empty, so any tile source is a decision
+   with a licence attached (OSM's usage policy, or a static export).
+
+### What this does *not* change
+
+Buyer-side serviceability (kitchen radius, `servicedPincodePrefixes`, the
+pincode table), the `ROAD_FACTOR` distance ranking, pay, the cash ledger,
+every rider-app screen, and the app's own contract — a job still carries a
+zone **name**.
+
 ## 4. API surface
 
 All `/api/v1`. `/rider/*` is `@Roles('rider')` at the class (added to
@@ -295,6 +437,7 @@ action per screen, high contrast, works in Hindi/Punjabi.
 | **R4** | SOS, support tickets for riders, account deletion/data export requests, gig-worker CSV export, legal pages (`/rider/terms`, `/rider/privacy` on the website — Play needs public URLs) | R1 |
 | **R5** | Rider app: auth, onboarding, home/duty with background location, offers, job flow with camera, cash, earnings, account/settings, help/SOS, i18n (en/hi/pa) | R1–R4 APIs |
 | **R6** | FCM ring + heads-up channel, call masking, Razorpay UPI deposit, admin web screens polish, Play Store: listing, data-safety form, background-location declaration video, internal → closed testing (Play requires 12 testers × 14 days for new personal accounts) | R5 |
+| **R7** | **H3 zones (§3a):** `DeliveryZoneCell`, cell columns, `latLngToCell` membership + `gridDisk` spillover ranking, the derive-from-circles migration behind `RIDER_ZONES_H3`, the admin cell editor, demand buckets on pings and jobs | R2 (schedulable any time after R4; **before** any heatmap or surge work) |
 | **W1** | Website: quick delivery for food at checkout (zone check against kitchen + buyer), COD at checkout with a per-order cap, live rider status on order page, seller handover photo in portal | R6 |
 
 ---
@@ -339,6 +482,12 @@ changes.
 8. Google Play developer account: organisation account (needs D-U-N-S) — who owns it?
 9. Firebase project for push (R6) and Exotel/Knowlarity for call masking.
 10. Police verification: required at onboarding or within 30 days?
+11. **Zone shapes (§3a):** the migration derives cells from today's seven
+    circles, which nobody has checked against how riders actually move. Who
+    walks the tricity map once and says where a zone really ends — and is a
+    six-cell zone (~31 km²) the right size for one rider pool?
+12. A map basemap for the admin cell editor: MapLibre against OSM tiles
+    (usage policy applies), a paid tile key, or a committed static image?
 
 ---
 
@@ -353,6 +502,12 @@ changes.
 - Full-screen intent limits (Android 14) — https://source.android.com/docs/core/permissions/fsi-limits , https://support.google.com/googleplay/android-developer/answer/13392821
 - Social Security Code gig-worker obligations — https://www.indianhrm.com/guides/gig-workers-social-security-code , https://amlegals.com/platform-economy-under-scrutiny-analysing-social-security-compliance-for-gig-workers-in-india/
 - Karnataka Platform-Based Gig Workers Act 2025 — https://prsindia.org/bills/states/the-karnataka-platform-based-gig-workers-social-security-and-welfare-bill-2025
+- H3 cell statistics per resolution (areas, edge lengths, 12 pentagons) — https://h3geo.org/docs/core-library/restable/
+- Uber on why hexagons and not postal polygons, and surge measured per cell — https://www.uber.com/us/en/blog/h3/
+- `gridRing` silently wrong when a ring encircles a pentagon — https://github.com/uber/h3/issues/1241
+- H3 v4 API renames (`latLngToCell`, `gridDisk`, `polygonToCells`) and the Emscripten single-bundle build — https://github.com/uber/h3-js , https://www.npmjs.com/package/h3-js
+- H3 grid traversal (`gridDisk` vs the unsafe ring) — https://h3geo.org/docs/api/traversal/
+- Swiggy's serviceability resolved from an in-memory geohash index *(secondary source, unverified)* — https://www.bnxt.ai/blog/the-ultimate-guide-to-swiggys-real-time-order-allocation-system
 
 ---
 
@@ -737,3 +892,70 @@ radius; COD for those orders up to `rider.codOrderCap` (placeholder ₹1,500);
 seller "packed" creates the job automatically; order page shows rider
 status and the delivery OTP; seller portal gets the handover photo button.
 Courier (gifts) path unchanged.
+
+### R7 — H3 zones (server + admin web)
+
+Read §3a first; it is the design and the reasoning, and every rule in its
+"easy to undo by accident" list is a requirement. Scope is the geometry
+underneath zones — **no pay, cash, app-screen or buyer-side change**.
+
+**Server.**
+- `npm i h3-js` in `server/` only. Add `h3-js` to the banned-import list in
+  `client/lib/shared-boundary.spec.ts` (with the 464 KB reason, per D17) and
+  assert it appears in neither `mobile/package.json` nor `rider/package.json`
+  — a spec, not a comment, or the ban is decoration.
+- `src/rider/h3.ts`: `ZONE_RESOLUTION = 7`, `DEMAND_RESOLUTION = 9`,
+  `zoneCellFor(coords)`, `demandCellFor(coords)`, `neighbourCells(cell,
+  rings)`, `cellsForCircle(centre, radiusKm)`. Pure, no clock, no Prisma.
+  Wrap every `h3-js` call here so the library has exactly one import site.
+- One migration (`prisma migrate diff` against a scratch DB — never
+  `migrate dev` on the local `homekrafted` DB, which has diverged):
+  `DeliveryZoneCell` with `@@unique([cell])`, plus `Rider.lastCell`,
+  `DeliveryJob.pickupCell`/`dropCell`, `RiderLocationPing.cell`. Nothing
+  backfilled by the migration itself.
+- `zones.ts` gains `zoneForCell(cell, cellMap)` and keeps `zoneFor` until the
+  flag is deleted. `DispatchService`: rider eligible when their `lastCell`
+  or `homeZoneId` is in the job's zone (**keep both** tests), or within
+  `neighbourCells(job.pickupCell, settings.spilloverRings)`; an out-of-zone
+  neighbour sorts **after** every in-zone rider — extend `rankCandidates`
+  with a boolean `inZone` as the first sort key, ahead of distance, and pin
+  it with a hand-computed unit case.
+- New platform settings, through `RiderSettingsService`: `rider.spilloverRings`
+  (default **1**), and `RIDER_ZONES_H3` as an **env flag**, not a setting —
+  it selects a code path, not a business number.
+- Write `lastCell` in the location endpoint, `pickupCell`/`dropCell` in
+  `DeliveryJobsService.createForOrder`, `cell` on every accepted ping.
+- `prisma/backfill-zone-cells.ts`: derives each zone's cells from its circle,
+  prints the set and every contested cell with the winner, `--apply` to
+  write. Read-only by default. It is operator-run, like
+  `migrate-to-markup-prices.ts`, and its header says so.
+- Shadow mode: while `RIDER_ZONES_H3` is off, compute both zone answers per
+  tick and `logger.warn` only on disagreement (job id, both zone names).
+
+**Admin web.** `/admin/deliveries/zones` — the portal kit, a cell editor over
+a map: a zone's cells tinted from `cellToBoundary`, unclaimed cells hollow, a
+"cells no zone covers" list, click to add/remove, `SaveBar` with
+`isDirty`, a 409 rendered as "that cell is already in ‹zone›". Tiles: MapLibre
++ an OSM-policy-compliant source, or a committed static basemap — **decide and
+write down which**, and don't add a Google Maps key.
+
+**Tests.** Unit: `zoneCellFor` stability (a known Chandigarh coordinate →
+a fixed cell), `cellsForCircle` covering a 6 km circle in the expected ring
+count, `zoneForCell` on a hole returning null, the in-zone-before-distance
+ranking, spillover with `rings: 0` behaving exactly like today. E2E
+(`rider-zones-h3.e2e-spec.ts`): two zones sharing a border, a rider one cell
+outside getting the offer only when nobody inside is available; a pickup in an
+unclaimed cell still dispatching (fail-open) and appearing in the admin
+"uncovered" list; a second zone claiming a held cell → 409 naming the first.
+Plus the pentagon check as a **script**, not a test — run `gridDisk` over
+every tricity cell once and record in the changelog that no pentagon is
+within two rings.
+
+**DoD.** `cd server && npm run typecheck && npm run lint:check && npx jest
+test/unit`; the rider e2e specs (onboarding, deliveries, cash, zones) green on
+the scratch DB; drift check clean but for the known `Product.allergens` line;
+`cd client && npm run build`; docs updated (`docs/API.md`,
+`docs/DATA-MODEL.md`, `docs/DEPLOY.md` for `RIDER_ZONES_H3` + the backfill
+script, `CHANGELOG.md`, and **`CLAUDE.md`'s Rider fleet section** — D5 is
+superseded and the file still says circles). Report: the derived cell set per
+seeded zone, every disagreement shadow mode logged, and the map tile decision.
