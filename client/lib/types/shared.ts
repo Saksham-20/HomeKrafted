@@ -103,7 +103,8 @@ export type AdminScope =
   | "finance"
   | "users"
   | "settings"
-  | "analytics";
+  | "analytics"
+  | "riders";
 
 export interface Address {
   id: ID;
@@ -249,6 +250,14 @@ export interface SupportTicket {
   channel: SupportChannel;
   status: SupportTicketStatus;
   orderRef?: string;
+  /**
+   * What a rider's ticket is about (R4) — one of the server's closed list, e.g.
+   * `payout` or `safety_accident`. `null` on every other ticket: the server
+   * stores it for a rider only, so its presence also means a rider wrote it.
+   * Optional because an older server omits it. Read it through
+   * `lib/support/ticket-category.ts`.
+   */
+  category?: string | null;
   createdAt: ISODateString;
   updatedAt: ISODateString;
   messages: SupportMessage[];

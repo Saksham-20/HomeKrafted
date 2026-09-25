@@ -8,15 +8,20 @@ import clsx from "clsx";
 import {
   Banknote,
   BarChart3,
+  Bike,
   Building2,
   Flame,
   FolderOpen,
+  HandCoins,
   LayoutGrid,
   LifeBuoy,
   LogOut,
+  MapPin,
   Package,
+  Route,
   ScrollText,
   ShoppingBag,
+  Siren,
   SlidersHorizontal,
   Store,
   Truck,
@@ -37,19 +42,35 @@ import styles from "./AdminShell.module.css";
  * "Wallet" between "Catalog" and "Payouts", "Audit" under "Analytics" —
  * gave a new admin nothing to read a label against.
  */
-type AdminNavGroup = "Overview" | "People" | "Orders & money" | "Catalogue" | "Inbox" | "System";
+type AdminNavGroup =
+  | "Overview"
+  | "People"
+  | "Orders & money"
+  | "Fleet"
+  | "Catalogue"
+  | "Inbox"
+  | "System";
 
 const NAV_GROUPS: AdminNavGroup[] = [
   "Overview",
   "People",
   "Orders & money",
+  "Fleet",
   "Catalogue",
   "Inbox",
   "System",
 ];
 
 /** Which queue count from `getAdminDashboard().attention` badges a nav item. */
-type QueueKey = "applications" | "listings" | "support" | "payouts" | "corporate";
+type QueueKey =
+  | "applications"
+  | "listings"
+  | "support"
+  | "payouts"
+  | "corporate"
+  | "riders"
+  | "sos"
+  | "deposits";
 
 interface AdminNavItem {
   label: string;
@@ -85,6 +106,17 @@ const NAV: AdminNavItem[] = [
   { label: "Catalog", href: "/admin/catalog", icon: Package, group: "Catalogue", scope: "catalog", queue: "listings" },
   { label: "Collections", href: "/admin/collections", icon: FolderOpen, group: "Catalogue", scope: "catalog" },
   { label: "Bestsellers & Trending", href: "/admin/collections/curations", icon: Flame, group: "Catalogue", scope: "catalog" },
+  // R4 — Homekrafted's own riders. Zones live at `/admin/zones`, not
+  // `/admin/deliveries/zones`: the nav highlights by prefix, so a nested
+  // path would light "Deliveries" and "Zones" together.
+  { label: "Riders", href: "/admin/riders", icon: Bike, group: "Fleet", scope: "riders", queue: "riders" },
+  { label: "Rider deliveries", href: "/admin/deliveries", icon: Route, group: "Fleet", scope: "riders" },
+  { label: "Zones", href: "/admin/zones", icon: MapPin, group: "Fleet", scope: "riders" },
+  { label: "SOS alerts", href: "/admin/sos", icon: Siren, group: "Fleet", scope: "riders", queue: "sos" },
+  // Both move money, so both are `finance` — a `riders`-only sub-admin can
+  // review a rider's documents and cannot mark a deposit verified.
+  { label: "Rider deposits", href: "/admin/rider-deposits", icon: HandCoins, group: "Fleet", scope: "finance", queue: "deposits" },
+  { label: "Rider payouts", href: "/admin/rider-payouts", icon: Banknote, group: "Fleet", scope: "finance" },
   // M15 — customers had been filing tickets since M7b with nothing on the
   // platform able to read them.
   { label: "Support", href: "/admin/support", icon: LifeBuoy, group: "Inbox", scope: "support", queue: "support" },
@@ -110,6 +142,9 @@ function queueCounts(snapshot: AdminDashboardSnapshot | undefined): Record<Queue
     support: a?.supportWaiting ?? 0,
     payouts: a?.payoutRequests ?? 0,
     corporate: a?.corporateNew ?? 0,
+    riders: a?.ridersUnderReview ?? 0,
+    sos: a?.sosOpen ?? 0,
+    deposits: a?.riderDepositsPending ?? 0,
   };
 }
 

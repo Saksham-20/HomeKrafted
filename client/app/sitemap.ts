@@ -2,6 +2,7 @@ import type { MetadataRoute } from "next";
 import { getCategories, getCollections, getOccasions, getProducts, getVendors } from "@/lib/api";
 import { absoluteUrl } from "@/lib/seo";
 import { POLICY_DOCS } from "@/lib/policies";
+import { RIDER_HOME_PATH, RIDER_PUBLIC_PATHS } from "@/lib/rider-legal";
 
 /**
  * `/sitemap.xml` (M15) — there wasn't one, so every product and every
@@ -48,6 +49,16 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       lastModified: now,
       changeFrequency: "yearly" as const,
       priority: doc.path === "/refunds" || doc.path === "/cancellation-returns" ? 0.4 : 0.3,
+    })),
+    // The rider recruitment page and the two rider documents (R4). Indexable
+    // on purpose, and not from `POLICY_DOCS`: those two are our own drafts
+    // pending legal review, kept out of the client's registry (and so out of
+    // the footer) — Play's listing still needs public URLs for them.
+    ...RIDER_PUBLIC_PATHS.map((path) => ({
+      url: absoluteUrl(path),
+      lastModified: now,
+      changeFrequency: (path === RIDER_HOME_PATH ? "monthly" : "yearly") as "monthly" | "yearly",
+      priority: path === RIDER_HOME_PATH ? 0.5 : 0.3,
     })),
     // The human-readable sitemap page — not this file's `/sitemap.xml`.
     { url: absoluteUrl("/sitemap"), lastModified: now, changeFrequency: "yearly", priority: 0.2 },

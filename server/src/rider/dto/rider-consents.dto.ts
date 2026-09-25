@@ -11,10 +11,11 @@ import { BooleanField } from '../../common/decorators/boolean-field.decorator';
  *
  * `agreementVersion`/`privacyVersion` double as the accept: sending a
  * version **is** accepting it, which is why there is no separate
- * `agreement: true` boolean next to it. R4 pins these against fixed
- * `RIDER_AGREEMENT_VERSION`/`RIDER_PRIVACY_VERSION` constants once
- * `docs/RIDER-APP.md §7`'s drafts exist; R1 accepts whatever version
- * string the caller sends and records it as-is.
+ * `agreement: true` boolean next to it. Since R4 both are pinned to the
+ * current `RIDER_AGREEMENT_VERSION`/`RIDER_PRIVACY_VERSION`
+ * (`legal-versions.ts`): the service answers 400, with a sentence, for any
+ * other string, so an acceptance can only ever record a published text.
+ * `GET /rider/legal` is where an app learns what the current values are.
  */
 export class RiderConsentsDto {
   @IsOptional() @IsString() @MaxLength(20) agreementVersion?: string;

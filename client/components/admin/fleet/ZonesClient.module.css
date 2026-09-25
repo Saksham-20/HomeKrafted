@@ -1,0 +1,116 @@
+.list {
+  list-style: none;
+  margin: 0 0 var(--hk-s5);
+  padding: 0;
+  display: grid;
+  gap: var(--hk-s3);
+}
+
+.row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--hk-s4);
+}
+
+.rowMain {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 4px;
+}
+
+.name {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--hk-s2);
+  font-family: var(--hk-font-display);
+  font-size: 17px;
+  font-weight: 600;
+  color: var(--hk-ink);
+}
+
+.meta {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--hk-muted);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--hk-s2);
+  flex-shrink: 0;
+}
+
+/* The inline "are you sure" — where a window.confirm was. */
+.confirm {
+  margin-top: var(--hk-s3);
+  padding-top: var(--hk-s3);
+  border-top: 1px solid var(--hk-divider);
+  display: grid;
+  gap: var(--hk-s3);
+}
+
+.confirmText {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--hk-ink);
+  max-width: 70ch;
+}
+
+.confirmText:focus-visible {
+  outline: 2px solid var(--hk-focus-ring, var(--hk-pine));
+  outline-offset: 2px;
+  border-radius: var(--hk-r-sm);
+}
+
+.rowError {
+  margin: 0;
+  font-size: 14px;
+  color: var(--hk-terracotta-text);
+}
+
+.explainer {
+  display: grid;
+  gap: var(--hk-s3);
+}
+
+.explainerTitle {
+  margin: 0;
+  font-family: var(--hk-font-display);
+  font-size: 17px;
+  font-weight: 600;
+  color: var(--hk-ink);
+}
+
+.rules {
+  margin: 0;
+  padding-left: 1.2em;
+  display: grid;
+  gap: 6px;
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--hk-ink-2);
+  max-width: 72ch;
+}
+
+.note {
+  margin: 0;
+  font-size: 13px;
+  color: var(--hk-muted);
+}
+
+@media (max-width: 640px) {
+  .row {
+    flex-direction: column;
+  }
+
+  .actions {
+    width: 100%;
+  }
+}

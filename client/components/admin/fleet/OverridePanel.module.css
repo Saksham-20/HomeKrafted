@@ -1,0 +1,84 @@
+/* The cash answer on "Mark as delivered". Same recipe as the reassign picker's radios (ReassignPanel.module.css). */
+.choices {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.legend {
+  padding: 0;
+  margin-bottom: 6px;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--hk-ink);
+}
+
+.list {
+  display: grid;
+  border: 1px solid var(--hk-border);
+  border-radius: var(--hk-r-md);
+  background: var(--hk-surface);
+}
+
+.option {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--hk-s3);
+  min-height: 44px;
+  padding: 10px var(--hk-s3);
+  cursor: pointer;
+  border-bottom: 1px solid var(--hk-divider);
+}
+
+.option:last-child {
+  border-bottom: 0;
+}
+
+.option:has(input:checked) {
+  background: var(--hk-pine-tint);
+}
+
+.option:has(input:focus-visible) {
+  outline: 2px solid var(--hk-focus-ring, var(--hk-pine));
+  outline-offset: -2px;
+}
+
+.option:has(input:disabled) {
+  cursor: default;
+  color: var(--hk-muted);
+}
+
+.radio {
+  margin-top: 3px;
+  accent-color: var(--hk-pine);
+}
+
+.optionText {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.optionName {
+  font-size: 14.5px;
+  font-weight: 500;
+  color: var(--hk-ink);
+}
+
+.option:has(input:disabled) .optionName {
+  color: var(--hk-muted);
+}
+
+.optionMeta {
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--hk-muted);
+}
+
+/* Why the confirm button is still off — said, not only greyed. */
+.required {
+  margin: 6px 0 0;
+  font-size: 13px;
+  color: var(--hk-muted);
+}

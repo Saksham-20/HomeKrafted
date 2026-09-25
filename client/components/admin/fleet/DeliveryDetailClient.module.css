@@ -1,0 +1,166 @@
+.stack {
+  display: grid;
+  gap: var(--hk-s4);
+}
+
+.grid {
+  display: grid;
+  gap: var(--hk-s4);
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  align-items: start;
+}
+
+.card {
+  display: grid;
+  gap: var(--hk-s3);
+  min-width: 0;
+}
+
+.cardTitle {
+  margin: 0;
+  font-family: var(--hk-font-display);
+  font-size: 17px;
+  font-weight: 600;
+  color: var(--hk-ink);
+}
+
+.cardTitle:focus-visible {
+  outline: 2px solid var(--hk-focus-ring, var(--hk-pine));
+  outline-offset: 3px;
+  border-radius: var(--hk-r-sm);
+}
+
+.muted {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--hk-muted);
+}
+
+/* An always-present live region is a grid item; while it is empty it must not
+   add a gap of its own under the card's title. */
+.live:empty {
+  margin-top: calc(-1 * var(--hk-s3));
+}
+
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--hk-s2);
+}
+
+.facts {
+  margin: 0;
+  display: grid;
+  grid-template-columns: minmax(96px, max-content) 1fr;
+  gap: 8px var(--hk-s4);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.facts dt {
+  color: var(--hk-muted);
+}
+
+.facts dd {
+  margin: 0;
+  min-width: 0;
+  color: var(--hk-ink);
+  overflow-wrap: anywhere;
+}
+
+.link {
+  color: var(--hk-pine);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.link:focus-visible {
+  outline: 2px solid var(--hk-focus-ring, var(--hk-pine));
+  outline-offset: 2px;
+  border-radius: var(--hk-r-sm);
+}
+
+.code {
+  font-family: var(--hk-font-mono);
+  font-size: 18px;
+  letter-spacing: 0.18em;
+  color: var(--hk-ink);
+}
+
+.codeRow {
+  display: flex;
+  align-items: center;
+  gap: var(--hk-s3);
+  flex-wrap: wrap;
+}
+
+.timeline {
+  list-style: none;
+  margin: 0;
+  padding: 0 0 0 var(--hk-s4);
+  border-left: 2px solid var(--hk-border);
+  display: grid;
+  gap: var(--hk-s3);
+}
+
+.event {
+  position: relative;
+  display: grid;
+  gap: 2px;
+}
+
+.event::before {
+  content: "";
+  position: absolute;
+  left: calc(-1 * var(--hk-s4) - 6px);
+  top: 6px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--hk-surface);
+  border: 2px solid var(--hk-pine);
+}
+
+.eventLabel {
+  font-size: 14.5px;
+  font-weight: 500;
+  color: var(--hk-ink);
+}
+
+.eventWhen {
+  font-family: var(--hk-font-mono);
+  font-size: 12.5px;
+  color: var(--hk-muted);
+}
+
+.eventNote {
+  font-size: 13.5px;
+  color: var(--hk-muted);
+  overflow-wrap: anywhere;
+}
+
+.proofs {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+  font-size: 14px;
+  color: var(--hk-ink);
+}
+
+@media (max-width: 640px) {
+  .grid {
+    grid-template-columns: 1fr;
+  }
+
+  .facts {
+    grid-template-columns: 1fr;
+    gap: 2px;
+  }
+
+  .facts dd {
+    margin-bottom: 8px;
+  }
+}

@@ -19,7 +19,7 @@ place the Prisma model deviates from the literal TS shape). All ids are
 | `NotificationPreference` | one row per (user, category): sms/whatsapp/email/inapp booleans | belongs to `User` |
 | `Referral` | code, refereeName?, status (`pending`\|`joined`\|`rewarded`), rewardAmount? | belongs to referrer `User` |
 | `LoyaltyAccount` | tier (`bronze`\|`silver`\|`gold`\|`platinum`), points, lifetimePoints | belongs to `User` |
-| `SupportTicket` (+`SupportMessage`) | subject, channel (`chat`\|`call`\|`email`), status, messages[] | belongs to `User` |
+| `SupportTicket` (+`SupportMessage`) | subject, channel (`chat`\|`call`\|`email`), status, **category? (R4 — written for a rider's ticket only; see "Rider fleet")**, messages[] | belongs to `User` |
 | `CorporateInquiry` | companyName, contactName, estimatedQuantity, status | standalone (no user FK — inquiry may predate an account) |
 | `SellerApplication` (M7b; lifecycle extended M11a; **placement reworked M36**) | businessName, contactName, category (`maker`\|`baker`\|`artist`\|`other`), city, **`pincode`** (M36 — six digits, any Indian pincode; the field the form now asks and the reason supply is national), `area?` (**legacy** — the pre-M36 closed list of 21 tricity areas plus `"other"`, now nullable because the form stopped asking), description, status (`new`\|`reviewing`\|`waitlisted`\|`approved`\|`rejected`) | standalone (no user FK — an application may predate an account); `/admin/sellers`' approval queue treats every non-terminal status as "pending" — see notes below |
 
@@ -1029,7 +1029,7 @@ rather than as a declaration of nothing. **Nothing here publishes a pickup
 address** — the "geographic address" question went to counsel and the
 owner's interim answer is city + state only, so M36b stands untouched.
 
-## Rider fleet (R1/R2, docs/RIDER-APP.md)
+## Rider fleet (R1–R4, docs/RIDER-APP.md)
 
 Own-fleet delivery for the Chandigarh tricity. `UserRole.rider` and
 `AdminScope.riders` are new; every other enum and table below is new too.
@@ -1048,7 +1048,8 @@ those tables to work — no schema change needed for either.** `Rider`,
 `RiderDocument`, `DeliveryZone`, `DeliveryJob`, `DeliveryOffer`,
 `DeliveryProof` and `RiderLocationPing` (R2), then `RiderCashEntry`,
 `RiderDeposit` and `RiderPayout` (R3) all have real services and routes
-now. `RiderSosEvent` is still R4.
+now. R4 (safety, support, compliance) put `RiderSosEvent` to work and made three small
+schema changes in one migration — see "R4 — one migration, and what the rider tables now mean" below.
 
 - **`Rider` is 1:1 with `User`, the way `Seller` is** — a rider signs in
   through the same account system, and `role` flips `consumer -> rider` at
@@ -1072,7 +1073,8 @@ now. `RiderSosEvent` is still R4.
   the same rule as every other aggregate in this codebase (ratings,
   `followerCount`). R1's `GET /rider/me` already read it this way before
   anything wrote a row; R2 adds the first writer (`cod_collected` on
-  delivery) and R3 the rest (`deposit` on a verified `RiderDeposit`,
+  delivery — the rider's own `deliver`, or an admin's `override-deliver` when the
+  admin says the cash was collected; both write it in the flip's transaction) and R3 the rest (`deposit` on a verified `RiderDeposit`,
   `payout_deduction`/`adjustment` from the payout queue) — every one of
   them goes through `src/rider/cash-ledger.ts`, R3's single pure module
   for the sign convention and the dispatch/payout arithmetic built on it.
@@ -1139,8 +1141,10 @@ one auto-failed out from under a rider mid-delivery.
   mechanism (missing row → the brief's own default), deliberately a
   separate reader: these eight numbers (`basePay`, `perKm`, `freeKm`,
   `waitPerMin`, `freeWaitMin`, `arriveRadiusM`, `offerTimeoutSec`,
-  `unassignedAlertMin`) are dispatch internals, not yet exposed on the
-  general `/admin/settings` screen.
+  `unassignedAlertMin`) are dispatch internals, still with no admin screen
+  and no route (an operator changes one with SQL — DEPLOY.md, "Rider fleet"; `RiderSettingsService.get`
+  reads them on every use, so a change applies at once). The three *contact* keys (`rider.supportPhone`,
+  `rider.emergencyPhone`, `rider.companyUpiId`) are the exception: R4 put them on `/admin/settings`.
 - **`DeliveryOffer.riderId` is the only place a candidate is recorded
   before acceptance.** `DeliveryJob.riderId` stays `NULL` while
   `status = 'offered'` — it is written only inside the accept
@@ -1160,6 +1164,126 @@ one auto-failed out from under a rider mid-delivery.
   `RiderJobsService` and `AdminDeliveriesService` rather than kept twice.
   Same weakest-job and mixed-basket rules, same never-backwards rank
   table, same `void`-and-swallow on the buyer notification.
+
+### R4 — one migration, and what the rider tables now mean (2026-09-25)
+
+`20260925100000_rider_safety_support` is **additive: nothing backfilled, nothing
+dropped**, hand-written and confirmed with `npm run prisma:check-drift` ("No difference
+detected"). Its three changes:
+
+- **`RiderSosEvent.lat` / `.lng` are nullable.** A rider in trouble is not made to wait for
+  a fix, and NULL means "no position" — never `0,0`, a real place in the Gulf of Guinea that
+  would put a marker on the admin's map and read as an answer. A new alert takes the position
+  the rider sent (a finite pair inside the real ranges and not exactly `0,0`; half a pair is
+  dropped, not refused), else their newest ping if it is under 15 minutes old, else NULL. A
+  repeat press refreshes it: a position sent now replaces the stored one, a ping only ever
+  fills a blank. Loosening `NOT NULL` cannot fail on live rows, and every existing row keeps
+  its coordinates.
+- **`RiderSosEvent.acknowledgedById` / `.acknowledgedAt`**, beside `resolvedById` /
+  `resolvedAt`: the admin who sees an alert is often not the one who closes it. Two FKs to
+  `User` from one table need names, so the relations are `RiderSosAcknowledgedBy` and
+  `RiderSosResolvedBy`; both are `ON DELETE SET NULL` (deleting an admin must not delete a
+  safety record). `status` runs `open → acknowledged → resolved`, and **`resolve` accepts
+  `open` too**, so a resolved alert can have `acknowledgedAt` NULL. `note` is the closing note
+  (1–1000 characters), written only at resolve. `riderId` is `ON DELETE CASCADE` like every
+  rider child table; nothing hard-deletes a `User` or a `Rider` today, so no SOS record has
+  ever been removed.
+- **`SupportTicket.category TEXT NULL`.** The closed set — `payout`, `cash_deposit`,
+  `order_problem`, `app_problem`, `safety_accident`, `account_documents`, `other`
+  (`RIDER_SUPPORT_CATEGORIES`, `support/dto/create-support-ticket.dto.ts`) — is checked at the
+  DTO, **not by an enum**, so adding a category is a code change and no migration. It is
+  written **only when the caller is a rider**: a well-formed value from anyone else is
+  accepted and dropped (a shared client that always sends it must not start failing), a value
+  outside the list is a 400 for everyone. So NULL is what every pre-R4 ticket and every
+  shopper's or HomeKrafter's ticket holds, and **a present value also means "a rider wrote it"**
+  — the admin queue reads it that way, which makes a rider ticket filed with no category
+  indistinguishable from a shopper's. `safety_accident` is a routing tag and not a substitute
+  for SOS: a ticket is read on the desk's schedule.
+
+The three compliance columns R1 already put on `Rider` needed no migration; what they mean is
+decided by the code that writes them:
+
+- **`deletionRequestedAt`** is set once by `POST /rider/me/deletion-request` (a guarded
+  `updateMany … WHERE deletionRequestedAt IS NULL`, so two taps cannot stamp two instants) and
+  **stays after an admin deactivates the rider**, as the record that it was asked. Only the
+  rider's own cancel clears it, and that is refused once `status = 'deactivated'`. It is a
+  *request*, not an erasure — **nothing is deleted or anonymised** (below). While it is set the
+  rider is offline, cannot go online, is not offered work, cannot accept an offer already in
+  their hands, cannot be the target of a reassign, and their location batches are dropped
+  (`accepted: 0`, nothing stored, not even the last-known position). The server holds that
+  door shut; a hidden button would not.
+- **`exitedAt`** is stamped by `deactivate` when the rider was ever approved (`approvedAt`
+  set). It stays NULL for an applicant who was closed only because they asked: they were never
+  onboarded, so there is nothing to report as an exit. It is the gig-worker registry's exit date.
+- **`govRegisteredAt`** is **one timestamp per rider, not per event**, stamped by
+  `POST /admin/riders/:id/gov-registered` — an operator's note that they uploaded the registry
+  CSV by hand. It records; it reports nothing (there is no registry API). 409 when already set
+  or the rider was never approved. Two things follow from "per rider": the CSV's `reported_on`
+  reads it for the onboarding row *and* the exit row, so a rider stamped at onboarding shows that
+  date against a later exit too and the exit cannot be recorded as reported separately; and the
+  admin screen offers the button only while the rider is `approved`, so a rider deactivated
+  before being marked cannot be marked from the panel although the API would allow it.
+- **`deliveredCount` is recomputed, never incremented.** `recomputeDeliveredCount`
+  (`rider-stats.ts`) sets it to the count of that rider's `delivered` `DeliveryJob` rows, after
+  each path that delivers a job (`RiderJobsService.deliver`, `AdminDeliveriesService.overrideDeliver`).
+  It had readers (Home's "All-time deliveries", the admin list, the export) and no writer until R4,
+  so every rider read 0. Nothing is backfilled: a rider's count corrects itself the next time one
+  of their jobs is delivered.
+
+- **`RiderPayout.periodStart` / `.periodEnd` are labels, not the window that was counted.** They
+  hold the two instants the request's ISO-8601 strings parsed to (a bare `2026-09-14` is
+  `2026-09-14T00:00:00.000Z`; the admin panel sends `<from>T00:00:00.000Z` and
+  `<to>T23:59:59.999Z`), and the API returns them as `YYYY-MM-DD`, the UTC date of the stored
+  instant. The deliveries paid are the `delivered` ones inside `payoutDeliveredAtWindow`
+  (`earnings-range.ts`): when both ends are whole UTC days — a bare date, a UTC midnight start, a
+  `…23:59:59.999Z` end — their dates name **whole IST days, the last one included**, the same days
+  the rider's own Earnings screen counts, so the payout and the app show one figure for one week;
+  any other pair of instants is taken exactly, `to` inclusive. Rules that ride on that:
+  - *The period must be over* — its last IST day is before today, because a delivery made later
+    today would belong to no payout (the next period starts tomorrow).
+  - *No day is paid twice.* A rider with a `pending` or `paid` payout covering any of the IST days
+    is skipped as `overlaps_existing`, compared by `storedPayoutWindow` from the stored labels (a
+    stored end at exactly a UTC midnight reads as the whole day it names, which errs toward
+    refusing more, never toward paying a day twice). The unique key
+    `(riderId, periodStart, periodEnd)` is on the **stored instants**, so the same week spelled two
+    ways is two keys; the overlap check is what stops it.
+  - *Generation is serialised per rider* (`FOR UPDATE` on the `Rider` row, in id order).
+  - **A `rejected` payout claims no days**, so a different overlapping period is allowed, **but its
+    exact key stays taken**: that week can never be regenerated as that same period
+    (`already_generated`). Lifting it needs a schema change and is an owner decision, not built.
+  - **A payout is cut for anyone who has ridden** — `approved`, `suspended` or `deactivated`
+    (`RIDDEN_STATUSES`) — because it is settled for the days worked, not for who the rider is
+    today. It lands `pending`, where finance can still reject it (which reverses the deduction).
+
+- **What the retention purge deletes: one table.** `RiderLocationRetentionService` removes
+  `RiderLocationPing` rows whose `recordedAt` is **strictly older than 30 days**
+  (`PING_RETENTION_DAYS`, the figure the rider privacy text prints; a spec ties the two — a ping
+  exactly 30 days old stays), hourly, the first run ten minutes after boot, on **its own timer and
+  independent of `RIDER_DISPATCH_ENABLED`**. It used to ride the dispatch tick, which is off on every
+  box until riders are live, so pings were kept for ever while the policy promised 30 days. It is one
+  unbatched `deleteMany` on an indexed column; batch it if the table ever holds millions of rows. **It
+  touches nothing else:** not `Rider.lastLat` / `lastLng` / `lastLocationAt` (the current fix), not the
+  coordinates on an SOS or a `DeliveryProof`, not the proof rows or their files, not a `DeliveryJob`'s
+  pickup/drop snapshot, and not a KYC file (only a re-upload removes the previous one).
+- **Nothing deletes or anonymises a rider, and nothing is scheduled to.** `deactivate` is a status
+  change, and the ping purge above is the only automatic deletion in the fleet. Statutory retention
+  (KYC for the engagement plus the legal period; proofs — `docs/RIDER-APP.md` §7 proposes 180 days)
+  needs a lawyer's answer before any row is erased. **The 180-day proof figure is not enforced and is
+  deliberately not printed in the rider privacy text**: no job removes a `DeliveryProof`. Those photos
+  go through the *public* upload pipeline (`purpose: 'delivery'`, under `UPLOAD_DIR`, served by nginx),
+  so anybody holding a proof's URL can open the file. The URL appears in exactly one response — the
+  admin delivery detail (`proofs[].url`); no buyer or kitchen response carries it — unlike a KYC photo,
+  which lives in `RIDER_KYC_DIR` and is streamed only to an admin, audited and `no-store`.
+- **Aadhaar photographs are not masked server-side.** D12's "never a full number" holds for the typed
+  field (`aadhaarLast4`); the image is only sniffed, stripped of metadata and re-encoded. The rider is
+  asked to cover the first 8 digits, the reviewer is told to reject a card that shows more, and whether
+  the image should be collected at all is counsel's call.
+- **The export copies named fields and cannot serialise a column it was never handed.**
+  `GET /rider/me/export` (`rider-export.mapper.ts`) takes narrow, explicit row types — no storage key,
+  no buyer or kitchen identity, no pickup address, no delivery code — and
+  `rider-export-privacy.spec.ts` fails the build if one appears in the mapper or the service's queries.
+  It carries the rider's own location (last-known fix, SOS and proof positions, and a *summary* of the
+  ping trail — a count and its span, never the points) and says inside the file what it leaves out.
 
 ## `Order.deliveryMode` (2026-09-17)
 

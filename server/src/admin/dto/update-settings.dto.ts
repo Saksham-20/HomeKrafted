@@ -94,4 +94,27 @@ export class UpdateSettingsDto {
   @IsString()
   @MaxLength(5)
   menuLockTime?: string;
+
+  /**
+   * The rider app's support number (R4) — E.164, or blank to remove it. The
+   * field is named like the `PlatformSetting` row it writes. Shape is
+   * checked in the service so the refusal can say what a good one looks
+   * like; the cap only stops an unbounded string reaching a settings row.
+   */
+  @IsOptional()
+  @IsString()
+  @MaxLength(40)
+  'rider.supportPhone'?: string;
+
+  /** The rider app's emergency number — E.164, or blank for the default (112). */
+  @IsOptional()
+  @IsString()
+  @MaxLength(40)
+  'rider.emergencyPhone'?: string;
+
+  /** The company UPI id riders deposit cash to — `name@bank`, or blank to remove it. */
+  @IsOptional()
+  @IsString()
+  @MaxLength(320)
+  'rider.companyUpiId'?: string;
 }

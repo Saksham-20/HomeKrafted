@@ -8,11 +8,12 @@ Two entirely different paths, and the difference matters.
 
 ---
 
-## 1. Direct sends — always email, preferences do not apply
+## 1. Direct sends — preferences do not apply (email, except the SOS alert)
 
 These bypass `NotificationPreference` on purpose: each one is either a
 credential or a legal/commercial document, and a person who has switched
 off "account" email still has to be able to get into their account.
+The last row is the exception in kind — a safety alert, not a credential — and it goes by more than email.
 
 | When | To | Code | Notes |
 |---|---|---|---|
@@ -21,6 +22,7 @@ off "account" email still has to be able to get into their account.
 | **Account created** with an email — register, `POST /auth/continue`, social | the new account | `auth/auth.service.ts#sendWelcomeEmail`, fired from `createUserWithAccounts` | Every signup route, because it hangs off the one place that mints a user. Never awaited: a mail outage must not fail a signup. A phone-OTP-only account has no address, so nothing is sent. |
 | **HomeKrafter application approved**, and **"resend invite"** | the applicant | `admin/seller-invite.service.ts#sendApprovalInvite` | Email **and** SMS. Carries the single-use, 7-day set-password link — never a password (a mailed password sits readable in an inbox forever and is the credential that can change payout details). The admin screen reports per-channel delivery and shows the link for hand-delivery when nothing landed. |
 | **Corporate quote sent** by an admin | the enquiry's contact | `admin/corporate.service.ts` | Total, validity date and a unique quote link. |
+| **A rider presses SOS** (`POST /rider/sos`, R4) | every admin who is not suspended and holds the `riders` scope (the 25 oldest accounts) | `rider/sos-notifier.service.ts#notifyAdmins`, called from `rider/rider-sos.service.ts#raise` | Direct although it is neither a credential nor a document: `NotificationPreference` is **never read**, because an admin who switched off "account" WhatsApp did not thereby ask not to hear that a rider is in danger. **First** an in-app inbox row per admin (`account`, `refType: riderSos`, `refId` the alert's id), written before the rider's request returns. **Then** email (shared shell, HTML and text, to admins with an address), SMS and WhatsApp (to admins with a phone), fired after the response and best effort: a channel with no provider key is a logged stub, a failure is logged and never thrown and stops no other channel, and the `RiderSosEvent` row is the record whatever happens. Free WhatsApp text reaches only an admin who messaged the business number in the last 24 hours, so until `WHATSAPP_SOS_TEMPLATE` is set **email and SMS are the reliable channels**. **Only the first press of a burst notifies:** a repeat while the rider's earlier alert is still `open` and under 10 minutes old refreshes its position and tells nobody — unless it arrives 15 seconds or more after the first and no inbox row exists for that alert (the first press reached nobody), in which case it tells again. An acknowledged alert absorbs nothing: the next press is a new emergency. An SOS that reaches nobody (no admin holds `riders`, or the lookup failed) is logged at `error` as `SOS <id> … reached NOBODY`. **Recipients are `riders`, not `support` as the R4 brief said** — an open owner decision; a support-only admin is neither paged nor able to open `/admin/sos`. |
 
 ## 2. `deliver()` — inbox row + the channels that recipient allows
 
@@ -66,6 +68,41 @@ received it.
 | When | Code | Category |
 |---|---|---|
 | A corporate or bulk enquiry is submitted | `corporate/corporate.service.ts#notifyAdmins` | `account` |
+| **A rider asks to close their account** (`POST /rider/me/deletion-request`, R4) — to every admin who is not suspended and holds `riders` (25 at most). Carries the rider's optional reason, which is stored nowhere else. **Once per rider per 24 hours**, however often they ask and take the ask back (recognised by an inbox row for that rider with this title in the last 24 hours; the request itself is recorded every time) | `rider/rider-deletion.service.ts#tellAdmins`, after the request commits; never throws | `account` |
+| **A delivery has had no rider for a while** — a job unassigned for `rider.unassignedAlertMin` (default 10) minutes with nobody to offer it to. Only while `RIDER_DISPATCH_ENABLED` is on, once per job **per API process** (an in-memory set: a restart forgets and can alert again), to every admin holding `riders` (suspended ones are not filtered out here, and there is no cap) | `rider/dispatch.service.ts#alertAdminsOfNoCandidate` | `account` |
+
+### Rider
+
+Everything a rider is told goes through `deliver()`, category `account`: their preferences apply, and
+WhatsApp + email + in-app are on by default. `refType` is `rider` (`riderDeposit` and `riderPayout` for
+money), and the email's button lands on `/account/notifications`, because `linkFor` knows no rider ref.
+Each is sent after the decision commits and never throws into the admin's action.
+
+| When | Code | Category |
+|---|---|---|
+| **A document is rejected in review** — "A document needs to be re-uploaded", with the reviewer's note verbatim (or "One of your documents was rejected — check the app for which one." when there is none). Approving a document sends nothing. `refId` is the document's id, not the rider's | `admin/riders/riders.service.ts#reviewDocument` | `account` |
+| **Application approved** — "You're approved to ride with Homekrafted" | `admin/riders/riders.service.ts#approve` | `account` |
+| **Application rejected** — "Your rider application needs another look", the admin's reason verbatim | `#reject` | `account` |
+| **Suspended** — "Your Homekrafted rider account has been suspended", the reason verbatim | `#suspend` | `account` |
+| **Reinstated** — "Your Homekrafted rider account is active again" | `#reinstate` | `account` |
+| **Account closed by an admin** (R4) — "Your Homekrafted rider account has been closed", the admin's reason verbatim. It is the only explanation the rider gets: the same action revokes their refresh tokens | `#deactivate` | `account` |
+| **Cash balance adjusted** — "Your cash balance was adjusted": "An admin added/removed ₹X to/from what you owe", then the admin's note | `#cashAdjustment` | `account` |
+| **A cash deposit is verified** — "Your deposit was verified", the amount "has been taken off your cash balance" | `admin/riders/deposits.service.ts#verify` | `account` |
+| **A cash deposit is rejected** — "Your deposit could not be verified", the reason verbatim | `admin/riders/deposits.service.ts#reject` | `account` |
+| **A payout is paid** — "Payout sent", the net amount and the reference if one was typed | `admin/riders/payouts.service.ts#pay` | `account` |
+| **A payout is rejected** — "Your payout was rejected", the reason verbatim (the cash deduction is reversed in the same action) | `admin/riders/payouts.service.ts#reject` | `account` |
+
+- **A replay of the same `Idempotency-Key` on deposit verify, payout pay and cash adjustment returns the
+  first answer but writes a second audit row and sends the message again** — the audit row and the notice
+  come after `IdempotencyService.run`, not inside it. Known, not fixed.
+- **A fleet delivery moving an order** is the buyer's ordinary `order` message
+  (`rider/delivery-order-reconcile.service.ts` → `OrderNotificationsService#notifyBuyerOfStatus`), so it
+  has no row of its own above.
+- **Nobody is told** when a rider submits an application, submits a deposit or raises a support ticket, when
+  a payout is cut `pending`, or when a delivery is offered (the app polls every 5 seconds). An admin finds
+  applications and deposits in the dashboard's queue counts (`attention.ridersUnderReview`,
+  `riderDepositsPending`, and `sosOpen`, which need the `analytics` scope) and support tickets in
+  `/admin/support` — where a `safety_accident` ticket is a routing tag, not an alert; SOS is the alert.
 
 ---
 
@@ -84,6 +121,7 @@ received it.
   see the WhatsApp-block reasoning above.
 - **No email is sent to an address we do not have.** A channel with no
   contact detail is skipped with a debug log, not an error.
+- **Free text a rider typed is cleaned before it reaches an admin** (`rider/notification-text.ts#plainLabel`). An SOS or a deletion notice goes out from the platform's own sender as plain text on SMS, WhatsApp and the inbox with no escaping (only the email path escapes HTML), so a name reading "X. Call +91… now. Open http://evil.example" would look like an instruction from the platform. It is cut to one line, with no link, no control or direction-override character, at most 40 characters for a name and 300 for a reason. The phone an admin is told to call always comes from the rider's account, never from that text.
 - **With no provider key, nothing is sent** and the message is logged
   `[EMAIL STUB]`. That is a supported state, and the admin approve screen
   reads it to say "we could not reach them" rather than claiming success.

@@ -1,5 +1,8 @@
+import { promises as fs } from 'fs';
+import * as path from 'path';
 import sharp from 'sharp';
 import { API_PREFIX, Actor, Harness, auth, createActor, createHarness, errorOf, resetDatabase } from './harness';
+import { RIDER_AGREEMENT_VERSION, RIDER_PRIVACY_VERSION } from '../../src/rider/legal-versions';
 
 /**
  * A rider's session, minted by `POST /rider-enrolment` rather than
@@ -132,7 +135,7 @@ describe('rider onboarding (R1)', () => {
       .api()
       .post(`${API_PREFIX}/rider/me/consents`)
       .set(auth(rider))
-      .send({ agreementVersion: '1.0', privacyVersion: '1.0', location: true, bgv: true })
+      .send({ agreementVersion: RIDER_AGREEMENT_VERSION, privacyVersion: RIDER_PRIVACY_VERSION, location: true, bgv: true })
       .expect(201);
 
     // --- Submit succeeds. ---
@@ -228,6 +231,31 @@ describe('rider onboarding (R1)', () => {
       .get(`${API_PREFIX}/admin/riders/anything/documents/selfie/file`)
       .set(auth(rider))
       .expect(403);
+  });
+
+  it('an admin opening a document whose file is gone from storage gets a 404 sentence, not a 500', async () => {
+    const consumer = await createActor(h, 'consumer');
+    const enrolRes = await h.api().post(`${API_PREFIX}/rider-enrolment`).set(auth(consumer)).send({}).expect(200);
+    const rider = actorFromToken(enrolRes.body.accessToken as string);
+    await h
+      .api()
+      .post(`${API_PREFIX}/rider/documents/selfie`)
+      .set(auth(rider))
+      .attach('file', await tinyJpeg(), 'selfie.jpg')
+      .expect(201);
+
+    const admin = await createActor(h, 'admin');
+    const row = await h.prisma.riderDocument.findFirstOrThrow({ where: { rider: { userId: consumer.userId }, kind: 'selfie' } });
+    const url = `${API_PREFIX}/admin/riders/${row.riderId}/documents/selfie/file`;
+
+    // While the file exists the stream works and is never cached.
+    const ok = await h.api().get(url).set(auth(admin)).expect(200);
+    expect(ok.headers['cache-control']).toMatch(/no-store/);
+
+    // A wiped RIDER_KYC_DIR (or a restore that missed the private directory) leaves the row and loses the file.
+    await fs.rm(path.resolve(process.env.RIDER_KYC_DIR as string, row.storageKey), { force: true });
+    const gone = await h.api().get(url).set(auth(admin)).expect(404);
+    expect(errorOf(gone).message).toMatch(/missing from storage.*upload it again/i);
   });
 
   it('an admin without the riders scope is refused with a sentence naming the scope', async () => {

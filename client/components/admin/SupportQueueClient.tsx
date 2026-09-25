@@ -13,6 +13,7 @@ import { Toolbar } from "@/components/portal/Toolbar";
 import { StatCard } from "./StatCard";
 import { AdminPageHeader } from "./AdminPageHeader";
 import { StatusPill } from "./StatusPill";
+import { TicketCategoryTags } from "./TicketCategoryTags";
 import { useAuth } from "@/lib/auth/AuthContext";
 import {
   apiErrorMessage,
@@ -49,6 +50,13 @@ const FILTERS: { value: Filter; label: string }[] = [
  * Two panes: the queue, and the selected thread. Sorted by most recent
  * activity, with "waiting on us" called out as its own number — status
  * labels drift, but "the customer wrote last" doesn't.
+ *
+ * **A rider's ticket is marked** (R4). The rider app files under a category,
+ * the server stores it for a rider only, and `TicketCategoryTags` draws
+ * "Rider" and what it is about on the row and on the open ticket — Safety or
+ * accident in the danger tone. A shopper's ticket has none and draws nothing.
+ * There is no category filter yet: the queue is paged by the server, and a
+ * filter over one page would claim a narrowing it had not done.
  */
 export function SupportQueueClient() {
   const { ready, role } = useAuth();
@@ -140,7 +148,7 @@ export function SupportQueueClient() {
     <div>
       <AdminPageHeader
         title="Support"
-        subtitle="Customer tickets and disputes. Replies post as Homekrafted and notify the customer."
+        subtitle="Customer and rider tickets, and disputes. A rider's ticket is tagged with what it is about. Replies post as Homekrafted and notify the person who wrote in."
       />
 
       <div className={styles.statGrid}>
@@ -196,6 +204,7 @@ export function SupportQueueClient() {
                   <span className={styles.meta}>
                     {ticket.userName} · {ticket.channel} · {formatDate(ticket.lastMessageAt)}
                   </span>
+                  <TicketCategoryTags category={ticket.category} />
                   {/* The one signal a status label can't carry. */}
                   {ticket.awaitingReply &&
                   (ticket.status === "open" || ticket.status === "in-progress") ? (
@@ -225,6 +234,7 @@ export function SupportQueueClient() {
                     {selected.userPhone ? ` · ${selected.userPhone}` : ""}
                     {selected.orderRef ? ` · order ${selected.orderRef}` : ""}
                   </span>
+                  <TicketCategoryTags category={selected.category} />
                 </div>
                 <StatusPill status={selected.status} />
               </div>

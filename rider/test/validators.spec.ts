@@ -92,7 +92,43 @@ describe("looksLikeIndianMobile — deliberately looser than the server", () => 
       expect(looksLikeIndianMobile(v)).toBe(true);
     },
   );
-  test.each(["12345", "5876543210", "98765432100"])("%s does not", (v) => {
+
+  // Every one of these is a number the server's `parseIdentifier`
+  // (libphonenumber-js, region IN) accepted when probed by hand — the
+  // login box and the emergency-contact field must never be the stricter
+  // side (contract mismatch 6: a dead button over a valid number).
+  test.each([
+    ["the 0 trunk prefix a rider types from habit", "098450 12345"],
+    ["the same, unspaced", "09845012345"],
+    ["the 0091 international prefix", "0091 98450 12345"],
+    ["0091 unspaced", "00919845012345"],
+    ["+91 followed by the trunk 0", "+91 098450 12345"],
+    ["91 followed by the trunk 0", "91 098450 12345"],
+    ["+91 with dashes", "+91-98450-12345"],
+    ["brackets and dots", "(98450) 12.345"],
+    ["a landline-shaped number with a leading 5 (the server takes any 2-9 first digit)", "5988776655"],
+    ["an STD-coded landline: 0172 270 0000 is 1722700000", "0172 270 0000"],
+    ["an STD-coded landline in brackets", "(0172) 270-0000"],
+    ["a mobile number that itself starts 9-1 is not mistaken for a 91 prefix", "9123456780"],
+    ["91 + a number that itself starts 9-1", "91 9123456780"],
+  ])("%s: %s is accepted", (_why, v) => {
+    expect(looksLikeIndianMobile(v)).toBe(true);
+  });
+
+  // The other direction: nothing here is a ten-digit Indian number, and
+  // the server refuses each of them too (probed) — the button stays off
+  // while somebody is still typing, or has dropped a digit.
+  test.each([
+    "12345",
+    "99887766",
+    "988776655",
+    "0988776655",
+    "98765432100",
+    "+91 98450 1234",
+    "0091 98450 1234",
+    "9845O12345",
+    "",
+  ])("%s does not", (v) => {
     expect(looksLikeIndianMobile(v)).toBe(false);
   });
 });
@@ -101,16 +137,44 @@ describe("isDistinctFromOwnPhone", () => {
   test("the same number typed two different ways is still caught", () => {
     expect(isDistinctFromOwnPhone("+91 98765 43210", "9876543210")).toBe(false);
   });
+  test.each([
+    ["with the 0 trunk prefix", "098765 43210"],
+    ["with 0091", "0091 98765 43210"],
+    ["with +91 and a 0", "+91 098765 43210"],
+    ["with 91", "91 98765 43210"],
+  ])("the rider's own number %s is still their own number (the server compares E.164 and refuses it)", (_how, typed) => {
+    expect(isDistinctFromOwnPhone(typed, "+919876543210")).toBe(false);
+  });
   test("a genuinely different number passes", () => {
     expect(isDistinctFromOwnPhone("9123456780", "9876543210")).toBe(true);
+  });
+  test("a different number that shares its trailing digits with the rider's own passes", () => {
+    expect(isDistinctFromOwnPhone("09876543211", "+919876543210")).toBe(true);
   });
   test("no signed-in phone on record never blocks the form", () => {
     expect(isDistinctFromOwnPhone("9876543210", undefined)).toBe(true);
   });
 });
 
-test("normalizePhone strips spaces, dashes and a leading 91", () => {
-  expect(normalizePhone("+91 98765-43210")).toBe("9876543210");
+describe("normalizePhone", () => {
+  test.each([
+    ["+91 98765-43210", "9876543210"],
+    ["919876543210", "9876543210"],
+    ["09876543210", "9876543210"],
+    ["0091 98765 43210", "9876543210"],
+    ["+91 098765 43210", "9876543210"],
+    ["9876543210", "9876543210"],
+    // A plain mobile number starting 9-1 keeps all ten digits.
+    ["9123456780", "9123456780"],
+    ["+91 91234 56780", "9123456780"],
+  ])("%s -> %s", (typed, national) => {
+    expect(normalizePhone(typed)).toBe(national);
+  });
+
+  test("something that is not an Indian number comes back as bare digits, so two identical strings still compare equal", () => {
+    expect(normalizePhone("+1 (555) 010-999")).toBe("1555010999");
+    expect(normalizePhone("12345")).toBe("12345");
+  });
 });
 
 describe("accountNumbersMatch", () => {

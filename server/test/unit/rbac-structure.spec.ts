@@ -129,7 +129,7 @@ function hasClassLevelRoles(source: string, role: 'admin' | 'seller' | 'rider'):
  */
 function decoratorsAbove(source: string, handler: string): string | null {
   const lines = stripComments(source).split('\n');
-  const index = lines.findIndex((line) => new RegExp(`^\\s{2}${handler}\\s*\\(`).test(line));
+  const index = lines.findIndex((line) => new RegExp(`^\\s{2}(?:async\\s+)?${handler}\\s*\\(`).test(line));
   if (index === -1) return null;
 
   const block: string[] = [];
@@ -263,5 +263,93 @@ describe('rbac structure — admin routes that live outside src/admin', () => {
       const source = readFileSync(join(SRC_ROOT, file), 'utf8');
       expect(hasClassLevelRoles(source, 'admin')).toBe(false);
     }
+  });
+});
+
+/**
+ * R4 (docs/RIDER-APP.md §10) — the safety, legal and compliance routes.
+ *
+ * The folder scans above already fail the build on any *new* controller
+ * that lacks its class-level gate. What they cannot see is a route that
+ * disappears, moves to the wrong controller, or grows a narrower gate — and
+ * for these routes each of those is a real harm: an SOS route that quietly
+ * gained a status check answers "you are not approved yet" to a rider in
+ * trouble, and a gig-registry export under the wrong scope hands people's
+ * dates of birth to whoever holds it. So they are named here, the way
+ * `ADMIN_ROUTES_OUTSIDE_ADMIN` names its three.
+ */
+const R4_RIDER_ROUTES: { file: string; handler: string; route: string }[] = [
+  { file: 'rider/rider-legal.controller.ts', handler: 'legal', route: 'GET /rider/legal' },
+  { file: 'rider/rider-sos.controller.ts', handler: 'raise', route: 'POST /rider/sos' },
+  { file: 'rider/rider-account.controller.ts', handler: 'requestDeletion', route: 'POST /rider/me/deletion-request' },
+  { file: 'rider/rider-account.controller.ts', handler: 'cancelDeletion', route: 'POST /rider/me/deletion-request/cancel' },
+  { file: 'rider/rider-account.controller.ts', handler: 'export', route: 'GET /rider/me/export' },
+];
+
+const R4_ADMIN_CLASS_SCOPES: { file: string; scope: string; route: string }[] = [
+  { file: 'admin/riders/sos.controller.ts', scope: 'riders', route: '/admin/sos' },
+  { file: 'admin/riders/gig-registry.controller.ts', scope: 'riders', route: '/admin/riders/export/gig-registry' },
+  // Money stays under `finance`, so a `riders`-only sub-admin can act on an
+  // emergency and still cannot verify a deposit or pay a payout.
+  { file: 'admin/riders/deposits.controller.ts', scope: 'finance', route: '/admin/rider-deposits' },
+  { file: 'admin/riders/payouts.controller.ts', scope: 'finance', route: '/admin/rider-payouts' },
+];
+
+function classScopeOf(source: string): string | null {
+  const code = stripComments(source);
+  const classIndex = code.search(/export class \w+Controller/);
+  if (classIndex === -1) return null;
+  return /@RequireAdminScope\('(\w+)'\)/.exec(code.slice(0, classIndex))?.[1] ?? null;
+}
+
+describe('rbac structure — R4 rider routes are role-gated, and gated only by role', () => {
+  it.each(R4_RIDER_ROUTES)("$route lives in a controller with @Roles('rider') on the class", ({ file }) => {
+    expect(hasClassLevelRoles(readFileSync(join(SRC_ROOT, file), 'utf8'), 'rider')).toBe(true);
+  });
+
+  it.each(R4_RIDER_ROUTES)('$route still exists under its registered handler name', ({ file, handler }) => {
+    // A null here means the handler moved or was renamed. That is a
+    // registry update somebody makes deliberately, not a pass.
+    expect(decoratorsAbove(readFileSync(join(SRC_ROOT, file), 'utf8'), handler)).not.toBeNull();
+  });
+
+  it.each(R4_RIDER_ROUTES)('$route carries no method-level role or scope override', ({ file, handler }) => {
+    const block = decoratorsAbove(readFileSync(join(SRC_ROOT, file), 'utf8'), handler) ?? '';
+    expect(block).not.toMatch(/@Roles\(/);
+    expect(block).not.toMatch(/@RequireAdminScope\(/);
+  });
+
+  it('the SOS controller never checks a rider’s status — a safety route must not answer "you are not approved yet"', () => {
+    const code = stripComments(readFileSync(join(SRC_ROOT, 'rider/rider-sos.controller.ts'), 'utf8'));
+    const service = stripComments(readFileSync(join(SRC_ROOT, 'rider/rider-sos.service.ts'), 'utf8'));
+    for (const source of [code, service]) {
+      expect(source).not.toMatch(/\.status\s*[!=]==?\s*['"]approved['"]/);
+      expect(source).not.toMatch(/ConflictException\(\s*['"`]Only an approved rider/);
+    }
+  });
+});
+
+describe('rbac structure — R4 admin routes carry the right section', () => {
+  it.each(R4_ADMIN_CLASS_SCOPES)("$route is @RequireAdminScope('$scope') on the class", ({ file, scope }) => {
+    expect(classScopeOf(readFileSync(join(SRC_ROOT, file), 'utf8'))).toBe(scope);
+    expect(hasClassLevelRoles(readFileSync(join(SRC_ROOT, file), 'utf8'), 'admin')).toBe(true);
+  });
+
+  it("deactivate and gov-registered inherit the riders scope — neither overrides it at the method", () => {
+    const source = readFileSync(join(SRC_ROOT, 'admin/riders/riders.controller.ts'), 'utf8');
+    expect(classScopeOf(source)).toBe('riders');
+    for (const handler of ['deactivate', 'govRegistered']) {
+      const block = decoratorsAbove(source, handler);
+      expect(block).not.toBeNull();
+      expect(block).not.toMatch(/@RequireAdminScope\(/);
+    }
+  });
+
+  it('the gig-registry controller is declared before the controller that owns GET /admin/riders/:id', () => {
+    const module = stripComments(readFileSync(join(SRC_ROOT, 'admin/admin.module.ts'), 'utf8'));
+    const controllers = module.slice(module.indexOf('controllers: ['));
+    expect(controllers.indexOf('AdminGigRegistryController')).toBeGreaterThan(-1);
+    expect(controllers.indexOf('AdminRidersController')).toBeGreaterThan(-1);
+    expect(controllers.indexOf('AdminGigRegistryController')).toBeLessThan(controllers.indexOf('AdminRidersController'));
   });
 });

@@ -1,16 +1,18 @@
 /**
- * The settings list (docs/RIDER-APP.md R5c): profile, the digital ID card
- * and documents (their own screens), vehicle/bank/zone change (a support
- * call — no ticket route exists for a rider yet, see the build report),
- * language, a notification-sound test, permission health (already real,
- * R5b), help, legal, download-my-data and delete-account (both "coming
- * soon" — the R4 routes don't exist yet, so these show a real explanation
- * rather than a dead button), and sign out (already real, R5b).
+ * The settings list (docs/RIDER-APP.md R5c + R4): profile, the digital ID
+ * card and documents (their own screens), vehicle/bank/zone change (a
+ * support ticket), language, a notification-sound test, permission health,
+ * help and tickets, legal, "Your data" (a copy of it, and a request to
+ * close the account), and sign out.
+ *
+ * **Every phone number and legal link here comes from `GET /rider/legal`**
+ * — the app carries no placeholder of either. A null `supportPhone` hides
+ * "Call support" and leaves tickets; a failed legal read is a Notice with
+ * Try again in the Legal section, never a row that opens a guessed URL.
  */
 import { useState } from "react";
-import { ActivityIndicator, Linking, StyleSheet, View } from "react-native";
+import { ActivityIndicator, StyleSheet, View } from "react-native";
 import { router } from "expo-router";
-import * as WebBrowser from "expo-web-browser";
 import { useQuery } from "@tanstack/react-query";
 
 import { useAuth } from "@/auth/AuthContext";
@@ -18,8 +20,12 @@ import { useT, LANGUAGES } from "@/i18n";
 import { useRiderMe } from "@/onboarding/useRiderMe";
 import { getZones } from "@/api/rider";
 import { useOfferRing } from "@/audio/ring";
-import { SUPPORT_PHONE_TEL, SUPPORT_PHONE_DISPLAY, RIDER_TERMS_URL, RIDER_PRIVACY_URL } from "@/support/contact";
+import { useRiderLegal } from "@/legal/useRiderLegal";
+import { useOpenDocument } from "@/legal/useOpenDocument";
+import { dialPhone } from "@/platform/links";
+import { newTicketHref } from "@/support/categories";
 import { Button } from "@/components/Button";
+import { LegalUrlFallback } from "@/components/LegalLink";
 import { Notice } from "@/components/Notice";
 import { Screen } from "@/components/Screen";
 import { SettingsRow, SettingsSection } from "@/components/SettingsRow";
@@ -42,12 +48,9 @@ export default function AccountScreen() {
   const [ringing, setRinging] = useState(false);
   useOfferRing(ringing);
 
-  const [showData, setShowData] = useState(false);
-  const [showDelete, setShowDelete] = useState(false);
-
-  function callSupport() {
-    void Linking.openURL(`tel:${SUPPORT_PHONE_TEL}`);
-  }
+  const { legal, loading: legalLoading, error: legalError, reload: reloadLegal } = useRiderLegal();
+  const supportPhone = legal?.supportPhone ?? null;
+  const documentLink = useOpenDocument();
 
   function playTestRing() {
     setRinging(true);
@@ -93,9 +96,14 @@ export default function AccountScreen() {
                 <Text variant="body" color="muted">
                   {t("account.requestChangeBody")}
                 </Text>
-                <Button variant="secondary" onPress={callSupport} hint={SUPPORT_PHONE_DISPLAY}>
-                  {t("account.callSupport")}
+                <Button variant="secondary" onPress={() => router.push(newTicketHref("changeRequest"))}>
+                  {t("support.newTicket")}
                 </Button>
+                {supportPhone ? (
+                  <Button variant="secondary" onPress={() => void dialPhone(supportPhone)} hint={supportPhone}>
+                    {t("account.callSupport")}
+                  </Button>
+                ) : null}
               </View>
             </SettingsSection>
 
@@ -124,32 +132,35 @@ export default function AccountScreen() {
 
             <SettingsSection title={t("account.helpSection")}>
               <SettingsRow title={t("help.title")} onPress={() => router.push("/account/help")} />
+              <SettingsRow title={t("support.myTickets")} onPress={() => router.push("/account/tickets")} />
             </SettingsSection>
 
             <SettingsSection title={t("account.legalSection")}>
-              <SettingsRow title={t("account.termsLink")} onPress={() => void WebBrowser.openBrowserAsync(RIDER_TERMS_URL)} />
-              <SettingsRow title={t("account.privacyLink")} onPress={() => void WebBrowser.openBrowserAsync(RIDER_PRIVACY_URL)} />
+              {legal ? (
+                <>
+                  <SettingsRow title={t("account.termsLink")} onPress={() => void documentLink.open(legal.agreementUrl)} />
+                  <SettingsRow title={t("account.privacyLink")} onPress={() => void documentLink.open(legal.privacyUrl)} />
+                </>
+              ) : legalError ? (
+                <View style={styles.sectionBody}>
+                  <Notice tone="danger" onRetry={reloadLegal} retryLabel={t("common.tryAgain")}>
+                    {t("legal.loadError")}
+                  </Notice>
+                </View>
+              ) : legalLoading ? (
+                <View style={styles.sectionBody}>
+                  <ActivityIndicator color={colors.pine} />
+                </View>
+              ) : null}
             </SettingsSection>
+            {documentLink.failedUrl ? <LegalUrlFallback url={documentLink.failedUrl} /> : null}
 
             <SettingsSection title={t("account.dataSection")}>
-              <SettingsRow title={t("account.downloadData")} onPress={() => setShowData((v) => !v)} />
-              {showData ? (
-                <View style={styles.sectionBody}>
-                  <Notice tone="info">{t("account.comingSoon")}</Notice>
-                  <Button variant="secondary" onPress={callSupport}>
-                    {t("account.callSupport")}
-                  </Button>
-                </View>
-              ) : null}
-              <SettingsRow title={t("account.deleteAccount")} danger onPress={() => setShowDelete((v) => !v)} />
-              {showDelete ? (
-                <View style={styles.sectionBody}>
-                  <Notice tone="danger">{t("account.deleteAccountBody")}</Notice>
-                  <Button variant="danger" onPress={callSupport}>
-                    {t("account.callSupport")}
-                  </Button>
-                </View>
-              ) : null}
+              <SettingsRow
+                title={t("data.title")}
+                value={me.data.deletionRequestedAt ? t("data.requestedShort") : undefined}
+                onPress={() => router.push("/account/data")}
+              />
             </SettingsSection>
           </>
         )}

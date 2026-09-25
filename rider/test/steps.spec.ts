@@ -17,6 +17,8 @@ const BASE: RiderMe = {
   cash: { balance: 0, limit: 1500, settlementMode: "deduct_from_payout" },
   deliveredCount: 0,
   isOnline: false,
+  deletionRequestedAt: null,
+  exitedAt: null,
   createdAt: "2026-09-01T00:00:00.000Z",
   updatedAt: "2026-09-01T00:00:00.000Z",
 };

@@ -18,6 +18,19 @@ export type RiderStatus =
 
 export type VehicleType = "bicycle" | "ev_bike" | "scooter" | "motorcycle";
 
+/**
+ * The ten kinds a rider uploads themselves — `SELF_UPLOADABLE_DOCUMENT_KINDS`
+ * in `server/src/rider/required-documents.ts`, which is the authority.
+ *
+ * The server's Prisma enum also has `police_verification`. It is NOT here on
+ * purpose: `POST /rider/documents/:kind` refuses it ("not a document you can
+ * upload"), no required-documents list asks for it, and no admin route writes
+ * one (its owner, R4/§8 Q10, is still an open question) — so it can never
+ * arrive on `RiderMe.documents` either. A member the app can neither upload
+ * nor be sent is a label and a type for a document nobody can produce; the
+ * contract story still proves the refusal by sending that kind through a
+ * cast (`test/contract/rider-story.contract.ts`).
+ */
 export type RiderDocumentKind =
   | "selfie"
   | "aadhaar_front"
@@ -28,8 +41,7 @@ export type RiderDocumentKind =
   | "vehicle_rc"
   | "vehicle_insurance"
   | "vehicle_photo"
-  | "bank_proof"
-  | "police_verification";
+  | "bank_proof";
 
 export type DocumentStatus = "pending" | "approved" | "rejected";
 
@@ -117,6 +129,19 @@ export interface RiderMe extends RiderApplicationFields {
   submittedAt?: string;
   approvedAt?: string;
   isOnline: boolean;
+  /**
+   * R4 (docs/RIDER-APP.md §10): when the rider asked to close their
+   * account, or `null`/absent when no request is open. Nothing is deleted
+   * automatically — an admin fulfils it. Typed optional-nullable because
+   * the mapper may omit a null (the convention above) or send it.
+   */
+  deletionRequestedAt?: string | null;
+  /**
+   * R4: stamped when an admin deactivates the rider (the "exit" event on
+   * the gig-worker registry export). Set means the account is closed —
+   * see `src/account/closed.ts`, the one place that reads it.
+   */
+  exitedAt?: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -156,9 +181,9 @@ export interface UploadedDocument {
 //   - `rider-duty.service.ts` for `setDuty`/`recordLocation`'s responses,
 //   - `dispatch.service.ts` for `currentOffer`/`acceptOffer`/`declineOffer`,
 //   - `dto/*.dto.ts` for every request body's exact field set.
-// `POST /rider/sos` is the one endpoint with no controller yet (R4 scope,
-// not R2) — `SosRequest`/`SosResponse` are still the documented-not-
-// confirmed shape from docs/RIDER-APP.md §4.
+// `POST /rider/sos` was R4's, not R2's — its request/response now follow
+// the R4 server contract (see the "R4 contract" block at the end of this
+// file).
 //
 // Four mapper/service facts worth reading before touching this block:
 //   1. **`pay` is one number (`job.totalPay`), never a breakdown object.**
@@ -365,17 +390,28 @@ export interface SosRequest {
   jobId?: string;
 }
 
+/** `POST /rider/sos`'s response — see the "R4 contract" block below. */
 export interface SosResponse {
   id: string;
   status: "open";
+  createdAt: string;
   /**
-   * R2 brief: "response includes emergency contact phone for the app to
-   * dial." **Assumption:** it's the rider's own `Rider.emergencyPhone` —
-   * `SosButton` doesn't depend on this actually arriving, since
-   * `RiderMe.emergencyPhone` (already landed) covers the same need; this
-   * field is read if present and ignored otherwise.
+   * The number the app offers to dial after sending: the rider's OWN emergency contact (given at onboarding,
+   * so in the form the server stores it — `+91…`), falling back to the platform's number (`112` unless another
+   * is configured) when they gave none. `SosButton` therefore also offers `112` whenever the two differ.
    */
-  emergencyContactPhone?: string;
+  emergencyContactPhone: string;
+  /** `null` until `PlatformSettings` `rider.supportPhone` is set. */
+  supportPhone: string | null;
+  /**
+   * `true` when this rider already had an open (not yet acknowledged) SOS
+   * from the last TEN minutes: the server hands that one back, refreshes its
+   * position and sends NO second notification, so the screen says "already
+   * sent a moment ago" rather than claiming a fresh alert went out. An alert
+   * an admin has acknowledged never counts — the next press is a new
+   * emergency and this is `false`.
+   */
+  duplicate: boolean;
 }
 
 // ============================================================================
@@ -532,4 +568,111 @@ export interface EarningsSummary {
   jobs: EarningsJobRow[];
   totals: { jobCount: number; totalEarnings: number };
   payouts: PayoutRow[];
+}
+
+// ============================================================================
+// R4 contract — safety, support, compliance (docs/RIDER-APP.md §10, R4)
+//
+// Built against the R4 server contract the orchestrator handed every agent
+// (the server half was being built concurrently): `GET /rider/legal`,
+// `POST /rider/sos`, the rider side of `/support/tickets`,
+// `POST /rider/me/deletion-request` (+ `/cancel`) and `GET /rider/me/export`.
+// Every one of those is `@Roles('rider')` at the class and answers for ANY
+// `RiderStatus` — a safety or legal route never refuses a rider with "you
+// are not approved yet". The live-server pass reconciles these shapes.
+// ============================================================================
+
+/**
+ * `GET /rider/legal` — the ONLY source of the consent versions the app
+ * sends and of the document/support numbers it shows. The app used to ship
+ * placeholder version strings and `homekrafted.in/rider/...` URLs; a
+ * version the app invented is a consent record for a document nobody
+ * showed the rider, so none of those constants exist any more.
+ */
+export interface RiderLegal {
+  agreementVersion: string;
+  privacyVersion: string;
+  /** `YYYY-MM-DD`. */
+  effectiveDate: string;
+  /** Absolute https URL of the public Rider Agreement page. */
+  agreementUrl: string;
+  /** Absolute https URL of the public Rider Privacy Policy page. */
+  privacyUrl: string;
+  /** `null` until an admin sets `rider.supportPhone` — a null hides "Call support" and leaves tickets. */
+  supportPhone: string | null;
+  emergencyPhone: string;
+}
+
+/** The seven rider categories (`RIDER_SUPPORT_CATEGORIES` on the server). */
+export type SupportCategory =
+  | "payout"
+  | "cash_deposit"
+  | "order_problem"
+  | "app_problem"
+  | "safety_accident"
+  | "account_documents"
+  | "other";
+
+export type SupportChannel = "chat" | "call" | "email";
+
+/** The server hyphenates `in-progress` (Prisma `@map`); `support.mapper.ts` is the authority. */
+export type SupportTicketStatus = "open" | "in-progress" | "resolved" | "closed";
+
+export interface SupportMessage {
+  id: string;
+  ticketId: string;
+  /** Derived server-side from the caller's role, never client-supplied. */
+  sender: "user" | "agent";
+  body: string;
+  createdAt: string;
+}
+
+/** `GET /support/tickets`, `GET /support/tickets/:id` — `support.mapper.ts#mapTicket` plus R4's `category`. */
+export interface SupportTicket {
+  id: string;
+  userId: string;
+  subject: string;
+  channel: SupportChannel;
+  status: SupportTicketStatus;
+  /** `null` for a ticket raised before R4, or from the shopper app. */
+  category?: string | null;
+  orderRef?: string;
+  createdAt: string;
+  updatedAt: string;
+  messages: SupportMessage[];
+}
+
+/** `POST /support/tickets` — `CreateSupportTicketDto` plus R4's optional `category`. */
+export interface CreateSupportTicketRequest {
+  subject: string;
+  channel: "chat";
+  category: SupportCategory;
+  message: string;
+}
+
+/** `POST /rider/me/deletion-request` — `reason` is optional, at most 500 characters. */
+export interface DeletionRequestBody {
+  reason?: string;
+}
+
+export interface DeletionRequestResponse {
+  requestedAt: string;
+  /** `true` when a request was already open — the response then carries THAT request's time, not now. */
+  alreadyRequested: boolean;
+}
+
+export interface CancelDeletionResponse {
+  cancelled: true;
+}
+
+/**
+ * `GET /rider/me/export` — the rider's own data. The app never parses the
+ * sections: it pretty-prints the whole object into the OS share sheet, so
+ * an added section on the server needs no app release. It carries no
+ * storage keys, no buyer name/phone/address, no pickup address and no
+ * delivery OTP (pinned by a server spec, not by anything here).
+ */
+export interface RiderDataExport {
+  generatedAt: string;
+  [section: string]: unknown;
 }

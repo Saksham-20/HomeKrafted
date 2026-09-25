@@ -16,6 +16,7 @@ import {
 import { requiredDocumentKinds } from './required-documents';
 import { describeMissing } from './missing-item-labels';
 import { mapOwnRider } from './rider.mapper';
+import { staleConsentSentence } from './legal-versions';
 
 /** A field that failed one of `application-fields.ts`'s checks. Same shape as the seller-application equivalent. */
 interface FieldProblem {
@@ -207,6 +208,13 @@ export class RiderOnboardingService {
 
   /** `POST /rider/me/consents` — see `RiderConsentsDto`'s doc comment for why each of the four is independent. */
   async recordConsents(user: RequestUser, dto: RiderConsentsDto) {
+    // Checked before anything is looked up or written: an acceptance of
+    // words that are no longer the current ones must record nothing at all
+    // (R4 — `legal-versions.ts`). A version the request did not send is not
+    // checked, and a rider who already accepted an older string keeps it.
+    const stale = staleConsentSentence(dto);
+    if (stale) throw new BadRequestException(stale);
+
     const rider = await this.resolveRider(user);
     const now = new Date();
     const data: Prisma.RiderUpdateInput = {};

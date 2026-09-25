@@ -9,6 +9,9 @@ cd client && npm test          # no setup
 cd server && npm test          # no setup
 cd server && npm run test:e2e  # needs a database (below)
 cd e2e    && npm test          # needs the app running (below)
+cd rider  && npm test          # the delivery-partner app, no setup
+cd rider  && npm run contract  # that app against the real server (below)
+cd client && npm run contract:admin  # the admin panel's rider screens, same idea (below)
 ```
 
 CI runs all four plus typecheck, lint and both builds — see
@@ -381,6 +384,224 @@ and a tsconfig reaching outside `server/`.
 **`boolean-coercion.e2e-spec.ts`** exists because of a bug this suite
 found. See `BooleanField` in
 `server/src/common/decorators/boolean-field.decorator.ts`.
+
+---
+
+## The rider fleet — two contract harnesses and the R4 specs (R4, 2026-09-25)
+
+The plan is `docs/RIDER-APP.md`; this is how it is proved. `.github/workflows/ci.yml`
+names neither contract harness nor `rider/`'s jest yet, so **run them by hand
+before saying a rider or fleet change is done.**
+
+### The contract harnesses — the real client code at the real server
+
+```bash
+cd rider  && npm run contract          # the rider app's src/api/** against the built API
+cd client && npm run contract:admin    # the admin panel's rider-fleet lib/api against it
+```
+
+**Why they exist.** Every unit test in the app or the panel hands a module a
+fixture its own author typed, so a server that names a field differently,
+nests it differently, sends `null` where the type says "absent", answers an
+empty 200 where an object was promised, or has no such route passes all of
+them and fails on a phone or in the panel. Each harness runs that package's
+**real** API modules — real `http.ts`, real single-flight refresh, real
+session — in a Node jest project, at the **real** Nest server
+(`server/dist/main.js`, the production bootstrap) on a scratch Postgres.
+Nothing about the server is stubbed. `mobile/`'s `http-parity.spec.ts` is a
+different thing and is not either of these.
+
+**What a run does** (managed mode, the default): creates the scratch database
+if it is missing, applies **every** migration with `prisma migrate deploy` (so
+a migration that does not apply is found here), rebuilds `server/dist` only if
+it is older than `server/src`, starts the API on a free port with a **minimal
+environment** — no `...process.env`, a temp working directory so no
+`server/.env` is read, no provider keys, every SMS/WhatsApp/email a logged stub
+— runs one sequential story, stops the server and removes the temp directory.
+It needs Postgres on localhost, `psql`/`createdb` on `PATH` and
+`server/node_modules`.
+
+| | `cd rider && npm run contract` | `cd client && npm run contract:admin` |
+|---|---|---|
+| Drives | `rider/src/api/**`, the app's real session shim | `client/lib/api/admin-{riders,sos,zones,deliveries,rider-money}.ts`, the real `http.ts` and `session.ts` |
+| Default database | `hk_r4_contract` | `hk_r4_c2` |
+| Signs in as | a new rider phone each run, through the scoped OTP bypass (`OTP_TEST_PHONES`) | an admin, by email and password |
+| Dispatch loop | on (`RIDER_DISPATCH_ENABLED=true` — offers come from it) | off, on purpose — a dispatched job would race the story that reassigns and cancels it |
+| Throttles | sign-in traffic raised; the SOS, export and deletion limits left at their real defaults, because the story asserts the 429s | `THROTTLE_LIMIT`, `THROTTLE_AUTH_LIMIT`, `THROTTLE_REVIEWS_LIMIT` raised |
+| Stubbed | `expo-secure-store` (a Map), NetInfo, `react-native` (`Linking`/`Share`), `XMLHttpRequest` and `FormData` over `fetch` | `window`, `localStorage`, `navigator.locks`, `document.cookie`, `window.location` (recorded, so a test can say the browser would have been sent to `/login`) |
+
+Flags, both: `--fresh-db` (a uniquely named database, **dropped afterwards** —
+a database the run did not create is never dropped, and the default one is left
+in place and reused), `--skip-build` (trust the existing `server/dist`),
+`--keep-server-log` (print the server's error and warning lines even on a
+pass), `--help`, and anything after `--` goes to jest
+(`npm run contract -- -t "deletion"`). Environment: `CONTRACT_PG_BASE` (Postgres
+URL without a database name, default `postgresql://<you>@localhost:5432`) and
+`CONTRACT_DB_NAME`.
+
+**External mode** points a run at a server you already run. Use a scratch
+database — the run seeds users, a kitchen, orders and deliveries into it and
+removes them again.
+
+| Variable | Meaning |
+|---|---|
+| `CONTRACT_API_URL` | the API base, e.g. `http://127.0.0.1:4000/api/v1`. Setting it switches to external mode |
+| `CONTRACT_DATABASE_URL` | the database **that server uses**. Required with the URL |
+| `CONTRACT_RIDER_PHONE` | rider run only, required: ten digits, never signed up, in that server's `OTP_TEST_PHONES` with `OTP_TEST_CODE` set (`CONTRACT_OTP_CODE` if it is not `123456`) |
+| `CONTRACT_SELLER_PHONE` | rider run only, optional: a second whitelisted number, for the "a seller is refused enrolment" step |
+| `CONTRACT_EXPECT_THROTTLES=false` | rider run only: that server raised `THROTTLE_SOS_LIMIT` / `THROTTLE_RIDER_EXPORT_LIMIT` / `THROTTLE_RIDER_DELETION_LIMIT`, so skip the three 429 checks |
+
+The rider run also wants the server's `RIDER_DISPATCH_ENABLED=true` and an
+https `SITE_URL`; the admin run wants dispatch **off** and needs no OTP bypass.
+Both want the auth throttle raised and no provider keys. Files a run uploads to
+the server's own `RIDER_KYC_DIR` / `UPLOAD_DIR` are named by rider id and are
+**not** removed. Without `CONTRACT_API_URL` the rider app's API URL is forced
+to a discard port, so an unconfigured run cannot reach production.
+
+**What each response is checked against.** (1) *Shape*: a checker per response,
+typed `Check<TheAppType>`, so a type that moves stops the checker compiling and
+a payload that moves fails it at run time. `t.optional` means the key may be
+**missing** and a `null` is a disagreement; `t.nullable` means present and
+possibly `null` — that distinction is the whole reason the instrument exists.
+(2) *Effect*, read independently: an SQL count or the raw HTTP response, never
+the module's own answer to "did it work". (3) *Refusal*: the status and the
+sentence, for every guard a screen branches on. Expected figures are worked out
+by hand beside the assertion.
+
+**Nothing is missed.** Each harness derives from source every route its modules
+can call (comments stripped with `lib/testing/strip-comments`; a path written a
+way the scanner does not understand **throws** rather than being skipped) and
+fails the run for one the story never reached — the admin run requires a **2xx**,
+since a refusal proves an error path and not the payload a screen renders. The
+admin run also wraps its modules in a `Proxy` and requires every exported
+function to have been called, and fails on any 5xx. **Add a route or a function
+and the run fails until a step reaches it.**
+
+**Left as it was found.** Cleanup walks the foreign keys from the few rows the
+run created on purpose (no hand-kept table list), then compares every table's
+row count with the count taken before the run; a row it did not know about
+**fails the run**. The admin run also restores the three `rider.*` settings it
+edits.
+
+**Known defects are pinned, not hidden.** `pinnedDefect(what, actual, today,
+correct)` passes while the server does the wrong thing it does today and
+**throws the moment it does the right one**, asking for the pin to be deleted
+and the assertion made strict. One is pinned in the admin run: a replayed
+`Idempotency-Key` on deposit verify, payout pay and cash adjustment returns the
+stored result but still writes its audit row and still notifies.
+
+**What they do not prove.** That the client's API layer and the server agree —
+nothing more. No screen is rendered, no browser opened, nothing runs on a
+device: not background location, the camera, notifications or the native
+modules, not a real SMS or a provider key, and not the mock-mode (`NEXT_PUBLIC_USE_MOCK`)
+branch of the panel, which by design is switched off for the run.
+
+**Pieces that run under plain jest.** The harnesses' own instruments —
+`shape.spec.ts` (the shape checker, including "`optional` rejects `null`") and
+`routes.spec.ts` (the scanner: it must find the routes that really exist, expand
+the one module that picks its path from a table, and refuse to count a call to a
+different route) — need no server, no database and no browser shim. They are in
+`rider/test/contract/` and `client/test-contract/`, and `npm test` in each
+package picks them up; the client's `jest.config.js` lists the directory in
+`roots`. The story is `*.contract.ts`, which the ordinary glob does not match.
+
+**Rules for changing them.**
+- **A change to an `api` function needs a story step** (the route scanner
+  enforces it); add a case to `routes.spec.ts` rather than teaching the scanner
+  to skip a shape it does not read.
+- **Shapes are typed against the app's own types** (`Check<RiderMe>` and the
+  client's `rider-{admin,fleet,money}` types). Fix a one-sided mismatch on the
+  smaller side — a wrong client type or a mapper that disagrees with the type is
+  fixed where it is; a defect in shared server behaviour is pinned and written up.
+- **A client validator is looser than the server's, never stricter** (the rule
+  the two identifier parsers already follow). The rider run probes every form of a
+  phone number against the server, and its `KNOWN_STRICTER` registry is empty, so
+  a new case where the app blocks what the server accepts fails the run.
+- **Never edit `http.ts`, `session.ts` or `unreachable.ts` to make a run pass**;
+  stub a browser global in `support/browser.ts`.
+- **The two harnesses share code by copying**, because `rider/` compiles no
+  `client/lib` and `client/` must not import from `rider/`. `server/scripts/
+  contract-server.mjs` is the boot logic factored out for the admin run;
+  `rider/scripts/contract-run.mjs` still carries the copy it was written with. A fix
+  to one belongs in the other.
+- **Time.** Payout periods are whole IST days counted back from today, so the
+  admin story cuts periods that ended 7 to 30 days ago; a run straddling IST
+  midnight can see "today" move and a rerun clears it.
+
+### The structural specs R4 added
+
+All read source as text with `stripComments` (never a regex — a scan that counts a
+comment as code fails open), and each names what it protects.
+
+| Rule | Where |
+|---|---|
+| **The rider's data export carries the rider's own data and nobody else's.** The mapper and the service read no `storageKey`, `deliveryOtp`, `pickup*`, `line1`/`line2`, `recipientName`, `instructions` and never the bare word `phone`; every query is narrowed with `select` (never `include`) and scoped to the caller; the ping trail is an aggregate, never the points; a proof photo is a fact, never its file. Behaviourally, a mapper handed hostile extra fields does not copy them, and it has exactly the sections its contract lists | `server/test/unit/rider-export-privacy.spec.ts` |
+| **The version of a rider's legal documents is stated once per package and they agree** — `server/src/rider/legal-versions.ts` and `client/lib/rider-legal/versions.ts` are read as text (a constant inside a comment is not a constant, a wrapped or twice-declared one is refused). The rider app carries **no** version literal and no `draft-` placeholder: it reads both from `GET /rider/legal` | `server/test/unit/rider-legal-parity.spec.ts` |
+| **The rider documents say only what the product does**: no fill-in tag, no invented figure, no promise of earnings, approval time or insurance; the cash, delivery-code, four-gate closing and Chandigarh-courts clauses match the product; **exactly one retention period is named, 30 days, and it is the location trail's, read off `PING_RETENTION_DAYS` rather than restated**; delivery-proof photos are said to be kept as long as needed; Aadhaar is kept as last four digits and the photo is not claimed to be masked; the sections the downloadable copy holds and the exclusions it lists match the mapper's; the pages stay out of the client's sixteen-policy registry, robots does not disallow them, the shopper chrome and middleware do not treat `/rider` as a portal, and both sitemaps list them | `client/lib/rider-legal/rider-legal.spec.ts` |
+| **`LocationPrompt` stays quiet on `/rider`** and the pages under it — a first-time visitor to `/rider/terms` must not meet a "where are you?" modal over a legal text | `client/lib/location/prompt-suppression.spec.ts` |
+| **The admin rider screens handle KYC as rules, not habits**: a document photo is fetched only by the `Show photo` click (nothing calls `show()` from an effect), the bytes are an object URL in an `<img>` revoked on hide and unmount and never in an `href`, the full bank number is asked for only by `Reveal`, a cash adjustment's `Idempotency-Key` is minted when the confirm step opens and not per click, no `window.confirm`/`prompt`/`alert`, and the panel never claims an Aadhaar photograph is masked | `client/lib/admin-riders/kyc-privacy.spec.ts` |
+| **RBAC, R4 registry.** Every `src/rider` controller is `@Roles('rider')` at the class except the enrolment door; the five R4 rider routes (`GET /rider/legal`, `POST /rider/sos`, the two deletion-request routes, `GET /rider/me/export`) exist under their registered handler names with no method-level role or scope override; **the SOS controller and service never check a rider's status** (an SOS that answered "you are not approved yet" is the harm); `/admin/sos` and `/admin/riders/export/gig-registry` are `@RequireAdminScope('riders')`, the deposits and payouts controllers stay `finance`; deactivate and gov-registered inherit `riders`; the gig-registry controller is declared before the one that owns `GET /admin/riders/:id`, or the static route loses to the parameter | `server/test/unit/rbac-structure.spec.ts` |
+| **The per-IP limit stays in force on the safety routes.** The per-rider limit rides on top of the platform's per-IP one, never in place of it: an unauthenticated caller putting a different random bearer on every request must still be refused, because `ThrottlerGuard` runs before `JwtAuthGuard` has verified anything. Driven through the real guard against the real controllers' metadata | `server/test/unit/rider-throttle-ip-floor.spec.ts` |
+| The per-rider limit (`UserThrottleGuard`) is keyed on the **verified** user, runs after `JwtAuthGuard`, and a refreshed access token cannot reset it | `server/test/unit/session-throttle.spec.ts` |
+| **The 30-day location purge owns its timer.** It deletes pings strictly before now − 30 days (a ping exactly 30 days old stays), arms itself ten minutes after boot and then hourly with no configuration, survives a failed run, and **reads no dispatch flag** — it once rode on the dispatcher's tick, so with `RIDER_DISPATCH_ENABLED` off (every box, until riders are live) pings were kept for ever against a written promise | `server/test/unit/location-retention.spec.ts` |
+
+R4's other unit specs are ordinary behaviour tests: `sos.spec.ts`,
+`sos-notifier-log.spec.ts`, `whatsapp-sos-template.spec.ts`, `deletion-request.spec.ts`,
+`gig-registry.spec.ts`, `rider-legal-versions.spec.ts`, `rider-contact-settings.spec.ts`
+and `admin-riders-list-order.spec.ts` under `server/test/unit/`; `lib/admin-riders/`,
+`lib/fleet/` and `lib/admin-rider-money/` under `client/`; and the app's own
+(`rider/test/`: SOS, phone fields, consents, Your data, closed account,
+support, the API wrappers).
+
+### The R4 server e2e specs
+
+`test/e2e/rider-safety.e2e-spec.ts` — the rider's side: `GET /rider/legal` and
+consent versions (a stale version refused with a sentence that says what to do,
+nothing recorded); `POST /rider/sos` (never refused for a rider who is not
+approved; a position that is unusable is dropped, never refused; the newest
+ping of the last fifteen minutes is the fallback; a repeat press inside ten
+minutes is the same alert and pages nobody twice, one that reached nobody is
+retried; only `riders`-scope admins are alerted, on every channel they have;
+throttled to five a minute **per verified user id, on top of the per-IP limit**); the admin SOS queue
+(counts that do not move with the filter, open first, one of two simultaneous
+acknowledgements wins, resolve needs a note); rider support tickets and their
+category; the deletion request (refused with the amount and the open item while
+cash is owed, a job is in flight, a deposit awaits or a payout is pending;
+takes the rider out of dispatch and keeps them out; withdraws unanswered offers;
+throttled six an hour across asking and cancelling; cannot be cancelled once an
+admin has closed the account); the data export (own data only, `no-store`,
+throttled three an hour); deactivation (sessions revoked, nothing deleted or
+anonymised, refused with the job named while a delivery is in flight); the
+gov-registered stamp; the gig-registry CSV (header first, IST day boundaries,
+formula-neutralised, audited with a count and never a name); and that going
+online is guarded on the row, not a snapshot.
+
+`test/e2e/rider-admin-console.e2e-spec.ts` — the panel's side: what a rider owes
+summed from the ledger; the riders list summary, search and "no status"; who
+the deposit and payout lists are for; payout generation (finished IST days
+only, no day paid twice, an overlap skipped with its reason); the deliveries
+tabs, `needsHand` and create-by-order-number for live orders only; reassign
+(vet the target first, move the job and its offer together); `delivery.otp_view`
+audited on reading a live job; the three `rider.*` settings; `Cache-Control:
+no-store` on the reads that carry personal details; the 30-day ping purge; a hand-marked
+delivery on a cash job (the answer required, `true` writes exactly one `cod_collected` row that the
+rider's own Cash screen and the deletion blocker both see, `false` and prepaid write none, two
+concurrent overrides write one).
+
+Run just these on a scratch database (setup as under "Running the e2e suite
+locally" — an empty database of its own, nothing else connected to it):
+
+```bash
+createdb homekrafted_test
+cd server
+export TEST_DATABASE_URL="postgresql://$USER@localhost:5432/homekrafted_test"
+npm run test:e2e:setup                                   # prisma migrate deploy
+npm run test:e2e -- rider-safety rider-admin-console     # jest path patterns
+```
+
+`test:e2e:setup` applies every migration to the empty database, including
+`20260925100000_rider_safety_support`, so it is also the check that R4's
+migration applies cleanly.
 
 ---
 

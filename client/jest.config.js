@@ -18,7 +18,12 @@ module.exports = {
   testEnvironment: "node",
   // Specs sit next to the module they cover, the way each component sits
   // next to its stylesheet.
-  roots: ["<rootDir>/lib"],
+  //
+  // `test-contract/` is the admin contract harness (`npm run contract:admin`).
+  // Only its `*.spec.ts` files — the instruments' own tests, which need no
+  // server — are matched here; the server-facing story is `*.contract.ts`, which
+  // this glob does not match, so an ordinary `npx jest` never needs a database.
+  roots: ["<rootDir>/lib", "<rootDir>/test-contract"],
   testMatch: ["**/*.spec.ts"],
   // Mirrors tsconfig's `@/*` -> `./*`, so tests import exactly what the
   // app imports rather than a relative path that could drift.

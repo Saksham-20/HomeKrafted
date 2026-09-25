@@ -7,6 +7,39 @@ function maskAccountNumber(value: string | null): string | undefined {
   return `${'•'.repeat(Math.max(value.length - 4, 0))}${last4}`;
 }
 
+/**
+ * R4's compliance columns, on both the list row and the detail. Always
+ * present and `null` when unset — unlike the optional fields around them,
+ * an admin screen branches on these ("asked to leave", "left on",
+ * "reported to the gig-worker registry"), and a null the client did not
+ * have to infer from a missing key is a clearer answer.
+ *
+ * - `deletionRequestedAt` — the rider asked to close their account and no
+ *   admin has acted yet (`POST /rider/me/deletion-request`).
+ * - `exitedAt` — the engagement ended (`POST /admin/riders/:id/deactivate`).
+ * - `govRegisteredAt` — an admin recorded that this rider was reported to
+ *   the gig-worker registry (`POST /admin/riders/:id/gov-registered`).
+ */
+function complianceDates(rider: Pick<Rider, 'deletionRequestedAt' | 'exitedAt' | 'govRegisteredAt'>) {
+  return {
+    deletionRequestedAt: rider.deletionRequestedAt?.toISOString() ?? null,
+    exitedAt: rider.exitedAt?.toISOString() ?? null,
+    govRegisteredAt: rider.govRegisteredAt?.toISOString() ?? null,
+  };
+}
+
+/**
+ * What the detail screen shows about a rider's money (R4 round 2), all
+ * computed from rows by the service: `cashBalance` what they owe (ledger
+ * sum), `pendingDepositsAmount` what they have said they paid and nobody has
+ * verified, `pendingPayoutsCount` payouts awaiting an admin's decision.
+ */
+export interface RiderMoney {
+  cashBalance: number;
+  pendingDepositsAmount: number;
+  pendingPayoutsCount: number;
+}
+
 export interface RiderContact {
   email: string | null;
   phone: string | null;
@@ -24,6 +57,7 @@ export function mapRiderSummary(rider: Rider, contact: RiderContact, zone: Deliv
     zoneName: zone?.name,
     submittedAt: rider.submittedAt?.toISOString() ?? undefined,
     approvedAt: rider.approvedAt?.toISOString() ?? undefined,
+    ...complianceDates(rider),
     createdAt: rider.createdAt.toISOString(),
   };
 }
@@ -39,6 +73,7 @@ export function mapRiderDetail(
   contact: RiderContact,
   zone: DeliveryZone | null,
   revealBank: boolean,
+  money: RiderMoney,
 ) {
   return {
     id: rider.id,
@@ -79,6 +114,9 @@ export function mapRiderDetail(
 
     cashLimit: Number(rider.cashLimit),
     settlementMode: rider.settlementMode,
+    cashBalance: money.cashBalance,
+    pendingDepositsAmount: money.pendingDepositsAmount,
+    pendingPayoutsCount: money.pendingPayoutsCount,
 
     consents: {
       agreementVersion: rider.agreementVersion ?? undefined,
@@ -103,6 +141,7 @@ export function mapRiderDetail(
     submittedAt: rider.submittedAt?.toISOString() ?? undefined,
     approvedAt: rider.approvedAt?.toISOString() ?? undefined,
     approvedById: rider.approvedById ?? undefined,
+    ...complianceDates(rider),
     isOnline: rider.isOnline,
 
     createdAt: rider.createdAt.toISOString(),

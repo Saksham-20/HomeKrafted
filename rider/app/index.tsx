@@ -13,6 +13,7 @@ import { useEffect, useState } from "react";
 import { ActivityIndicator, StyleSheet, View } from "react-native";
 import { Redirect } from "expo-router";
 
+import { isAccountClosed } from "@/account/closed";
 import { useAuth } from "@/auth/AuthContext";
 import { hasConfirmedLanguage } from "@/i18n";
 import { firstIncompleteStep } from "@/onboarding/steps";
@@ -63,8 +64,11 @@ function SignedInGate() {
 
   if (!languageConfirmed) return <Redirect href="/(onboarding)/language" />;
 
+  // A closed account is checked before "approved": `exitedAt` set on a rider
+  // the status still calls approved must not reach the go-online control.
+  if (isAccountClosed(data)) return <Redirect href="/(onboarding)/status" />;
   if (data.status === "approved") return <Redirect href="/(app)" />;
-  if (data.status === "under_review" || data.status === "suspended" || data.status === "deactivated") {
+  if (data.status === "under_review" || data.status === "suspended") {
     return <Redirect href="/(onboarding)/status" />;
   }
   if (data.status === "rejected") return <Redirect href="/(onboarding)/status" />;

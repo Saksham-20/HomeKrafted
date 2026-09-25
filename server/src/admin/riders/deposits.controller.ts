@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Post, Query } from '@nestjs/common';
+import { Body, Controller, Get, Header, Param, Post, Query } from '@nestjs/common';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { RequireAdminScope } from '../../common/decorators/admin-scope.decorator';
@@ -15,7 +15,9 @@ import { ReasonDto } from './dto/reason.dto';
 export class AdminRiderDepositsController {
   constructor(private readonly deposits: AdminRiderDepositsService) {}
 
+  /** `no-store`: every row names a rider and gives their phone (R4 round 3). */
   @Get()
+  @Header('Cache-Control', 'no-store')
   list(@Query() query: ListDepositsQueryDto) {
     return this.deposits.list(query);
   }

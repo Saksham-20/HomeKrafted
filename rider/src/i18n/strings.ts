@@ -103,6 +103,31 @@ export const STRINGS = {
     hi: "जारी रखने के लिए आपको चारों से सहमत होना होगा।",
     pa: "ਜਾਰੀ ਰੱਖਣ ਲਈ ਤੁਹਾਨੂੰ ਚਾਰੇ ਨਾਲ ਸਹਿਮਤ ਹੋਣਾ ਪਵੇਗਾ।",
   },
+  "consents.readAgreement": {
+    en: "Read the Rider Agreement",
+    hi: "राइडर समझौता पढ़ें",
+    pa: "ਰਾਈਡਰ ਸਮਝੌਤਾ ਪੜ੍ਹੋ",
+  },
+  "consents.readPrivacy": {
+    en: "Read the Privacy Policy",
+    hi: "गोपनीयता नीति पढ़ें",
+    pa: "ਪਰਦੇਦਾਰੀ ਨੀਤੀ ਪੜ੍ਹੋ",
+  },
+  "consents.versionLine": {
+    en: "Version {version} · in force from {date}",
+    hi: "संस्करण {version} · {date} से लागू",
+    pa: "ਵਰਜ਼ਨ {version} · {date} ਤੋਂ ਲਾਗੂ",
+  },
+  "consents.loadingLegal": {
+    en: "Getting the latest documents…",
+    hi: "नवीनतम दस्तावेज़ लाए जा रहे हैं…",
+    pa: "ਤਾਜ਼ਾ ਦਸਤਾਵੇਜ਼ ਲਿਆਂਦੇ ਜਾ ਰਹੇ ਹਨ…",
+  },
+  "consents.legalError": {
+    en: "We couldn't load the latest Rider Agreement and Privacy Policy, so you can't agree to them yet.",
+    hi: "हम नवीनतम राइडर समझौता और गोपनीयता नीति लोड नहीं कर सके, इसलिए आप अभी उनसे सहमत नहीं हो सकते।",
+    pa: "ਅਸੀਂ ਤਾਜ਼ਾ ਰਾਈਡਰ ਸਮਝੌਤਾ ਅਤੇ ਪਰਦੇਦਾਰੀ ਨੀਤੀ ਲੋਡ ਨਹੀਂ ਕਰ ਸਕੇ, ਇਸ ਲਈ ਤੁਸੀਂ ਹਾਲੇ ਇਨ੍ਹਾਂ ਨਾਲ ਸਹਿਮਤ ਨਹੀਂ ਹੋ ਸਕਦੇ।",
+  },
 
   // ---- onboarding: personal -------------------------------------------
   "personal.title": { en: "About you", hi: "आपके बारे में", pa: "ਤੁਹਾਡੇ ਬਾਰੇ" },
@@ -156,10 +181,23 @@ export const STRINGS = {
     hi: "आपके आधार के आख़िरी 4 अंक",
     pa: "ਤੁਹਾਡੇ ਆਧਾਰ ਦੇ ਆਖਰੀ 4 ਅੰਕ",
   },
+  // What the app keeps is the last 4 digits of the NUMBER the rider types. It
+  // does not mask a PHOTOGRAPH: the Aadhaar photos (documents step) are stored
+  // as taken, and both sides of the card print the whole number — so this line
+  // may not say "we never store the full number", and the rider is told to
+  // cover the first 8 digits themselves (`identity.aadhaarPhotoCover`, shown
+  // above each Aadhaar photo). The privacy notice makes the same promise.
   "identity.aadhaarHelper": {
-    en: "We only ever store the last 4 digits — never the full number.",
-    hi: "हम केवल आख़िरी 4 अंक ही सुरक्षित रखते हैं — पूरा नंबर कभी नहीं।",
-    pa: "ਅਸੀਂ ਸਿਰਫ਼ ਆਖਰੀ 4 ਅੰਕ ਹੀ ਸੰਭਾਲਦੇ ਹਾਂ — ਪੂਰਾ ਨੰਬਰ ਕਦੇ ਨਹੀਂ।",
+    en: "Type only the last 4 digits — that's all we keep of the number you type. The photos of your Aadhaar card must not show the first 8 digits, so cover them before you take each photo.",
+    hi: "सिर्फ़ आख़िरी 4 अंक लिखें — आपके लिखे नंबर के बस इतने ही अंक हम रखते हैं। आपके आधार कार्ड की फ़ोटो में पहले 8 अंक नहीं दिखने चाहिए, इसलिए हर फ़ोटो लेने से पहले उन्हें ढक लें।",
+    pa: "ਸਿਰਫ਼ ਆਖਰੀ 4 ਅੰਕ ਲਿਖੋ — ਤੁਹਾਡੇ ਲਿਖੇ ਨੰਬਰ ਦੇ ਬੱਸ ਇੰਨੇ ਹੀ ਅੰਕ ਅਸੀਂ ਰੱਖਦੇ ਹਾਂ। ਤੁਹਾਡੇ ਆਧਾਰ ਕਾਰਡ ਦੀਆਂ ਫੋਟੋਆਂ ਵਿੱਚ ਪਹਿਲੇ 8 ਅੰਕ ਨਹੀਂ ਦਿਸਣੇ ਚਾਹੀਦੇ, ਇਸ ਲਈ ਹਰ ਫੋਟੋ ਖਿੱਚਣ ਤੋਂ ਪਹਿਲਾਂ ਉਨ੍ਹਾਂ ਨੂੰ ਢੱਕ ਲਓ।",
+  },
+  // Shown BEFORE the camera control on the Aadhaar (front) and (back) tiles.
+  // Kept under `identity.` so the parity test holds it to en + hi + pa.
+  "identity.aadhaarPhotoCover": {
+    en: "Cover the first 8 digits of your Aadhaar number before you take the photo.",
+    hi: "फ़ोटो लेने से पहले अपने आधार नंबर के पहले 8 अंक ढक लें।",
+    pa: "ਫੋਟੋ ਖਿੱਚਣ ਤੋਂ ਪਹਿਲਾਂ ਆਪਣੇ ਆਧਾਰ ਨੰਬਰ ਦੇ ਪਹਿਲੇ 8 ਅੰਕ ਢੱਕ ਲਓ।",
   },
   "identity.pan": { en: "PAN number", hi: "पैन नंबर", pa: "ਪੈਨ ਨੰਬਰ" },
 
@@ -201,11 +239,6 @@ export const STRINGS = {
     en: "Cancelled cheque or passbook photo",
     hi: "कैंसल चेक या पासबुक की फ़ोटो",
     pa: "ਕੈਂਸਲ ਚੈੱਕ ਜਾਂ ਪਾਸਬੁੱਕ ਦੀ ਫੋਟੋ",
-  },
-  "documents.kind.police_verification": {
-    en: "Police verification",
-    hi: "पुलिस सत्यापन",
-    pa: "ਪੁਲਿਸ ਤਸਦੀਕ",
   },
   "documents.status.pending": { en: "Waiting for review", hi: "समीक्षा का इंतज़ार", pa: "ਸਮੀਖਿਆ ਦੀ ਉਡੀਕ" },
   "documents.status.approved": { en: "Approved", hi: "मंज़ूर", pa: "ਮਨਜ਼ੂਰ" },
@@ -266,6 +299,16 @@ export const STRINGS = {
     en: "Contact support to find out why and what to do next.",
     hi: "कारण और आगे क्या करना है यह जानने के लिए सहायता टीम से संपर्क करें।",
     pa: "ਕਾਰਨ ਅਤੇ ਅੱਗੇ ਕੀ ਕਰਨਾ ਹੈ ਇਹ ਜਾਣਨ ਲਈ ਸਹਾਇਤਾ ਟੀਮ ਨਾਲ ਸੰਪਰਕ ਕਰੋ।",
+  },
+  "status.closedTitle": {
+    en: "Your rider account is closed",
+    hi: "आपका राइडर खाता बंद है",
+    pa: "ਤੁਹਾਡਾ ਰਾਈਡਰ ਖਾਤਾ ਬੰਦ ਹੈ",
+  },
+  "status.closedBody": {
+    en: "You're no longer on duty and won't get orders. If you think this is a mistake, or you need your records, contact support.",
+    hi: "आप अब ड्यूटी पर नहीं हैं और आपको ऑर्डर नहीं मिलेंगे। अगर आपको लगता है कि यह गलती है, या आपको अपने रिकॉर्ड चाहिए, तो सहायता से संपर्क करें।",
+    pa: "ਤੁਸੀਂ ਹੁਣ ਡਿਊਟੀ 'ਤੇ ਨਹੀਂ ਹੋ ਅਤੇ ਤੁਹਾਨੂੰ ਆਰਡਰ ਨਹੀਂ ਮਿਲਣਗੇ। ਜੇ ਤੁਹਾਨੂੰ ਲੱਗਦਾ ਹੈ ਕਿ ਇਹ ਗਲਤੀ ਹੈ, ਜਾਂ ਤੁਹਾਨੂੰ ਆਪਣੇ ਰਿਕਾਰਡ ਚਾਹੀਦੇ ਹਨ, ਤਾਂ ਸਹਾਇਤਾ ਨਾਲ ਸੰਪਰਕ ਕਰੋ।",
   },
 
   // ---- common (R5b additions) ------------------------------------------
@@ -477,17 +520,50 @@ export const STRINGS = {
   },
   "sos.send": { en: "Send SOS", hi: "SOS भेजें", pa: "SOS ਭੇਜੋ" },
   "sos.sending": { en: "Sending…", hi: "भेजा जा रहा है…", pa: "ਭੇਜਿਆ ਜਾ ਰਿਹਾ ਹੈ…" },
-  "sos.sentTitle": { en: "Help is on the way", hi: "मदद आ रही है", pa: "ਮਦਦ ਆ ਰਹੀ ਹੈ" },
-  "sos.sentBody": {
-    en: "Homekrafted support has been alerted with your location.",
-    hi: "Homekrafted सहायता को आपकी लोकेशन के साथ सूचित कर दिया गया है।",
-    pa: "Homekrafted ਸਹਾਇਤਾ ਨੂੰ ਤੁਹਾਡੇ ਟਿਕਾਣੇ ਨਾਲ ਸੂਚਿਤ ਕਰ ਦਿੱਤਾ ਗਿਆ ਹੈ।",
+  "sos.sendingHint": {
+    en: "If you need help right now, don't wait — call 112.",
+    hi: "अगर आपको अभी मदद चाहिए, तो इंतज़ार न करें — 112 पर कॉल करें।",
+    pa: "ਜੇ ਤੁਹਾਨੂੰ ਹੁਣੇ ਮਦਦ ਚਾਹੀਦੀ ਹੈ, ਤਾਂ ਉਡੀਕ ਨਾ ਕਰੋ — 112 'ਤੇ ਕਾਲ ਕਰੋ।",
   },
-  "sos.failedTitle": { en: "Couldn't reach us — call for help", hi: "हम तक नहीं पहुंच पाए — मदद के लिए कॉल करें", pa: "ਅਸੀਂ ਤੱਕ ਨਹੀਂ ਪਹੁੰਚ ਸਕੇ — ਮਦਦ ਲਈ ਕਾਲ ਕਰੋ" },
+  "sos.sentTitle": {
+    en: "Alert sent to Homekrafted",
+    hi: "Homekrafted को अलर्ट भेज दिया गया",
+    pa: "Homekrafted ਨੂੰ ਅਲਰਟ ਭੇਜ ਦਿੱਤਾ ਗਿਆ",
+  },
+  "sos.sentBody": {
+    en: "Homekrafted support has been alerted. If you're in danger, call for help now.",
+    hi: "Homekrafted सहायता को सूचित कर दिया गया है। अगर आप खतरे में हैं, तो अभी मदद के लिए कॉल करें।",
+    pa: "Homekrafted ਸਹਾਇਤਾ ਨੂੰ ਸੂਚਿਤ ਕਰ ਦਿੱਤਾ ਗਿਆ ਹੈ। ਜੇ ਤੁਸੀਂ ਖ਼ਤਰੇ ਵਿੱਚ ਹੋ, ਤਾਂ ਹੁਣੇ ਮਦਦ ਲਈ ਕਾਲ ਕਰੋ।",
+  },
+  "sos.duplicateTitle": {
+    en: "Alert already sent a moment ago",
+    hi: "अलर्ट अभी कुछ देर पहले ही भेजा जा चुका है",
+    pa: "ਅਲਰਟ ਹੁਣੇ ਹੀ ਭੇਜਿਆ ਜਾ ਚੁੱਕਾ ਹੈ",
+  },
+  "sos.duplicateBody": {
+    en: "We already have your alert from the last few minutes, so we haven't sent a second one. If you're in danger, call for help now.",
+    hi: "पिछले कुछ मिनटों का आपका अलर्ट हमारे पास पहले से है, इसलिए दूसरा नहीं भेजा। अगर आप खतरे में हैं, तो अभी मदद के लिए कॉल करें।",
+    pa: "ਪਿਛਲੇ ਕੁਝ ਮਿੰਟਾਂ ਦਾ ਤੁਹਾਡਾ ਅਲਰਟ ਸਾਡੇ ਕੋਲ ਪਹਿਲਾਂ ਹੀ ਹੈ, ਇਸ ਲਈ ਦੂਜਾ ਨਹੀਂ ਭੇਜਿਆ। ਜੇ ਤੁਸੀਂ ਖ਼ਤਰੇ ਵਿੱਚ ਹੋ, ਤਾਂ ਹੁਣੇ ਮਦਦ ਲਈ ਕਾਲ ਕਰੋ।",
+  },
+  "sos.callNumber": {
+    en: "Call {phone}",
+    hi: "{phone} पर कॉल करें",
+    pa: "{phone} 'ਤੇ ਕਾਲ ਕਰੋ",
+  },
+  "sos.tellSupport": {
+    en: "Tell support what happened",
+    hi: "सहायता को बताएं क्या हुआ",
+    pa: "ਸਹਾਇਤਾ ਨੂੰ ਦੱਸੋ ਕੀ ਹੋਇਆ",
+  },
+  "sos.failedTitle": {
+    en: "Your alert was NOT sent",
+    hi: "आपका अलर्ट नहीं भेजा गया",
+    pa: "ਤੁਹਾਡਾ ਅਲਰਟ ਨਹੀਂ ਭੇਜਿਆ ਗਿਆ",
+  },
   "sos.failedBody": {
-    en: "We couldn't send the alert, so we're dialling 112 for you.",
-    hi: "हम अलर्ट नहीं भेज सके, इसलिए आपके लिए 112 डायल किया जा रहा है।",
-    pa: "ਅਸੀਂ ਅਲਰਟ ਨਹੀਂ ਭੇਜ ਸਕੇ, ਇਸ ਲਈ ਤੁਹਾਡੇ ਲਈ 112 ਡਾਇਲ ਕੀਤਾ ਜਾ ਰਿਹਾ ਹੈ।",
+    en: "We couldn't reach Homekrafted, so nobody has been alerted. If you need help now, call 112.",
+    hi: "हम Homekrafted तक नहीं पहुंच पाए, इसलिए किसी को सूचित नहीं किया गया। अगर आपको अभी मदद चाहिए, तो 112 पर कॉल करें।",
+    pa: "ਅਸੀਂ Homekrafted ਤੱਕ ਨਹੀਂ ਪਹੁੰਚ ਸਕੇ, ਇਸ ਲਈ ਕਿਸੇ ਨੂੰ ਸੂਚਿਤ ਨਹੀਂ ਕੀਤਾ ਗਿਆ। ਜੇ ਤੁਹਾਨੂੰ ਹੁਣੇ ਮਦਦ ਚਾਹੀਦੀ ਹੈ, ਤਾਂ 112 'ਤੇ ਕਾਲ ਕਰੋ।",
   },
 
   // ---- earnings tab (R5c) -----------------------------------------------
@@ -603,8 +679,8 @@ export const STRINGS = {
   "account.documentsLink": { en: "Documents", hi: "दस्तावेज़" },
   "account.requestChangeSection": { en: "Request a change", hi: "बदलाव का अनुरोध करें" },
   "account.requestChangeBody": {
-    en: "Changing your vehicle, bank/UPI details or zone needs a quick check — call support and we'll help.",
-    hi: "अपना वाहन, बैंक/UPI विवरण या क्षेत्र बदलने के लिए एक जांच ज़रूरी है — सहायता को कॉल करें, हम मदद करेंगे।",
+    en: "Changing your vehicle, bank/UPI details or zone needs a quick check — raise a ticket and we'll help.",
+    hi: "अपना वाहन, बैंक/UPI विवरण या क्षेत्र बदलने के लिए एक जांच ज़रूरी है — टिकट बनाएं, हम मदद करेंगे।",
   },
   "account.callSupport": { en: "Call support", hi: "सहायता को कॉल करें" },
   "account.languageSection": { en: "Language", hi: "भाषा" },
@@ -616,16 +692,6 @@ export const STRINGS = {
   "account.termsLink": { en: "Rider Agreement", hi: "राइडर समझौता" },
   "account.privacyLink": { en: "Privacy Policy", hi: "गोपनीयता नीति" },
   "account.dataSection": { en: "Your data", hi: "आपका डेटा" },
-  "account.downloadData": { en: "Download my data", hi: "मेरा डेटा डाउनलोड करें" },
-  "account.comingSoon": {
-    en: "Not available in the app yet — call support and we'll send it to you.",
-    hi: "यह अभी ऐप में उपलब्ध नहीं है — सहायता को कॉल करें, हम आपको भेज देंगे।",
-  },
-  "account.deleteAccount": { en: "Delete my account", hi: "मेरा खाता हटाएं" },
-  "account.deleteAccountBody": {
-    en: "Not available in the app yet — call support to close your account. If you're holding cash, that has to be settled first.",
-    hi: "यह अभी ऐप में उपलब्ध नहीं है — अपना खाता बंद करने के लिए सहायता को कॉल करें। अगर आपके पास नकद है, तो पहले उसका निपटारा करना होगा।",
-  },
 
   // ---- account: digital ID card ------------------------------------------
   "idcard.title": { en: "Digital ID card", hi: "डिजिटल आईडी कार्ड" },
@@ -650,8 +716,8 @@ export const STRINGS = {
   "help.title": { en: "Help", hi: "सहायता" },
   "help.faqTitle": { en: "Common questions", hi: "आम सवाल" },
   "help.callSupportBody": {
-    en: "For anything else, call us — payment issues, a stuck order, a document rejection, or a problem with the app.",
-    hi: "किसी भी और बात के लिए हमें कॉल करें — भुगतान की समस्या, अटका हुआ ऑर्डर, दस्तावेज़ अस्वीकृति, या ऐप में कोई दिक्कत।",
+    en: "For anything else — a payment issue, a stuck order, a document rejection or a problem with the app — raise a ticket and we'll reply here.",
+    hi: "किसी भी और बात के लिए — भुगतान की समस्या, अटका हुआ ऑर्डर, दस्तावेज़ अस्वीकृति या ऐप में कोई दिक्कत — टिकट बनाएं, हम यहीं जवाब देंगे।",
   },
   "help.faq.payment.q": { en: "When do I get paid?", hi: "मुझे भुगतान कब मिलता है?" },
   "help.faq.payment.a": {
@@ -675,13 +741,154 @@ export const STRINGS = {
   },
   "help.faq.accident.q": { en: "I've had an accident or emergency", hi: "मेरा एक्सीडेंट हुआ है या कोई आपातकाल है" },
   "help.faq.accident.a": {
-    en: "Use the SOS button on the delivery screen, or call 112 directly. Then call support once you're safe.",
-    hi: "डिलीवरी स्क्रीन पर SOS बटन का उपयोग करें, या सीधे 112 पर कॉल करें। सुरक्षित होने पर सहायता को कॉल करें।",
+    en: "Use the SOS button on the delivery screen, or call 112 directly. Then contact support once you're safe.",
+    hi: "डिलीवरी स्क्रीन पर SOS बटन का उपयोग करें, या सीधे 112 पर कॉल करें। सुरक्षित होने पर सहायता से संपर्क करें।",
   },
   "help.faq.app.q": { en: "The app isn't sending me orders", hi: "ऐप मुझे ऑर्डर नहीं भेज रहा" },
   "help.faq.app.a": {
     en: "Check Account → app permissions — location, notifications and battery optimisation all need to be on while you're online.",
     hi: "खाता → ऐप अनुमतियां जांचें — जब आप ऑनलाइन हों तब टिकाणा, सूचनाएं और बैटरी ऑप्टिमाइज़ेशन सभी चालू होने चाहिए।",
+  },
+  // ---- legal links (R4) ------------------------------------------------------
+  "legal.openFailed": {
+    en: "We couldn't open the page from here. You can copy the address below into a browser:",
+    hi: "हम यहाँ से पेज नहीं खोल सके। आप नीचे दिया पता ब्राउज़र में कॉपी करके खोल सकते हैं:",
+  },
+  "legal.loadError": {
+    en: "We couldn't load the legal documents.",
+    hi: "हम कानूनी दस्तावेज़ लोड नहीं कर सके।",
+  },
+
+  // ---- support tickets (R4) --------------------------------------------------
+  "support.title": { en: "My support tickets", hi: "मेरे सहायता टिकट" },
+  "support.myTickets": { en: "My support tickets", hi: "मेरे सहायता टिकट" },
+  "support.newTicket": { en: "Raise a ticket", hi: "टिकट बनाएं" },
+  "support.writeToSupport": { en: "Write to support", hi: "सहायता को लिखें" },
+  "support.newTitle": { en: "Raise a ticket", hi: "टिकट बनाएं" },
+  "support.empty": {
+    en: "You haven't raised anything with Homekrafted support yet.",
+    hi: "आपने अभी तक Homekrafted सहायता के पास कुछ भी दर्ज नहीं किया है।",
+  },
+  "support.loadError": {
+    en: "We couldn't load your tickets.",
+    hi: "हम आपके टिकट लोड नहीं कर सके।",
+  },
+  "support.threadLoadError": {
+    en: "We couldn't load this ticket.",
+    hi: "हम यह टिकट लोड नहीं कर सके।",
+  },
+  "support.categoryQuestion": { en: "What is it about?", hi: "यह किस बारे में है?" },
+  "support.category.payout": { en: "Payout or earnings", hi: "भुगतान या कमाई" },
+  "support.category.cash_deposit": { en: "Cash or a deposit", hi: "नकद या जमा" },
+  "support.category.order_problem": { en: "A problem with an order", hi: "किसी ऑर्डर में समस्या" },
+  "support.category.app_problem": { en: "The app isn't working", hi: "ऐप ठीक से काम नहीं कर रहा" },
+  "support.category.safety_accident": { en: "Safety or an accident", hi: "सुरक्षा या दुर्घटना" },
+  "support.category.account_documents": { en: "My account or documents", hi: "मेरा खाता या दस्तावेज़" },
+  "support.category.other": { en: "Something else", hi: "कुछ और" },
+  "support.safetyHint": {
+    en: "A ticket is read when the support desk is next at their screen — it is not an alert. If you're in danger now, use the SOS button on the delivery screen or call 112.",
+    hi: "टिकट तभी पढ़ा जाता है जब सहायता डेस्क अपनी स्क्रीन पर होता है — यह कोई अलर्ट नहीं है। अगर आप अभी खतरे में हैं, तो डिलीवरी स्क्रीन पर SOS बटन दबाएं या 112 पर कॉल करें।",
+  },
+  "support.messageLabel": { en: "What happened?", hi: "क्या हुआ?" },
+  "support.messageHelp": {
+    en: "Say what you were doing and what went wrong. Include an order number if there is one.",
+    hi: "बताएं कि आप क्या कर रहे थे और क्या गलत हुआ। अगर ऑर्डर नंबर है तो लिखें।",
+  },
+  "support.send": { en: "Send to support", hi: "सहायता को भेजें" },
+  "support.status.open": { en: "Open", hi: "खुला" },
+  "support.status.in-progress": { en: "In progress", hi: "प्रगति में" },
+  "support.status.resolved": { en: "Resolved", hi: "सुलझ गया" },
+  "support.status.closed": { en: "Closed", hi: "बंद" },
+  "support.you": { en: "You", hi: "आप" },
+  "support.agent": { en: "Homekrafted support", hi: "Homekrafted सहायता" },
+  "support.replyLabel": { en: "Your reply", hi: "आपका जवाब" },
+  "support.reply": { en: "Send reply", hi: "जवाब भेजें" },
+  "support.sending": { en: "Sending your message…", hi: "आपका संदेश भेजा जा रहा है…" },
+  "support.resolvedNote": {
+    en: "This ticket is marked resolved. Send a message if it isn't sorted and we'll reopen it.",
+    hi: "यह टिकट सुलझा हुआ दर्ज है। अगर बात नहीं बनी है तो संदेश भेजें, हम इसे फिर खोल देंगे।",
+  },
+  "support.askAboutCash": {
+    en: "A question about cash or a deposit? Ask support",
+    hi: "नकद या जमा के बारे में सवाल है? सहायता से पूछें",
+  },
+  "support.askAboutPayout": {
+    en: "A question about a payout? Ask support",
+    hi: "भुगतान के बारे में सवाल है? सहायता से पूछें",
+  },
+
+  // ---- your data (R4) ----------------------------------------------------------
+  "data.title": { en: "Your data", hi: "आपका डेटा" },
+  "data.loadError": { en: "We couldn't load your account details.", hi: "हम आपके खाते का विवरण लोड नहीं कर सके।" },
+  "data.copyTitle": { en: "Get a copy of my data", hi: "मेरे डेटा की कॉपी पाएं" },
+  // Written from what `GET /rider/me/export` actually carries
+  // (`server/src/rider/rider-export.mapper.ts`): profile, consents, document
+  // statuses, deliveries with AREA labels only, proof photos' time and position
+  // (never the photos), the last position the app saw plus a SUMMARY of the
+  // location trail, cash entries, deposits, payouts, SOS alerts with their
+  // positions and support tickets. The full trail and the KYC photographs are
+  // not in the file — the file itself says to ask support for them. Say only
+  // that; the pickup/delivery photos are not offered on request.
+  "data.copyBody": {
+    en: "We'll gather what we hold about you: your profile, consents and document statuses; your deliveries (areas only), cash entries, deposits and payouts; your SOS alerts with the positions they were sent from; your support tickets; the last position the app saw; a summary of your location trail; and when and where each pickup and delivery photo was taken. Then we'll open your phone's share sheet so you can save it or send it to yourself. The full location trail and your KYC photographs aren't in the copy — you can ask support for them. It also leaves out other people's details, like customers' names, phone numbers and addresses, and the pickup and delivery photos themselves.",
+    hi: "हमारे पास आपके बारे में जो कुछ है, हम उसे इकट्ठा करेंगे: आपकी प्रोफ़ाइल, सहमतियाँ और दस्तावेज़ों की स्थिति; आपकी डिलीवरी (सिर्फ़ इलाके), नकद की प्रविष्टियाँ, जमा और भुगतान; आपके SOS अलर्ट और वे जगहें जहाँ से वे भेजे गए; आपके सहायता टिकट; ऐप ने आख़िरी बार आपकी जो लोकेशन देखी; आपके लोकेशन ट्रेल का सारांश; और हर पिकअप व डिलीवरी फ़ोटो कब और कहाँ ली गई। फिर हम आपके फ़ोन की शेयर शीट खोलेंगे, ताकि आप उसे सेव कर सकें या खुद को भेज सकें। पूरा लोकेशन ट्रेल और आपके KYC फ़ोटो कॉपी में नहीं होते — इनके लिए आप सहायता से कह सकते हैं। दूसरों की जानकारी भी इसमें नहीं होती, जैसे ग्राहकों के नाम, फ़ोन नंबर और पते, और पिकअप व डिलीवरी की फ़ोटो।",
+    pa: "ਸਾਡੇ ਕੋਲ ਤੁਹਾਡੇ ਬਾਰੇ ਜੋ ਕੁਝ ਹੈ, ਅਸੀਂ ਉਹ ਇਕੱਠਾ ਕਰਾਂਗੇ: ਤੁਹਾਡੀ ਪ੍ਰੋਫਾਈਲ, ਸਹਿਮਤੀਆਂ ਅਤੇ ਦਸਤਾਵੇਜ਼ਾਂ ਦੀ ਸਥਿਤੀ; ਤੁਹਾਡੀਆਂ ਡਿਲੀਵਰੀਆਂ (ਸਿਰਫ਼ ਇਲਾਕੇ), ਨਕਦ ਦੀਆਂ ਐਂਟਰੀਆਂ, ਜਮ੍ਹਾਂ ਅਤੇ ਭੁਗਤਾਨ; ਤੁਹਾਡੇ SOS ਅਲਰਟ ਅਤੇ ਉਹ ਥਾਵਾਂ ਜਿੱਥੋਂ ਉਹ ਭੇਜੇ ਗਏ; ਤੁਹਾਡੀਆਂ ਸਹਾਇਤਾ ਟਿਕਟਾਂ; ਐਪ ਨੇ ਆਖਰੀ ਵਾਰ ਤੁਹਾਡਾ ਜੋ ਟਿਕਾਣਾ ਵੇਖਿਆ; ਤੁਹਾਡੇ ਟਿਕਾਣੇ ਦੇ ਰਿਕਾਰਡ ਦਾ ਸਾਰ; ਅਤੇ ਹਰ ਪਿਕਅੱਪ ਤੇ ਡਿਲੀਵਰੀ ਫੋਟੋ ਕਦੋਂ ਤੇ ਕਿੱਥੇ ਖਿੱਚੀ ਗਈ। ਫਿਰ ਅਸੀਂ ਤੁਹਾਡੇ ਫ਼ੋਨ ਦੀ ਸ਼ੇਅਰ ਸ਼ੀਟ ਖੋਲ੍ਹਾਂਗੇ, ਤਾਂ ਜੋ ਤੁਸੀਂ ਇਸਨੂੰ ਸੇਵ ਕਰ ਸਕੋ ਜਾਂ ਆਪਣੇ ਆਪ ਨੂੰ ਭੇਜ ਸਕੋ। ਪੂਰਾ ਟਿਕਾਣਾ ਰਿਕਾਰਡ ਅਤੇ ਤੁਹਾਡੀਆਂ KYC ਫੋਟੋਆਂ ਕਾਪੀ ਵਿੱਚ ਨਹੀਂ ਹੁੰਦੀਆਂ — ਇਨ੍ਹਾਂ ਲਈ ਤੁਸੀਂ ਸਹਾਇਤਾ ਨੂੰ ਕਹਿ ਸਕਦੇ ਹੋ। ਦੂਜਿਆਂ ਦੀ ਜਾਣਕਾਰੀ ਵੀ ਇਸ ਵਿੱਚ ਨਹੀਂ ਹੁੰਦੀ, ਜਿਵੇਂ ਗਾਹਕਾਂ ਦੇ ਨਾਮ, ਫ਼ੋਨ ਨੰਬਰ ਅਤੇ ਪਤੇ, ਅਤੇ ਪਿਕਅੱਪ ਤੇ ਡਿਲੀਵਰੀ ਦੀਆਂ ਫੋਟੋਆਂ।",
+  },
+  "data.copyButton": { en: "Get a copy of my data", hi: "मेरे डेटा की कॉपी पाएं" },
+  "data.copying": { en: "Preparing your copy…", hi: "आपकी कॉपी तैयार की जा रही है…" },
+  "data.copyReady": {
+    en: "Your copy is ready to save or send from the share sheet.",
+    hi: "आपकी कॉपी शेयर शीट से सेव या भेजने के लिए तैयार है।",
+  },
+  "data.copyDismissed": {
+    en: "Nothing was saved — the share sheet was closed. You can get a copy again whenever you like.",
+    hi: "कुछ सेव नहीं हुआ — शेयर शीट बंद कर दी गई। आप जब चाहें फिर से कॉपी पा सकते हैं।",
+  },
+  "data.exportThrottled": {
+    en: "You can only ask for a copy of your data a few times an hour. Please try again later.",
+    hi: "आप एक घंटे में केवल कुछ ही बार अपने डेटा की कॉपी मांग सकते हैं। कृपया बाद में फिर कोशिश करें।",
+  },
+  "data.exportShareFailed": {
+    en: "We prepared your data, but your phone couldn't open the share sheet — your copy may be too large for it. Try again, or raise a ticket and we'll help.",
+    hi: "हमने आपका डेटा तैयार कर लिया, पर आपका फ़ोन शेयर शीट नहीं खोल सका — हो सकता है आपकी कॉपी उसके लिए बहुत बड़ी हो। फिर कोशिश करें, या टिकट बनाएं, हम मदद करेंगे।",
+  },
+  "data.shareTitle": { en: "My Homekrafted Rider data", hi: "मेरा Homekrafted Rider डेटा" },
+  "data.deleteTitle": { en: "Delete my account", hi: "मेरा खाता हटाएं" },
+  "data.deleteBody": {
+    en: "If you ask us to delete your account, you'll go offline straight away and won't get new orders. An admin then completes the request. Some records we are required to keep will be retained. We can't take the request while you owe cash, have a delivery in progress, or have a payout or cash deposit waiting — if that's the case we'll tell you exactly which. You can cancel the request here until an admin completes it.",
+    hi: "अगर आप अपना खाता हटाने को कहते हैं, तो आप तुरंत ऑफ़लाइन हो जाएंगे और नए ऑर्डर नहीं मिलेंगे। इसके बाद एक एडमिन अनुरोध पूरा करता है। कुछ रिकॉर्ड जिन्हें रखना हमारे लिए ज़रूरी है, रखे जाएंगे। जब तक आप पर नकद बकाया है, कोई डिलीवरी चल रही है, या कोई भुगतान या नकद जमा लंबित है, तब तक हम अनुरोध नहीं ले सकते — ऐसा होने पर हम ठीक-ठीक बताएंगे कि कौन सा। एडमिन के पूरा करने तक आप यहाँ अनुरोध रद्द कर सकते हैं।",
+  },
+  "data.deleteButton": { en: "Delete my account", hi: "मेरा खाता हटाएं" },
+  "data.confirmTitle": { en: "Ask us to delete your account?", hi: "क्या आप हमसे अपना खाता हटाने को कहना चाहते हैं?" },
+  "data.confirmBody": {
+    en: "You'll go offline now and won't get orders until you cancel this request. Some records we are required to keep will be retained.",
+    hi: "आप अभी ऑफ़लाइन हो जाएंगे और जब तक आप यह अनुरोध रद्द नहीं करते, ऑर्डर नहीं मिलेंगे। कुछ रिकॉर्ड जिन्हें रखना हमारे लिए ज़रूरी है, रखे जाएंगे।",
+  },
+  "data.reasonLabel": { en: "Why are you leaving? (optional)", hi: "आप क्यों जा रहे हैं? (वैकल्पिक)" },
+  "data.keepAccount": { en: "Keep my account", hi: "मेरा खाता रखें" },
+  "data.confirmRequest": { en: "Yes, request deletion", hi: "हाँ, हटाने का अनुरोध करें" },
+  "data.requestedOn": { en: "Requested on {date}", hi: "{date} को अनुरोध किया" },
+  "data.requestedBody": {
+    en: "You're offline and won't get orders while this request is open. An admin will complete it; some records we are required to keep will be retained.",
+    hi: "यह अनुरोध खुला रहने तक आप ऑफ़लाइन हैं और ऑर्डर नहीं मिलेंगे। एडमिन इसे पूरा करेगा; कुछ रिकॉर्ड जिन्हें रखना हमारे लिए ज़रूरी है, रखे जाएंगे।",
+  },
+  "data.cancelRequest": { en: "Cancel request", hi: "अनुरोध रद्द करें" },
+  "data.cancelled": {
+    en: "Your request was cancelled. You can go online again.",
+    hi: "आपका अनुरोध रद्द कर दिया गया। आप फिर से ऑनलाइन हो सकते हैं।",
+  },
+  "data.requestedShort": { en: "Deletion requested", hi: "हटाने का अनुरोध किया" },
+  "data.homeOpenData": {
+    en: "Open Your data to cancel the request",
+    hi: "अनुरोध रद्द करने के लिए आपका डेटा खोलें",
+  },
+  "data.deletionThrottled": {
+    en: "You've asked or cancelled too many times in the last hour, so we can't take another right now. Nothing was changed — please try again later.",
+    hi: "पिछले एक घंटे में आपने अनुरोध करने या रद्द करने की बहुत ज़्यादा कोशिशें कर ली हैं, इसलिए अभी एक और नहीं ले सकते। कुछ भी नहीं बदला गया — कृपया बाद में फिर कोशिश करें।",
+  },
+  "data.homeNotice": {
+    en: "You've asked us to delete your account, so you're offline and won't get orders. To ride again, cancel the request in Account → Your data.",
+    hi: "आपने अपना खाता हटाने को कहा है, इसलिए आप ऑफ़लाइन हैं और ऑर्डर नहीं मिलेंगे। फिर से राइड करने के लिए खाता → आपका डेटा में अनुरोध रद्द करें।",
   },
 } as const satisfies Record<string, StringEntry>;
 

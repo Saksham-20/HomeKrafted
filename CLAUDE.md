@@ -13,9 +13,10 @@ was a third module and is **withdrawn as of M19** — the route 404s, the
 create endpoints return 410, and the models stay so existing bookings
 still render. Don't build on it; see the channel table below. It ships as a **monorepo**: `client/` (the Next.js
 web app — all web source lives here), `server/` (a standalone backend API
-**shared by the web + the native apps**, arriving in M8), and `mobile/` (the
+**shared by the web + the native apps**, arriving in M8), `mobile/` (the
 native mobile apps — React Native/Expo; scaffolded 2026-09-06, see
-`docs/APP.md`). The web is built
+`docs/APP.md`) and `rider/` (the delivery-partner app, a second Expo project —
+see "Rider fleet"). The web is built
 frontend-first with typed mock data before the backend lands; `client/lib/api`
 now makes **real calls** against `server/` (`NEXT_PUBLIC_USE_MOCK=true`
 reverts every module to the old in-memory mocks for offline frontend work).
@@ -416,6 +417,8 @@ Monorepo. **All the web paths named elsewhere in this file (`app/`, `lib/`,
   mobile/                  native app — Expo SDK 57, expo-router; see docs/APP.md
     src/platform/            the 5 shims — env, session, http, reachability, upload
     metro.config.js          watchFolders + resolveRequest ALIASES into client/lib
+  rider/                   delivery-partner app — Expo, own project (does NOT compile client/lib);
+                           see "Rider fleet" and rider/README.md
   handoff/                 DESIGN SYSTEM ONLY — read, never edit, never delete
   docs/                    PRD, API, architecture, data model, design system, ADRs
   CLAUDE.md  CHANGELOG.md
@@ -445,12 +448,15 @@ Monorepo. **All the web paths named elsewhere in this file (`app/`, `lib/`,
   (`--hk-terracotta`) is for prices/remove in the marketplace.
 - **Every new surface owes a contrast pass, and two things measure it.**
   `e2e/tests/a11y.spec.ts` runs axe's `color-contrast` plus the structural
-  WCAG rules over `e2e/tests/public-routes.ts` — **eight routes**, a fast
-  CI gate, not "every public route" (the claim this file carried until
-  M26, and why 114 contrast failures accumulated on the other eighty).
+  WCAG rules over `e2e/tests/public-routes.ts` — **thirteen routes** since
+  R4 added the three `/rider*` pages (this line said eight when the list
+  held ten), a fast CI gate, not "every public route" (the claim this file
+  carried until M26, and why 114 contrast failures accumulated on the
+  other eighty).
   That list is shared with `presentation.spec.ts` since M27; the two used
-  to disagree. Add a route there when you add one, and run `node e2e/sweep.mjs` (all 87
-  routes × 4 roles × 2 viewports, screenshots included) before calling a
+  to disagree. Add a route there when you add one, and run `node e2e/sweep.mjs` (every
+  route in its `ROUTES` list as the role that can reach it,
+  at 2 viewports, screenshots included) before calling a
   visual change done. `--only=/some/route` while iterating.
 - **Real photos where supplied, placeholder otherwise — always via
   `<ImageSlot>`.** Brand photography lives under
@@ -738,56 +744,164 @@ A cart holds one `Vendor`'s things. `POST /cart/items` answers **409
 - **Never cache the maker on `Cart`.** It is one more column to keep in
   step on every remove; the cart is small and the join is free.
 
-## Rider fleet (R1/R2, 2026-09-14/15) — own delivery partners
+## Rider fleet (R1–R5, 2026-09-14 → 09-25) — own delivery partners
 
-Plan and every decision: **`docs/RIDER-APP.md`**. `UserRole.rider` +
-`Rider`, `RiderDocument`, `DeliveryZone` (R1); `DeliveryJob`,
-`DeliveryOffer`, `DeliveryProof`, `RiderLocationPing`, `RiderCashEntry`
-now move (R2) — cash/payout screens and SOS are still R3/R4. The app is a
-**second Expo project, `rider/`** (`in.homekrafted.rider`) — not a mode
-of `mobile/`, because background location puts a listing under Play's
-sensitive-permission review, and it does not compile `client/lib`.
+Plan, decisions and per-milestone briefs: **`docs/RIDER-APP.md`**.
+
+| | Scope | State, 2026-09-25 |
+|---|---|---|
+| R1–R3 | riders, KYC, zones · deliveries, dispatch, proofs · cash, deposits, payouts | server built |
+| R4 | SOS, rider support, DPDP deletion + export, gig-worker registry, `/rider*` legal pages, the admin fleet screens | server, web and app wiring built — **uncommitted, not deployed** |
+| R5a–c | the rider app | committed (`7bfb4eb`); its R4 wiring is not |
+| R6 · R7 · W1 | FCM, call masking, live UPI deposit, Play listing · H3 zones · website quick delivery | not built |
+
+R4's one migration, `20260925100000_rider_safety_support`, is additive
+(`RiderSosEvent.lat/lng` nullable, `acknowledgedById/At`,
+`SupportTicket.category`; nothing backfilled). It needs the owner's go-ahead
+and a backup **in the turn it ships**, and runs before the API restarts.
+R1–R3's are dated `20260914*`, sorting *before* the `20260919*` ones
+production has: `migrate deploy` applies any unapplied migration whatever its
+date, but the box's lineage check must confirm which rider tables it holds.
+
+The app is a **second Expo project, `rider/`** (`in.homekrafted.rider`), not a
+mode of `mobile/` (background location puts a listing under Play's
+sensitive-permission review), and it compiles none of `client/lib`: its own API
+client and theme, `en`/`hi` copy, `pa` where `i18n.spec.ts` requires it. Riders
+cannot sign in on production: **no SMS provider is wired to the OTP**
+(`TWILIO_*` is set and has never sent a message) — config, not code.
 
 - **Enrolment flips `consumer` → `rider` and re-issues tokens**
-  (`POST /rider-enrolment`). It carries no `@Roles` on purpose: a seller or
-  admin must reach the handler to get the 409 sentence, not a bare 403.
-  Every other `src/rider` controller is `@Roles('rider')` at the class,
-  pinned by `rbac-structure.spec.ts`.
-- **KYC photos never touch `/uploads`.** They are re-encoded like every
-  upload and written to `RIDER_KYC_DIR` (not served by nginx); no response
-  ever carries a path, and admins read them through an audited,
-  `no-store` stream. **Only the last 4 Aadhaar digits are stored.**
-- **`AdminScope.riders`** was backfilled onto every existing admin (M47).
+  (`POST /rider-enrolment`); no `@Roles` on purpose, so a seller or admin gets
+  the 409 sentence, not a bare 403. Every other `src/rider` controller is
+  `@Roles('rider')` at the class (`rbac-structure.spec.ts`).
+- **KYC photos never touch `/uploads`**: re-encoded, written to
+  `RIDER_KYC_DIR` (not served by nginx), never a path in a response, read by
+  admins through an audited `no-store` stream. **Only the last 4 digits of the
+  *typed* Aadhaar number are stored; the card photographs are kept as taken and
+  nothing masks them** — the policy and the app ask the rider to cover the
+  first 8 digits, the reviewer's row says to reject a card that shows more.
+  Never reword it as "masked".
+- **Zones are circles, planned to become H3 hexagons — read
+  `docs/RIDER-APP.md` §3a first (unbuilt).** `DispatchService.isZoneEligible`
+  deliberately **fails open** on an unzoned pickup, so a job in a gap is
+  dispatched, not stuck. Easy to undo: **`h3-js` never leaves the server**
+  (banned in `client/lib`, `mobile/`, `rider/`), **a cell id is a 15-character
+  string, never a number**, **hexagons order supply, never gate a buyer**.
 - **D6's offer loop is `DispatchService`, off by default
-  (`RIDER_DISPATCH_ENABLED`).** Same `setInterval` + env-gate shape as
-  `ShippingService`'s reconciliation poll — one offer at a time, nearest
-  eligible online rider (`src/rider/dispatch.ts#rankCandidates`, pure),
-  45s to accept, a decline or expiry puts the job back to `unassigned`
-  for the next 5s tick. `POST /admin/deliveries` (manual despatch, scope
-  `orders`) works regardless of the flag.
-- **The buyer's delivery OTP never reaches the rider's own app.** It is
-  minted at job creation, shown to the buyer (order page; WhatsApp/SMS is
-  R4), and the rider reads it back to them and types what they hear.
-  5 wrong guesses locks the job to support (`otp-lock.ts`); the codepath
-  compares in constant time, same discipline as `ShippingService`'s
-  callback-token check.
-- **A fleet job may only push the order it belongs to forward, and only
-  when it covers every line of it** —
-  `DeliveryOrderReconcileService.reconcile`, `ShippingService
-  .reconcileOrderStatus`'s exact shape read from a different carrier. An
-  order line no `DeliveryJob` covers (a mixed craft-and-food basket, the
-  M57 lesson again) blocks the change entirely rather than the fleet
-  closing an order it only partly carried.
-- **A rider sees the pickup address and the buyer's address/phone only
-  for a job they hold in the right status window** — `accepted`/
-  `at_pickup` for the kitchen, `picked_up`/`at_drop` for the buyer. This
-  is a deliberate **third** surface for `VendorProfile.pickup*` (M36b
-  named two: the admin verification panel, a HomeKrafter's own portal).
-  All of it lives in one function, `rider-jobs.mapper.ts
-  #mapActiveJobForRider`, and `rider-address-privacy.spec.ts` fails the
-  build if a pickup/address field is read anywhere else in that file —
-  history responses, offers and the buyer/seller delivery summaries all
-  carry area labels only.
+  (`RIDER_DISPATCH_ENABLED`)**: one offer at a time to the nearest eligible
+  online rider, 45 s to accept, then back to `unassigned`.
+  `POST /admin/deliveries` (manual despatch) works regardless of the flag.
+- **The buyer's delivery OTP never reaches the rider's app.** Minted at job
+  creation, shown on the buyer's order page (a WhatsApp/SMS copy is unbuilt);
+  the rider types what the buyer reads out. 5 wrong guesses lock the job to
+  support (`otp-lock.ts`); the comparison is constant-time.
+- **A rider's cash is a ledger, and a pending deposit is already paid (R3).**
+  `RiderCashEntry` rows only (`cash-ledger.ts`), never a counter (M15).
+  `deductionFor` subtracts **pending** deposits before a payout deducts
+  anything, and the 7-day grace counts cash *collected* in the window, not the
+  balance's age — both were wrong in review and charged a rider ₹500 twice.
+- **A fleet job pushes its order forward only when it covers every line of
+  it** (`DeliveryOrderReconcileService`, the M57 shape).
+- **A rider sees the pickup address and the buyer's address/phone only for a
+  job they hold in the right window** (`accepted`/`at_pickup`, then
+  `picked_up`/`at_drop`) — the **third** surface for `VendorProfile.pickup*`.
+  One function, `rider-jobs.mapper.ts#mapActiveJobForRider`;
+  `rider-address-privacy.spec.ts` fails the build on a read anywhere else.
+
+**R4 — rules that are easy to undo**
+
+- **Consent versions are constants, and a stale one is a 400.**
+  `server/src/rider/legal-versions.ts` is what `POST /rider/me/consents` checks
+  and `GET /rider/legal` serves; the app hardcodes none (it once posted
+  `draft-2026-09-14`). `client/lib/rider-legal/versions.ts` is mirrored by hand
+  and `rider-legal-parity.spec.ts` fails if one side moves alone. The documents
+  are **our drafts pending legal review**, not the client's sixteen.
+- **The privacy text names a retention period only where a job deletes on that
+  schedule.** Pings: 30 days, `RiderLocationRetentionService`, its own timer and
+  **no dispatch flag** (it once rode the dispatcher's tick, off everywhere);
+  `rider-legal.spec.ts` reads `PING_RETENTION_DAYS` from the server. Proof
+  photos: no period — nothing purges them.
+- **A safety route never refuses over an optional field and never checks
+  `RiderStatus`.** `POST /rider/sos` is `@Roles('rider')` and nothing narrower
+  (`rbac-structure.spec.ts`); `lat`/`lng`/`jobId` are `unknown` on the DTO and
+  cleaned in `sos.ts` (0,0, out of range, half a pair → no position; a job not
+  theirs → dropped); the row commits before anyone is told. A repeat inside ten
+  minutes re-pages only if no in-app row shows the first press reached anybody.
+  Recipients: admins holding `riders`, max 25; rider-typed text passes
+  `notification-text.ts` first.
+- **A per-caller throttle runs after auth.** `ThrottlerGuard` runs before
+  `JwtAuthGuard`, so a `@Throttle` tracker keys on something unverified (a
+  random bearer per request = a fresh bucket, unbounded limiter storage).
+  `@UserThrottle` (`session-throttle.ts`) keys on the verified user id **on top
+  of** the per-IP floor (`rider-throttle-ip-floor.spec.ts`). Never `@Throttle`
+  the SOS, export or deletion routes.
+- **A pending deletion request takes the rider out of work, and the server
+  keeps them out.** Asking withdraws unanswered offers, forces offline, and is
+  refused (409, with rupee amounts) unless the cash balance is ₹0 and nothing
+  is in flight or pending. Going online, dispatch, accepting an offer and
+  pings all refuse while `deletionRequestedAt` is set. **`deactivate` deletes
+  and anonymises nothing** (retention is a lawyer's answer): it flips status,
+  stamps `exitedAt`, withdraws offers, revokes refresh tokens, is refused
+  mid-delivery — and is the only way to close a never-approved rider's request
+  (`exitedAt` stays null: it is the registry's exit date).
+- **The export is the rider's own data and nobody else's**
+  (`rider-export-privacy.spec.ts`, a structural scan beside `vendor-privacy`
+  and `rider-address-privacy`). The ping trail is summarised, never listed; the
+  file's `notIncluded` says what it leaves out.
+- **The gig-worker registry is a hand-off file** (`GET /admin/riders/export/
+  gig-registry`, scope `riders`, IST range, audit row = range + count only).
+  Its columns are **unverified against the portal's template**
+  (`GIG_REGISTRY_COLUMNS_VERIFIED_AGAINST_PORTAL`): check before the first upload.
+- **A payout is settled for the days worked.** `generate` cuts whole IST days,
+  only once the last day is before today, for approved, suspended and
+  deactivated riders; an identical period or a pending/paid overlap is skipped,
+  so no day is paid twice. **A bare `YYYY-MM-DD` is an IST day everywhere**
+  (`earnings-range.ts`, the rider's Earnings too): read as UTC, the week's last
+  day fell out. `Rider.deliveredCount` is recomputed from delivered rows
+  (`rider-stats.ts`), never incremented — and for a while never written.
+- **Two contact settings need a second scope.** `rider.supportPhone`,
+  `rider.emergencyPhone`, `rider.companyUpiId` are `PlatformSetting` rows edited
+  on `/admin/settings` (blank = unset, never a placeholder to dial or pay).
+  Changing the UPI id needs `finance`, the emergency number `riders`, on top of
+  `settings`, read from the database, only when the value changes: a
+  settings-only sub-admin could otherwise repoint every cash deposit or the SOS
+  button (`rider-setting-access.spec.ts` holds the web's map to the server's).
+- **Admin fleet screens** (Fleet nav group; `riders` scope, deposits and payouts
+  `finance`). **A KYC photo is fetched on a click as a Blob**, revoked on hide,
+  never auto-loaded, never an `href`; the bank number is masked until
+  **Reveal**; both and a live delivery code are audit rows. **A money write
+  mints its `Idempotency-Key` once per operation**, not per click
+  (`kyc-privacy.spec.ts`). Counts come from the server's `summary`; a typed
+  search treats `%`, `_`, `\` literally (`escapeLike`) — `HK20_2` found another
+  live order.
+- **A hand-marked delivery decides the cash, in the same transaction.**
+  `POST /admin/deliveries/:id/override-deliver` takes `{ reason, cashCollected? }`:
+  on a cash job with a rider the answer is required (400 naming the amount),
+  `true` writes the `cod_collected` entry beside the status flip and `false`
+  writes none. The rider's own `deliver` writes its entry in its flip's
+  transaction too — both were separate statements once, so a failed insert left
+  a delivered job that owed no cash. `payouts.generate` asks
+  `IdempotencyService.run` for a 120 s transaction (`{ timeout, maxWait }`,
+  forwarded only when a caller passes it).
+- **The app follows the server's answer, not its last press.** `isOnDuty(me)`
+  is the server's rule; Home re-reads `/rider/me` on foreground and every 60 s
+  and stops the location service for a rider the server keeps no position for.
+- **Two contract harnesses** run the clients' real `api` modules against the
+  built server: `cd rider && npm run contract`, `cd client && npm run
+  contract:admin` (see Tests).
+
+**Known gaps — owner decisions or unbuilt, so nobody "fixes" them by
+accident.** SOS pages admins holding `riders`, not `support` as the plan said.
+A suspended rider mid-delivery keeps the buyer's address and phone until an
+admin cancels or overrides. Vehicle, bank and zone changes after approval (plan
+§2.5) have no flow. A failed, cancelled or returned job never gets a second
+rider (unique `(order, vendor, address)`), and a rejected payout leaves its
+exact period taken. Proof photos use the **public** upload pipeline and nothing
+purges them; no erasure tooling; no server-side Aadhaar masking. A replayed
+`Idempotency-Key` on deposit verify, payout pay or a cash adjustment
+double-writes an audit row and re-notifies (pinned by a test).
+`generate` holds every rider's row lock for its whole run (allowed 120 s), so a
+rider action on a locked rider waits; chunking is the answer if that bites.
 
 ## Meal subscriptions (M19) — the recurring product, and its money rules
 
@@ -3039,7 +3153,14 @@ a pickup address), `rbac-structure.spec.ts` (every portal controller
 role-gated), `focus-trap.spec.ts`, `keyboard-activation.spec.ts`,
 `silent-failure.spec.ts`, `vendor-avatar.spec.ts`,
 `shared-boundary.spec.ts` (nothing in `client/lib` reaches for something
-only the web has). They scan source text,
+only the web has), and since R4 `rider-export-privacy.spec.ts` (the data
+export reads nothing of anyone else's), `rider-legal-parity.spec.ts` (the
+consent version the server checks and the page prints is one string),
+`rider-throttle-ip-floor.spec.ts` (the safety routes keep the per-IP limit),
+`location-retention.spec.ts` (the purge owns its timer and reads no dispatch
+flag), `lib/admin-riders/kyc-privacy.spec.ts` and rider/'s
+`testReferences.spec.ts` (a comment that cites a test cites one that
+exists). They scan source text,
 so two rules: **strip comments before scanning** — this repo quotes
 decorators in prose constantly, and a scan that counts a comment as code
 fails *open*, which is how `rbac-structure.spec.ts` reported three
@@ -3073,6 +3194,25 @@ They are pinned by name in `rbac-structure.spec.ts`'s
 `ADMIN_ROUTES_OUTSIDE_ADMIN`. **Adding a privileged route to a mixed
 controller means adding it there too**; two of the three move money, and
 without the decorator every signed-in shopper can call them.
+
+**Two contract harnesses run the clients' real `api` modules against the real
+server (R4).** `cd rider && npm run contract` and `cd client && npm run
+contract:admin` boot the built `server/dist/main.js` on a scratch Postgres
+(every migration applied from zero; a minimal environment and a temp working
+directory, so no `.env` and no provider key reaches it) and walk one story
+through `rider/src/api/**` and `client/lib/api/admin-{riders,sos,zones,
+deliveries,rider-money}.ts`, checking each response against the shape the
+client's types promise with `null`, absent and missing kept apart. They fail
+if a route the client can call was never reached (the admin one also checks
+exported functions) and if the run leaves a row behind, so **a new route in
+those modules needs a story step**. What they found, and no unit test had:
+`Rider.deliveredCount` had three readers and no writer, a bare `to=YYYY-MM-DD`
+dropped the last day of the week, an SOS rider's `phone` arrives `null`. Their
+shape and route specs also run under each package's plain jest. Not a browser
+and not a device: no screen is rendered. `client/test-contract/README.md` and
+`rider/README.md` ("Contract test") have the flags; the server boot logic is
+`server/scripts/contract-server.mjs`, and `rider/scripts/contract-run.mjs`
+still carries an older copy of it — change both.
 
 Three layers: pure functions in `client/lib/**/*.spec.ts`, services with a
 stub Prisma in `server/test/unit/`, and **a real Nest app against a real
@@ -3163,6 +3303,17 @@ it too.
   Support, Offers, Events, a "Consumer Policy" page. They are absent from
   the footer and `/sitemap`, not stubbed; adding one is an entry in
   `lib/policies/index.ts` and a page.
+- **The rider documents are the exception (2026-09-25).** `/rider/terms` and
+  `/rider/privacy` are *our* drafts, not the client's wording: they live in
+  `lib/rider-legal/` with their own renderer (`components/rider-legal/`), print
+  a version and an effective date instead of `POLICY_LAST_UPDATED`, take one
+  extra token (`{{legalName}}`), stay out of `lib/policies/` and the footer
+  (`rider-legal.spec.ts` fails the build if the registry reaches for that
+  folder) and carry "Draft — requires legal review" in source. `/sitemap`
+  appends them as a group of their own, `/sitemap.xml` lists them, and
+  `LocationPrompt` is suppressed under `/rider`. The verbatim rule above does
+  not bind them; the rule against promising what no job enforces does (see
+  "Rider fleet").
 
 ## `ImageSlot` — how every image renders, uploaded or not
 

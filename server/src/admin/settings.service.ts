@@ -1,9 +1,17 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { AdminAuditLogService } from './audit-log.service';
 import { parseTimeLabel } from '../meals/meal-brackets';
 import { DEFAULT_MENU_LOCK_TIME } from '../meals/menu-lock';
 import { CommissionRate } from '../common/pricing/commission';
+import {
+  isScopedRiderSetting,
+  normaliseRiderSetting,
+  RIDER_SETTING_KEYS,
+  RIDER_SETTING_OWNING_SCOPE,
+  riderSettingRefusal,
+  riderSettingScopeRefusal,
+} from '../rider/rider-contact-settings';
 
 /**
  * The settings this platform actually has (M16, M5).
@@ -99,6 +107,28 @@ export interface PlatformSettings {
   deliveryFee: number;
   /** Orders at or above this subtotal deliver free, ₹. 0 = no free-delivery offer. */
   freeDeliveryThreshold: number;
+  /**
+   * The number the rider app's Help and SOS screens call for support (R4).
+   * E.164; **blank = not set**, which hides the call button rather than
+   * dialling a placeholder (`RiderSettingsService.getSupportPhone`).
+   *
+   * The three `rider.*` keys are named like the `PlatformSetting` row they
+   * are, so `PATCH /admin/settings` writes the row the rider side reads with
+   * no mapping between them. They are strings a person types and the app
+   * dials or pays — validated on the way in (`rider-contact-settings.ts`)
+   * and audited like every other key here.
+   */
+  'rider.supportPhone': string;
+  /**
+   * The emergency number the SOS screen dials. E.164; **blank = the
+   * default, 112** — unlike the support phone the app must always have one.
+   */
+  'rider.emergencyPhone': string;
+  /**
+   * The company's UPI id a rider sends a cash deposit to (D10). Blank hides
+   * the pay button and tells the rider to ask support how to deposit.
+   */
+  'rider.companyUpiId': string;
 }
 
 /**
@@ -129,6 +159,9 @@ export const DEFAULT_SETTINGS: PlatformSettings = {
   foodOrdersOpen: true,
   deliveryFee: 0,
   freeDeliveryThreshold: 999,
+  'rider.supportPhone': '',
+  'rider.emergencyPhone': '',
+  'rider.companyUpiId': '',
 };
 
 @Injectable()
@@ -228,6 +261,9 @@ export class AdminSettingsService {
       foodOrdersOpen: byKey.get('foodOrdersOpen') !== 'false',
       deliveryFee: numberOr(byKey.get('deliveryFee'), DEFAULT_SETTINGS.deliveryFee),
       freeDeliveryThreshold: numberOr(byKey.get('freeDeliveryThreshold'), DEFAULT_SETTINGS.freeDeliveryThreshold),
+      'rider.supportPhone': (byKey.get('rider.supportPhone') ?? '').trim(),
+      'rider.emergencyPhone': (byKey.get('rider.emergencyPhone') ?? '').trim(),
+      'rider.companyUpiId': (byKey.get('rider.companyUpiId') ?? '').trim(),
     };
   }
 
@@ -325,6 +361,43 @@ export class AdminSettingsService {
     if (patch.menuLockTime !== undefined) {
       if (parseTimeLabel(patch.menuLockTime) === null) {
         throw new BadRequestException('Menu lock must be a 24-hour time like 20:00');
+      }
+    }
+    for (const key of RIDER_SETTING_KEYS) {
+      const raw: unknown = patch[key];
+      if (raw === undefined) continue;
+      // Stored the way it will be read back (spaces out of a phone number),
+      // so what an admin sees after saving is exactly what the rider app
+      // dials. Blank is a value: it is how a number is taken down.
+      //
+      // Only a string can be normalised. `@IsOptional()` on the DTO lets a
+      // JSON `null` through (it skips every validator for null), and the
+      // normaliser then called `.replace` on it — a TypeError and a 500 for
+      // `{"rider.supportPhone": null}`. A `null` is refused with the same
+      // sentence as any other bad value, which already says that blank is how
+      // to remove one; it is not silently read as "clear it", because
+      // clearing the number a rider dials in an emergency is not something to
+      // do on a client's guess.
+      const normalised = typeof raw === 'string' ? normaliseRiderSetting(key, raw) : null;
+      if (normalised === null) throw new BadRequestException(riderSettingRefusal(key));
+      patch = { ...patch, [key]: normalised };
+    }
+
+    // Two of the rider keys point money or an emergency call somewhere, so a
+    // *change* to one needs the section that owns it as well as `settings`
+    // (`RIDER_SETTING_OWNING_SCOPE` says why). Checked after every value has
+    // been validated, so a bad value is still a 400 whoever sends it, and
+    // before anything is written, so a refusal stores nothing. `before` holds
+    // the stored (already normalised) value, which is what makes "resent
+    // unchanged" not a change.
+    const changedScoped = RIDER_SETTING_KEYS.filter(isScopedRiderSetting).filter(
+      (key) => patch[key] !== undefined && patch[key] !== before[key],
+    );
+    if (changedScoped.length > 0) {
+      const row = await this.prisma.user.findUnique({ where: { id: adminUserId }, select: { adminScopes: true } });
+      const held = row?.adminScopes ?? [];
+      for (const key of changedScoped) {
+        if (!held.includes(RIDER_SETTING_OWNING_SCOPE[key])) throw new ForbiddenException(riderSettingScopeRefusal(key));
       }
     }
 

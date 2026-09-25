@@ -47,6 +47,7 @@ export function Field({ label, help, error, example, ...input }: FieldProps) {
         accessibilityHint={hint}
         style={[
           styles.input,
+          input.multiline ? styles.inputMultiline : null,
           { fontFamily: scale.body.fontFamily, fontSize: scale.body.fontSize },
           error ? styles.inputError : null,
         ]}
@@ -81,5 +82,9 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
     color: textColors.ink,
   },
+  // A multi-line box (a support message, a deletion reason) starts at the
+  // top and is tall enough to see what is being written; a single-line
+  // field keeps the 56pt tap height.
+  inputMultiline: { minHeight: 132, paddingTop: space.s3, paddingBottom: space.s3, textAlignVertical: "top" },
   inputError: { borderColor: colors.terracotta },
 });

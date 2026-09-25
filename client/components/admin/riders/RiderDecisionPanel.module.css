@@ -1,0 +1,36 @@
+.summary {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--hk-s2);
+}
+
+.summary:focus {
+  outline: none;
+}
+
+.summary:focus-visible {
+  outline: 2px solid var(--hk-focus-ring, var(--hk-pine));
+  outline-offset: 4px;
+  border-radius: var(--hk-r-sm);
+}
+
+.note {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--hk-ink-2);
+  max-width: 68ch;
+}
+
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--hk-s2);
+}
+
+.none {
+  margin: 0;
+  font-size: 14px;
+  color: var(--hk-muted);
+}

@@ -8,6 +8,15 @@
  * here, client-side, before the bytes ever leave the phone; the server's
  * own pipeline re-encodes and strips EXIF on top of that (the M25 rule,
  * one directory over from `image-pipeline.ts`).
+ *
+ * **Nothing masks an Aadhaar photograph.** The server keeps the image as
+ * taken, and both sides of the card print the whole 12-digit number, while
+ * the app is only allowed the last four (D12). So the tile for either side
+ * says, in a line ABOVE the camera control, to cover the first 8 digits
+ * before taking the photo — it is the rider's hand that does the masking, and
+ * a sentence read after the shutter is a sentence read too late. It lives
+ * here, not on the onboarding screen, so the Account re-upload screen (the
+ * same tile) says it too.
  */
 import { useState } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
@@ -42,6 +51,9 @@ async function resizeForUpload(uri: string, width: number, height: number): Prom
   });
   return result.uri;
 }
+
+/** Both sides of the card print the full number. */
+const AADHAAR_PHOTO_KINDS: readonly RiderDocumentKind[] = ["aadhaar_front", "aadhaar_back"];
 
 export function PhotoTile({ kind, label, status, note, onUploaded }: PhotoTileProps) {
   const { t } = useT();
@@ -80,6 +92,7 @@ export function PhotoTile({ kind, label, status, note, onUploaded }: PhotoTilePr
 
   return (
     <View style={styles.wrap}>
+      {AADHAAR_PHOTO_KINDS.includes(kind) ? <Notice tone="info">{t("identity.aadhaarPhotoCover")}</Notice> : null}
       <Pressable
         onPress={capture}
         disabled={busy}

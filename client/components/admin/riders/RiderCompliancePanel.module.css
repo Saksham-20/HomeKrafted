@@ -1,0 +1,16 @@
+.heading {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--hk-ink);
+}
+
+.facts:focus {
+  outline: none;
+}
+
+.facts:focus-visible {
+  outline: 2px solid var(--hk-focus-ring, var(--hk-pine));
+  outline-offset: 4px;
+  border-radius: var(--hk-r-sm);
+}

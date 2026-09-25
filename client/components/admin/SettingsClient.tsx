@@ -9,6 +9,7 @@ import { LoadingRows } from "@/components/portal/LoadingRows";
 import { Notice } from "@/components/portal/Notice";
 import { SaveBar } from "@/components/portal/SaveBar";
 import { AdminPageHeader } from "./AdminPageHeader";
+import { RiderSettingsSection } from "./settings/RiderSettingsSection";
 import { useAuth } from "@/lib/auth/AuthContext";
 import {
   apiErrorMessage,
@@ -51,6 +52,7 @@ const SECTIONS = [
   { id: "settings-commission", label: "Commission" },
   { id: "settings-delivery", label: "Delivery" },
   { id: "settings-meals", label: "Meal plans" },
+  { id: "settings-rider", label: "Rider fleet" },
 ];
 
 /**
@@ -347,6 +349,9 @@ export function SettingsClient() {
             </Field>
           </div>
         </FormSection>
+
+        {/* Saves on its own — it carries its own baseline and Save, so the bar below does not include it. */}
+        <RiderSettingsSection />
 
         <SaveBar
           dirty={isDirty(initial, draft)}

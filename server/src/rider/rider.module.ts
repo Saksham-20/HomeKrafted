@@ -3,6 +3,8 @@ import { AuthModule } from '../auth/auth.module';
 import { UploadsModule } from '../uploads/uploads.module';
 import { OrdersModule } from '../orders/orders.module';
 import { NotificationsModule } from '../notifications/notifications.module';
+import { NotificationProvidersModule } from '../notifications/providers/providers.module';
+import { WhatsAppModule } from '../whatsapp/whatsapp.module';
 import { RiderController } from './rider.controller';
 import { RiderOnboardingService } from './rider.service';
 import { RiderDocumentsController } from './rider-documents.controller';
@@ -13,6 +15,7 @@ import { RiderSettingsService } from './rider-settings.service';
 import { RiderDutyController } from './rider-duty.controller';
 import { RiderDutyService } from './rider-duty.service';
 import { DispatchService } from './dispatch.service';
+import { RiderLocationRetentionService } from './location-retention.service';
 import { RiderOffersController } from './rider-offers.controller';
 import { RiderJobsController } from './rider-jobs.controller';
 import { RiderJobsService } from './rider-jobs.service';
@@ -20,6 +23,13 @@ import { DeliveryJobsService } from './delivery-jobs.service';
 import { DeliveryOrderReconcileService } from './delivery-order-reconcile.service';
 import { RiderCashController } from './rider-cash.controller';
 import { RiderCashService } from './rider-cash.service';
+import { RiderLegalController } from './rider-legal.controller';
+import { RiderSosController } from './rider-sos.controller';
+import { RiderSosService } from './rider-sos.service';
+import { SosNotifierService } from './sos-notifier.service';
+import { RiderAccountController } from './rider-account.controller';
+import { RiderDeletionService } from './rider-deletion.service';
+import { RiderExportService } from './rider-export.service';
 
 /**
  * R1/R2 — the owner-scoped `/rider/*` API plus `/rider-enrolment`. The
@@ -44,7 +54,18 @@ import { RiderCashService } from './rider-cash.service';
   // (`OrderNotificationsService` — a job's status writes owe the buyer a
   // message, M18) and `NotificationsModule` (the dispatcher's "no
   // candidate" admin alert).
-  imports: [AuthModule, UploadsModule, OrdersModule, NotificationsModule],
+  //
+  // R4 adds the two provider modules for `SosNotifierService`: an SOS goes
+  // out on email, SMS and WhatsApp *directly*, ignoring preferences, so it
+  // needs the raw clients rather than `NotificationsDeliveryService`.
+  imports: [
+    AuthModule,
+    UploadsModule,
+    OrdersModule,
+    NotificationsModule,
+    NotificationProvidersModule,
+    WhatsAppModule,
+  ],
   controllers: [
     RiderController,
     RiderDocumentsController,
@@ -54,6 +75,12 @@ import { RiderCashService } from './rider-cash.service';
     RiderJobsController,
     // R3 (docs/RIDER-APP.md) — cash & payouts, the rider's own side.
     RiderCashController,
+    // R4 — legal versions, SOS, and the rider's data rights (deletion
+    // request, export). All `@Roles('rider')` at the class and none of them
+    // status-gated: a safety or legal route never says "not approved yet".
+    RiderLegalController,
+    RiderSosController,
+    RiderAccountController,
   ],
   providers: [
     RiderOnboardingService,
@@ -62,10 +89,17 @@ import { RiderCashService } from './rider-cash.service';
     RiderSettingsService,
     RiderDutyService,
     DispatchService,
+    // The 30-day location-ping purge — its own timer, deliberately not part
+    // of `DispatchService` (which is off unless RIDER_DISPATCH_ENABLED is on).
+    RiderLocationRetentionService,
     RiderJobsService,
     DeliveryJobsService,
     DeliveryOrderReconcileService,
     RiderCashService,
+    RiderSosService,
+    SosNotifierService,
+    RiderDeletionService,
+    RiderExportService,
   ],
   exports: [DeliveryJobsService, DeliveryOrderReconcileService],
 })

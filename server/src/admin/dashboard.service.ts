@@ -42,6 +42,12 @@ export interface AdminDashboardSnapshot {
     payoutRequests: number;
     corporateNew: number;
     flaggedListings: number;
+    /** Rider applications waiting on a review decision (R4). */
+    ridersUnderReview: number;
+    /** SOS alerts nobody has acknowledged yet — the one number here somebody may be in danger behind (R4). */
+    sosOpen: number;
+    /** Cash deposits riders say they made, waiting for an admin to match them to the bank (R4). */
+    riderDepositsPending: number;
   };
 }
 
@@ -197,6 +203,9 @@ export class AdminDashboardService {
       flaggedProducts,
       flaggedSnacks,
       flaggedMealPlans,
+      ridersUnderReview,
+      sosOpen,
+      riderDepositsPending,
     ] = await Promise.all([
       // `groupBy({ by: ['type'] })` no longer works: a HomeKrafter's
       // `specialties` is a list, so one account can land in several buckets
@@ -250,6 +259,11 @@ export class AdminDashboardService {
       this.prisma.product.count({ where: { moderationStatus: 'flagged' } }),
       this.prisma.snack.count({ where: { moderationStatus: 'flagged' } }),
       this.prisma.mealPlan.count({ where: { moderationStatus: 'flagged' } }),
+      // R4 — the rider fleet's own queue items, counted from rows like every
+      // figure above (never a stored counter).
+      this.prisma.rider.count({ where: { status: 'under_review' } }),
+      this.prisma.riderSosEvent.count({ where: { status: 'open' } }),
+      this.prisma.riderDeposit.count({ where: { status: 'pending' } }),
     ]);
 
     const activeBySpecialty: Record<string, number> = {};
@@ -289,6 +303,9 @@ export class AdminDashboardService {
         payoutRequests: payoutRequestsCount,
         corporateNew,
         flaggedListings: flaggedProducts + flaggedSnacks + flaggedMealPlans,
+        ridersUnderReview,
+        sosOpen,
+        riderDepositsPending,
       },
     };
   }

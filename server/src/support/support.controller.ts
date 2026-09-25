@@ -11,7 +11,7 @@ export class SupportController {
 
   @Post()
   create(@CurrentUser() user: RequestUser, @Body() dto: CreateSupportTicketDto) {
-    return this.supportService.create(user.userId, dto);
+    return this.supportService.create(user.userId, dto, user.role);
   }
 
   @Get()

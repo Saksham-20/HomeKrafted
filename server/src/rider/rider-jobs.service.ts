@@ -6,6 +6,7 @@ import { RiderOnboardingService } from './rider.service';
 import { RiderSettingsService } from './rider-settings.service';
 import { DeliveryOrderReconcileService } from './delivery-order-reconcile.service';
 import { payFor } from './rider-pay';
+import { recomputeDeliveredCount } from './rider-stats';
 import { distanceMetres } from './geofence';
 import { isOtpLocked, otpMatches, LOCKED_SENTENCE, MAX_OTP_ATTEMPTS } from './otp-lock';
 import { JOB_WITH_RELATIONS_INCLUDE, JobWithRelations } from './rider-jobs.types';
@@ -231,25 +232,38 @@ export class RiderJobsService {
       throw new BadRequestException(`That code doesn't match. ${left} attempt${left === 1 ? '' : 's'} left.`);
     }
 
+    // **The status flip and the cash row are one transaction (R4 round 4).**
+    // They were two statements: a failure of the insert after the flip left a
+    // delivered job, a rider who had handed over the parcel and taken the
+    // buyer's cash, and no ledger row — untracked platform money that no
+    // payout deduction, no cash limit and no deletion-request check would ever
+    // see, and the job could not be delivered again to write it. Inside one
+    // transaction a failed insert rolls the flip back, so the rider is still
+    // at the drop and can retry. `recomputeDeliveredCount` and `reconcile`
+    // stay after it: they derive from rows already committed and are safe to
+    // repeat.
     const now = new Date();
-    const result = await this.prisma.deliveryJob.updateMany({
-      where: { id: jobId, status: 'at_drop' },
-      data: { status: 'delivered', deliveredAt: now },
-    });
-    if (result.count !== 1) throw new ConflictException('This delivery has already moved on.');
-
-    if (dto.cashCollected && job.codAmount) {
-      await this.prisma.riderCashEntry.create({
-        data: {
-          riderId: rider.id,
-          type: 'cod_collected',
-          amount: job.codAmount,
-          jobId,
-          note: `Collected on delivery of ${job.jobNumber}`,
-        },
+    await this.prisma.$transaction(async (tx) => {
+      const result = await tx.deliveryJob.updateMany({
+        where: { id: jobId, status: 'at_drop' },
+        data: { status: 'delivered', deliveredAt: now },
       });
-    }
+      if (result.count !== 1) throw new ConflictException('This delivery has already moved on.');
 
+      if (dto.cashCollected && job.codAmount) {
+        await tx.riderCashEntry.create({
+          data: {
+            riderId: rider.id,
+            type: 'cod_collected',
+            amount: job.codAmount,
+            jobId,
+            note: `Collected on delivery of ${job.jobNumber}`,
+          },
+        });
+      }
+    });
+
+    await recomputeDeliveredCount(this.prisma, rider.id);
     await this.reconcile.reconcile(job.orderId);
     return this.active(user);
   }

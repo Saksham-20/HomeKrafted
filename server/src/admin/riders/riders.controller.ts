@@ -26,12 +26,21 @@ import { IdempotencyKey } from '../../common/decorators/idempotency-key.decorato
 export class AdminRidersController {
   constructor(private readonly riders: AdminRidersService) {}
 
+  /**
+   * `no-store` on this list and on the detail below (R4 round 3): both carry a
+   * rider's phone and email, and the detail — with `?reveal=bank` — the full
+   * bank account number, PAN, licence number, date of birth and home address.
+   * Nothing tells a browser not to keep a response like that on disk on a
+   * shared admin machine, which would make the audited reveal a formality.
+   */
   @Get()
+  @Header('Cache-Control', 'no-store')
   list(@Query() query: ListRidersQueryDto) {
     return this.riders.list(query);
   }
 
   @Get(':id')
+  @Header('Cache-Control', 'no-store')
   detail(@CurrentUser() admin: RequestUser, @Param('id') id: string, @Query('reveal') reveal?: string) {
     return this.riders.detail(admin.userId, id, reveal === 'bank');
   }
@@ -82,6 +91,22 @@ export class AdminRidersController {
   @Post(':id/reinstate')
   reinstate(@CurrentUser() admin: RequestUser, @Param('id') id: string) {
     return this.riders.reinstate(admin.userId, id);
+  }
+
+  /**
+   * R4 — ends the engagement. See `AdminRidersService.deactivate` for what
+   * it does and, as important, what it deliberately does not (nothing is
+   * deleted). The reason is kept on the rider and sent to them.
+   */
+  @Post(':id/deactivate')
+  deactivate(@CurrentUser() admin: RequestUser, @Param('id') id: string, @Body() dto: ReasonDto) {
+    return this.riders.deactivate(admin.userId, id, dto);
+  }
+
+  /** R4 — record that this rider has been reported to the gig-worker registry. */
+  @Post(':id/gov-registered')
+  govRegistered(@CurrentUser() admin: RequestUser, @Param('id') id: string) {
+    return this.riders.markGovRegistered(admin.userId, id);
   }
 
   @Patch(':id/cash-limit')

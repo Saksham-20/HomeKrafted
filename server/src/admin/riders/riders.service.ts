@@ -8,12 +8,13 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { promises as fs } from 'fs';
 import * as path from 'path';
-import { Prisma, RiderDocumentKind, RiderStatus, VehicleType } from '@prisma/client';
+import { DeliveryJobStatus, Prisma, RiderDocumentKind, RiderStatus, VehicleType } from '@prisma/client';
 import { AppConfig } from '../../config/configuration';
 import { PrismaService } from '../../prisma/prisma.service';
 import { AdminAuditLogService } from '../audit-log.service';
 import { NotificationsDeliveryService } from '../../notifications/notifications-delivery.service';
 import { IdempotencyService } from '../../common/idempotency/idempotency.service';
+import { escapeLike } from '../../common/like-escape';
 import { requiredDocumentKinds } from '../../rider/required-documents';
 import { describeMissing } from '../../rider/missing-item-labels';
 import { ListRidersQueryDto } from './dto/list-riders.query.dto';
@@ -22,8 +23,49 @@ import { ReasonDto } from './dto/reason.dto';
 import { SetCashLimitDto } from './dto/set-cash-limit.dto';
 import { CashAdjustmentDto } from './dto/cash-adjustment.dto';
 import { mapRiderDetail, mapRiderSummary } from './riders.mapper';
+import { alreadyReportedSentence } from './gig-registry';
 
 const RIDER_INCLUDE = { documents: true } as const;
+
+/**
+ * What a search box on the riders queue matches: the rider's name (the one
+ * on their application, or the account's), any part of their phone, or the
+ * start of their id. Phone is compared with spaces and hyphens taken out of
+ * what was typed, because a phone is stored as `+919876543210` and nobody
+ * types it that way.
+ *
+ * **`%` and `_` are escaped here, by us.** Prisma does not escape them in
+ * `contains`/`startsWith` — they compile to `LIKE`/`ILIKE` with the value as
+ * the pattern — so an unescaped `%%` matched every rider whatever their name
+ * or phone. `escapeLike` makes a search for `%` a search for a percent sign.
+ */
+function riderSearchClauses(search: string): Prisma.RiderWhereInput[] {
+  const phone = search.replace(/[\s-]/g, '');
+  const text = escapeLike(search);
+  return [
+    { fullName: { contains: text, mode: 'insensitive' } },
+    { user: { name: { contains: text, mode: 'insensitive' } } },
+    ...(phone ? [{ user: { phone: { contains: escapeLike(phone) } } }] : []),
+    { id: { startsWith: text, mode: 'insensitive' as const } },
+  ];
+}
+
+/** Statuses of a rider who was approved at some point — deactivating one ends an engagement, on any grounds. */
+const ENGAGED_STATUSES: RiderStatus[] = ['approved', 'suspended'];
+/** Statuses of an applicant who never rode — deactivating one only answers their own deletion request. */
+const NEVER_ENGAGED_STATUSES: RiderStatus[] = ['applied', 'under_review', 'rejected'];
+
+/** Whether `deactivate` may act on a rider in `status`, given whether they asked to close their account. */
+function canDeactivate(status: RiderStatus, deletionRequested: boolean): boolean {
+  return ENGAGED_STATUSES.includes(status) || (deletionRequested && NEVER_ENGAGED_STATUSES.includes(status));
+}
+
+function round2(n: number): number {
+  return Math.round(n * 100) / 100;
+}
+
+/** Jobs a rider is still carrying — the same set the duty and deletion-request rules use. */
+const IN_FLIGHT_JOB_STATUSES: DeliveryJobStatus[] = ['accepted', 'at_pickup', 'picked_up', 'at_drop'];
 
 /**
  * The rider onboarding review queue + zone/document/status admin actions
@@ -53,23 +95,48 @@ export class AdminRidersService {
   async list(query: ListRidersQueryDto) {
     const page = query.page ?? 1;
     const pageSize = query.pageSize ?? 20;
+    const search = query.q?.trim() || undefined;
     // The default filter is the one with work in it (the portal-kit
     // rule) — a queue that opens on "everyone" buries the nine
     // applications actually waiting behind however many are already
     // approved.
-    const status: RiderStatus = query.status ?? 'under_review';
+    //
+    // R4: asking for deletion requests changes what "the one with work in
+    // it" means — those riders were approved long ago — so with no explicit
+    // status the default is dropped rather than answering "nobody". A search
+    // is the same kind of question (who is *this* person, whatever they are
+    // waiting on), and `status=all` is the same thing said out loud.
+    const deletionRequested = query.deletionRequested === true;
+    const status: RiderStatus | undefined =
+      query.status === 'all'
+        ? undefined
+        : (query.status ?? (deletionRequested || search ? undefined : 'under_review'));
 
-    const where: Prisma.RiderWhereInput = { status, homeZoneId: query.zoneId };
+    const where: Prisma.RiderWhereInput = {
+      status,
+      homeZoneId: query.zoneId,
+      ...(deletionRequested ? { deletionRequestedAt: { not: null } } : {}),
+      ...(search ? { OR: riderSearchClauses(search) } : {}),
+    };
 
-    const [rows, total, zoneIds] = await Promise.all([
+    const [rows, total, zoneIds, summary] = await Promise.all([
       this.prisma.rider.findMany({
         where,
-        orderBy: { submittedAt: 'asc' },
+        // Oldest first, and `id` last so two riders with the same key (every
+        // rider still `applied` has a null `submittedAt`) never swap places
+        // between one page and the next — without it `skip`/`take` can show
+        // a rider twice and another not at all. Deletion requests are a queue
+        // of a person's legal right, so they go by when they *asked*, not by
+        // when they first applied.
+        orderBy: deletionRequested
+          ? [{ deletionRequestedAt: 'asc' }, { id: 'asc' }]
+          : [{ submittedAt: 'asc' }, { id: 'asc' }],
         skip: (page - 1) * pageSize,
         take: pageSize,
       }),
       this.prisma.rider.count({ where }),
       this.prisma.deliveryZone.findMany({ select: { id: true, name: true, city: true, centerLat: true, centerLng: true, radiusKm: true, isActive: true, createdAt: true, updatedAt: true } }),
+      this.statusSummary(),
     ]);
 
     const zoneById = new Map(zoneIds.map((zone) => [zone.id, zone]));
@@ -90,7 +157,30 @@ export class AdminRidersService {
       page,
       pageSize,
       total,
+      summary,
     };
+  }
+
+  /**
+   * How many riders are in each status, and how many have asked to close
+   * their account — counted from the rows on every call, and **never touched
+   * by the list's filters**, so the tabs above the list read the same
+   * whichever one is open (the portal-kit rule: counts come from the
+   * server's summary, never re-derived from the page in hand).
+   *
+   * `deletionRequested` counts every rider with a request on record, in any
+   * status — exactly the rows the `deletionRequested=true` view lists, so a
+   * tab's badge and its list can never disagree.
+   */
+  private async statusSummary() {
+    const [byStatus, deletionRequested] = await Promise.all([
+      this.prisma.rider.groupBy({ by: ['status'], _count: { _all: true } }),
+      this.prisma.rider.count({ where: { deletionRequestedAt: { not: null } } }),
+    ]);
+
+    const summary = { applied: 0, under_review: 0, approved: 0, rejected: 0, suspended: 0, deactivated: 0, deletionRequested };
+    for (const group of byStatus) summary[group.status] = group._count._all;
+    return summary;
   }
 
   private async requireRider(id: string) {
@@ -103,9 +193,10 @@ export class AdminRidersService {
 
   async detail(adminId: string, id: string, revealBank: boolean) {
     const rider = await this.requireRider(id);
-    const [user, zone] = await Promise.all([
+    const [user, zone, money] = await Promise.all([
       this.prisma.user.findUnique({ where: { id: rider.userId }, select: { email: true, phone: true } }),
       rider.homeZoneId ? this.prisma.deliveryZone.findUnique({ where: { id: rider.homeZoneId } }) : null,
+      this.moneyOf(id),
     ]);
 
     if (revealBank) {
@@ -117,7 +208,28 @@ export class AdminRidersService {
       });
     }
 
-    return mapRiderDetail(rider, { email: user?.email ?? null, phone: user?.phone ?? null }, zone, revealBank);
+    return mapRiderDetail(rider, { email: user?.email ?? null, phone: user?.phone ?? null }, zone, revealBank, money);
+  }
+
+  /**
+   * What a rider owes and what is waiting on finance, for the detail screen
+   * — all summed from rows (D8; M15's rule: an aggregate is never a stored
+   * counter). `cashBalance` is `SUM(RiderCashEntry.amount)`, so it is exactly
+   * the figure `GET /rider/cash` shows the rider; a deposit still awaiting
+   * verification is *not* subtracted from it (no ledger row exists until an
+   * admin verifies — that is what `pendingDepositsAmount` is for, beside it).
+   */
+  private async moneyOf(riderId: string) {
+    const [ledger, pendingDeposits, pendingPayouts] = await Promise.all([
+      this.prisma.riderCashEntry.aggregate({ where: { riderId }, _sum: { amount: true } }),
+      this.prisma.riderDeposit.aggregate({ where: { riderId, status: 'pending' }, _sum: { amount: true } }),
+      this.prisma.riderPayout.count({ where: { riderId, status: 'pending' } }),
+    ]);
+    return {
+      cashBalance: round2(Number(ledger._sum.amount ?? 0)),
+      pendingDepositsAmount: round2(Number(pendingDeposits._sum.amount ?? 0)),
+      pendingPayoutsCount: pendingPayouts,
+    };
   }
 
   /**
@@ -134,7 +246,21 @@ export class AdminRidersService {
       throw new NotFoundException('That document has not been uploaded.');
     }
 
-    const buffer = await fs.readFile(path.join(this.kycDir, document.storageKey));
+    // A row whose file is gone (a wiped RIDER_KYC_DIR, a restore that missed the private
+    // directory) is the operator's answer, not a 500: the fix is a re-upload, and the sentence
+    // says so. Any other read error is still ours and still throws.
+    let buffer: Buffer;
+    try {
+      buffer = await fs.readFile(path.join(this.kycDir, document.storageKey));
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code === 'ENOENT') {
+        this.logger.error(`KYC file missing for rider document ${document.id} (${document.kind}).`);
+        throw new NotFoundException(
+          'The photo for that document is missing from storage. Ask the rider to upload it again.',
+        );
+      }
+      throw err;
+    }
 
     await this.auditLog.log({
       actorId: adminId,
@@ -275,6 +401,163 @@ export class AdminRidersService {
 
     await this.auditLog.log({ actorId: adminId, action: 'rider.reinstate', targetType: 'Rider', targetId: id });
     void this.notify(rider.userId, 'Your Homekrafted rider account is active again', 'You can go online whenever you are ready.', id);
+
+    return this.detail(adminId, id, false);
+  }
+
+  /**
+   * `POST /admin/riders/:id/deactivate` (R4) — ends the engagement. The
+   * only thing that does: a deletion request (`RiderDeletionService`) asks,
+   * and this is how an admin acts on it (or on a conduct decision).
+   *
+   * `approved | suspended -> deactivated`, stamping `exitedAt` (the gig-
+   * worker registry's exit date), forcing the rider offline, withdrawing
+   * any offer they have not answered (and putting that job back on the
+   * dispatch queue), and **revoking every refresh token they hold** so the
+   * session cannot be renewed. An access token already issued lives out its
+   * ≤15-minute TTL; every rider route that matters re-reads status.
+   *
+   * **It deletes and anonymises nothing.** Statutory retention (KYC for the
+   * engagement plus the legal period, proofs for 180 days) needs a lawyer's
+   * answer, and this handler must not decide that by default — the runbook
+   * says so. `statusNote` keeps the reason.
+   *
+   * **A rider who asked to close their account can be deactivated from any
+   * status** (`applied | under_review | rejected` as well). A request is open
+   * to every status, and this is the only way an admin answers one — without
+   * it an applicant's request sat in the deletion queue for ever with no
+   * action that could finish or clear it. Those riders were never engaged, so
+   * `exitedAt` is left null for them: it is the gig-worker registry's exit
+   * date, and there is nothing to report about somebody who was never
+   * onboarded (`markGovRegistered` refuses them for the same reason). The
+   * status is what says the account is closed.
+   *
+   * **A rider mid-delivery cannot be deactivated (409).** The order is what
+   * makes that safe under concurrency, all in one transaction: flip the
+   * status, *then* withdraw the unanswered offers (each a guarded update, so
+   * a rider accepting at the same instant either wins that row before us —
+   * and then the in-flight check below sees their job — or loses it to us),
+   * *then* look for an in-flight job. Finding one throws, which rolls the
+   * whole transaction back.
+   */
+  async deactivate(adminId: string, id: string, dto: ReasonDto) {
+    const rider = await this.requireRider(id);
+    if (!canDeactivate(rider.status, rider.deletionRequestedAt !== null)) {
+      throw new ConflictException(
+        `This rider is "${rider.status}" — only an approved or suspended rider can be deactivated, or one who has asked to close their account.`,
+      );
+    }
+
+    const now = new Date();
+    await this.prisma.$transaction(async (tx) => {
+      const flipped = await tx.rider.updateMany({
+        // The same rule as `canDeactivate`, re-checked against the row itself
+        // so a rider who takes the request back a moment before this runs is
+        // not closed on the strength of a request that no longer stands.
+        where: {
+          id,
+          OR: [
+            { status: { in: ENGAGED_STATUSES } },
+            { status: { in: NEVER_ENGAGED_STATUSES }, deletionRequestedAt: { not: null } },
+          ],
+        },
+        data: {
+          status: 'deactivated',
+          exitedAt: rider.approvedAt ? now : null,
+          statusNote: dto.reason,
+          isOnline: false,
+          onlineSince: null,
+        },
+      });
+      if (flipped.count !== 1) {
+        throw new ConflictException('Somebody else already changed this rider. Refresh and check their status.');
+      }
+
+      const unanswered = await tx.deliveryOffer.findMany({
+        where: { riderId: id, status: 'offered' },
+        select: { id: true, jobId: true },
+      });
+      for (const offer of unanswered) {
+        const withdrawn = await tx.deliveryOffer.updateMany({
+          where: { id: offer.id, status: 'offered' },
+          data: { status: 'withdrawn', respondedAt: now },
+        });
+        // Only the job whose offer *we* withdrew goes back to the queue —
+        // an offer the rider answered a moment ago moved its job itself.
+        if (withdrawn.count === 1) {
+          await tx.deliveryJob.updateMany({ where: { id: offer.jobId, status: 'offered' }, data: { status: 'unassigned' } });
+        }
+      }
+
+      const inFlight = await tx.deliveryJob.findFirst({
+        where: { riderId: id, status: { in: IN_FLIGHT_JOB_STATUSES } },
+        select: { jobNumber: true },
+      });
+      if (inFlight) {
+        throw new ConflictException(
+          `This rider is mid-delivery on job ${inFlight.jobNumber} — reassign or cancel it first, then deactivate.`,
+        );
+      }
+
+      await tx.refreshToken.updateMany({ where: { userId: rider.userId, revokedAt: null }, data: { revokedAt: now } });
+    });
+
+    await this.auditLog.log({
+      actorId: adminId,
+      action: 'rider.deactivate',
+      targetType: 'Rider',
+      targetId: id,
+      metadata: { reason: dto.reason, from: rider.status, deletionRequested: rider.deletionRequestedAt !== null },
+    });
+    void this.notify(
+      rider.userId,
+      'Your Homekrafted rider account has been closed',
+      dto.reason,
+      id,
+    );
+
+    return this.detail(adminId, id, false);
+  }
+
+  /**
+   * `POST /admin/riders/:id/gov-registered` (R4) — records that this rider
+   * has been reported to the gig-worker registry, so the export can say so
+   * (`reported_on`) and the next one is not chased twice. **It records; it
+   * does not report** — there is no registry API here, an operator uploads
+   * the CSV by hand and then presses this.
+   *
+   * 409 when already stamped (a second press must not move the date the
+   * first one recorded) and when the rider was never approved (there is
+   * nothing to report about an applicant). A deactivated rider that *was*
+   * approved is allowed: their exit is the event being reported.
+   */
+  async markGovRegistered(adminId: string, id: string) {
+    const rider = await this.requireRider(id);
+    if (!rider.approvedAt) {
+      throw new ConflictException(
+        'This rider was never approved, so there is nothing to report to the gig-worker registry yet.',
+      );
+    }
+    if (rider.govRegisteredAt) {
+      throw new ConflictException(alreadyReportedSentence(rider.govRegisteredAt));
+    }
+
+    const now = new Date();
+    const result = await this.prisma.rider.updateMany({
+      where: { id, govRegisteredAt: null, approvedAt: { not: null } },
+      data: { govRegisteredAt: now },
+    });
+    if (result.count !== 1) {
+      throw new ConflictException('Somebody else already marked this rider as reported. Refresh and check.');
+    }
+
+    await this.auditLog.log({
+      actorId: adminId,
+      action: 'rider.gov_registered',
+      targetType: 'Rider',
+      targetId: id,
+      metadata: { reportedOn: now.toISOString().slice(0, 10) },
+    });
 
     return this.detail(adminId, id, false);
   }

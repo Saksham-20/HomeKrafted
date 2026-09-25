@@ -12,13 +12,22 @@ const TICKET_INCLUDE = { messages: { orderBy: { createdAt: 'asc' } } } satisfies
 export class SupportService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async create(userId: string, dto: CreateSupportTicketDto) {
+  /**
+   * `category` (R4) is written **only for a rider**. The list it is checked
+   * against is the rider app's help menu; a shopper or a HomeKrafter has no
+   * such menu, and a "payout" tag on a customer's ticket would send the desk
+   * looking for a rider payout that does not exist. Ignored, not refused —
+   * the DTO already rejected anything outside the list. Every other
+   * behaviour of this method is unchanged.
+   */
+  async create(userId: string, dto: CreateSupportTicketDto, role?: UserRole) {
     const ticket = await this.prisma.supportTicket.create({
       data: {
         userId,
         subject: dto.subject,
         channel: dto.channel,
         orderRef: dto.orderRef,
+        category: role === 'rider' ? (dto.category ?? null) : null,
         messages: { create: [{ sender: 'user', body: dto.message }] },
       },
       include: TICKET_INCLUDE,

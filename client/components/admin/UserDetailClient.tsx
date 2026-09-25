@@ -29,6 +29,7 @@ const ADMIN_SCOPES: { value: AdminScope; label: string; help: string }[] = [
   { value: "users", label: "Users & audit", help: "Every account, and the audit trail. This is the section that hands out sections — give it out last." },
   { value: "sellers", label: "HomeKrafters", help: "Approvals, verification and sign-in details." },
   { value: "orders", label: "Orders & corporate", help: "Order detail, status corrections, refunds, dispatch and bulk enquiries." },
+  { value: "riders", label: "Riders & delivery", help: "Rider applications and their KYC documents, zones, deliveries and SOS alerts. Deposits and rider payouts move money, so they sit under Wallet & payouts." },
   { value: "catalog", label: "Catalog & collections", help: "The review queue, categories, occasions and gift guides." },
   { value: "finance", label: "Wallet & payouts", help: "Moves money." },
   { value: "support", label: "Support", help: "Customer tickets." },

@@ -1,5 +1,5 @@
 import * as crypto from 'crypto';
-import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { DeliveryJob, Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { distanceKm } from '../common/geo';
@@ -8,6 +8,7 @@ import { ROAD_FACTOR } from './dispatch';
 import { allocateCodAmount } from './cod-split';
 import { payFor } from './rider-pay';
 import { RiderSettingsService } from './rider-settings.service';
+import { endedJobSentence, isDispatchableOrder, isEndedJob, notDispatchableSentence } from './dispatch-guards';
 
 /**
  * Mints the `DeliveryJob` row(s) one kitchen's lines of one order need —
@@ -19,6 +20,22 @@ import { RiderSettingsService } from './rider-settings.service';
  * **Not wired to the seller "packed" flow yet.** That is W1 — this
  * service exists so `POST /admin/deliveries` can dispatch a kitchen's
  * parcel by hand while the automatic hook is still to be built.
+ *
+ * **The order is locked while its jobs are written** (R4 round 3), the way
+ * `cancelOrder` and `returnToCart` lock it before they flip its status: the
+ * liveness check and the inserts happen under one `FOR UPDATE` on the `Order`
+ * row, so an order cancelled a moment earlier is seen as cancelled and one
+ * cancelled a moment later waits for the jobs to commit. Two callers creating
+ * the same parcel's job are serialised by the same lock, which is why there is
+ * no "catch P2002 and hand back the winner's row" branch any more — a failed
+ * insert poisons a Postgres transaction, and the lock means the loser simply
+ * finds the winner's job.
+ *
+ * **A parcel's job that has already ended is refused, never returned.** The
+ * `@@unique(orderId, vendorId, addressId)` key means a cancelled or failed job
+ * can never be replaced, and this used to answer such a call with the dead job
+ * as though it were new — a 201 carrying a `cancelled` job, and an order that
+ * looked dispatched and never would be.
  */
 @Injectable()
 export class DeliveryJobsService {
@@ -80,8 +97,12 @@ export class DeliveryJobsService {
 
     const zones = await this.prisma.deliveryZone.findMany({ where: { isActive: true } });
     const zone = zoneFor({ lat: vendor.lat, lng: vendor.lng }, zones);
+    const paySettings = await this.settings.get();
 
-    const jobs: DeliveryJob[] = [];
+    // Everything that reads is done before the lock is taken, so the
+    // transaction below holds the order for four quick statements, not for
+    // the address lookups and the pay quote.
+    const drafts: { addressId: string; data: Prisma.DeliveryJobUncheckedCreateInput }[] = [];
     for (const addressId of addressIds) {
       const address = await this.prisma.address.findUnique({ where: { id: addressId } });
       if (!address) continue;
@@ -98,48 +119,61 @@ export class DeliveryJobsService {
       // pays is one a rider can only accept blind. This is the no-wait
       // figure; `RiderJobsService.pickedUp` recomputes it with the real
       // wait, which can only add to it.
-      const quote = payFor({ distanceKm: roadKm, waitMinutes: 0, settings: await this.settings.get() });
+      const quote = payFor({ distanceKm: roadKm, waitMinutes: 0, settings: paySettings });
 
-      try {
-        const job = await this.prisma.deliveryJob.create({
-          data: {
-            jobNumber: mintJobNumber(),
-            orderId,
-            vendorId,
-            addressId,
-            zoneId: zone?.id,
-            pickupLat: vendor.lat,
-            pickupLng: vendor.lng,
-            dropLat: address.lat,
-            dropLng: address.lng,
-            distanceKm: roadKm,
-            codAmount: codAmount > 0 ? codAmount : null,
-            basePay: quote.basePay / 100,
-            distancePay: quote.distancePay / 100,
-            waitPay: 0,
-            totalPay: quote.totalPay / 100,
-            deliveryOtp: mintOtp(),
-          },
-        });
-        jobs.push(job);
-      } catch (err) {
-        // Same idempotency shape as `ShippingService.ensureConsignments`:
-        // two callers racing to create the same (order, vendor, address)
-        // job both find nothing, both insert, and the loser hits the
-        // `@@unique` constraint rather than a lost job — the row it was
-        // going to create is the row that now exists.
-        if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') {
-          const existing = await this.prisma.deliveryJob.findUniqueOrThrow({
-            where: { orderId_vendorId_addressId: { orderId, vendorId, addressId } },
-          });
-          jobs.push(existing);
-        } else {
-          throw err;
-        }
-      }
+      drafts.push({
+        addressId,
+        data: {
+          jobNumber: mintJobNumber(),
+          orderId,
+          vendorId,
+          addressId,
+          zoneId: zone?.id,
+          pickupLat: vendor.lat,
+          pickupLng: vendor.lng,
+          dropLat: address.lat,
+          dropLng: address.lng,
+          distanceKm: roadKm,
+          codAmount: codAmount > 0 ? codAmount : null,
+          basePay: quote.basePay / 100,
+          distancePay: quote.distancePay / 100,
+          waitPay: 0,
+          totalPay: quote.totalPay / 100,
+          deliveryOtp: mintOtp(),
+        },
+      });
     }
 
-    return jobs;
+    return this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM "Order" WHERE id = ${orderId} FOR UPDATE`;
+
+      // Re-read under the lock: the caller's own check (the admin screen
+      // reads the order first) is a moment old by now.
+      const current = await tx.order.findUnique({ where: { id: orderId }, select: { orderNumber: true, status: true } });
+      if (!current) throw new NotFoundException('Order not found');
+      if (!isDispatchableOrder(current.status)) {
+        throw new ConflictException(notDispatchableSentence(current.orderNumber, current.status));
+      }
+
+      const existing = await tx.deliveryJob.findMany({
+        where: { orderId, vendorId, addressId: { in: drafts.map((draft) => draft.addressId) } },
+      });
+      // Refuse before writing anything, so a parcel with one dead job and one
+      // missing one does not end up half-created behind a 409.
+      const ended = existing.find((job) => isEndedJob(job.status));
+      if (ended) throw new ConflictException(endedJobSentence(ended.jobNumber, ended.status));
+
+      const byAddress = new Map(existing.map((job) => [job.addressId, job]));
+      const jobs: DeliveryJob[] = [];
+      for (const draft of drafts) {
+        // The idempotent case: this parcel already has a live job, and that
+        // job is the answer. (Two callers cannot both get past here — the
+        // order lock above serialises them.)
+        const already = byAddress.get(draft.addressId);
+        jobs.push(already ?? (await tx.deliveryJob.create({ data: draft.data })));
+      }
+      return jobs;
+    });
   }
 }
 

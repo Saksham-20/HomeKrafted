@@ -2,6 +2,7 @@ import Link from "next/link";
 import { pageMetadata } from "@/lib/seo";
 import { LegalPage } from "@/components/legal/LegalPage";
 import { SITEMAP_GROUPS } from "@/lib/policies";
+import { RIDER_SITEMAP_GROUP } from "@/lib/rider-legal";
 
 export const metadata = pageMetadata({
   title: "Homekrafted Sitemap",
@@ -15,7 +16,10 @@ export const metadata = pageMetadata({
  * (`app/sitemap.ts`), which is the crawler's and is built from the live
  * catalogue; this page is the fixed set of pages a person can navigate to.
  * Groups and labels come from `lib/policies`, the same list the footer is
- * built from, so the two cannot drift.
+ * built from, so the two cannot drift. The last group, "Ride with
+ * Homekrafted", is appended from `lib/rider-legal` rather than added to that
+ * list: the rider documents are our own drafts, and `lib/policies` is the
+ * client's reviewed wording and the footer's source.
  */
 export default function SitemapPage() {
   return (
@@ -23,7 +27,7 @@ export default function SitemapPage() {
       title="Homekrafted Sitemap"
       intro="Every public page on Homekrafted, grouped the way the footer is."
     >
-      {SITEMAP_GROUPS.map((group) => (
+      {[...SITEMAP_GROUPS, RIDER_SITEMAP_GROUP].map((group) => (
         <section key={group.title}>
           <h2>{group.title}</h2>
           <ul>

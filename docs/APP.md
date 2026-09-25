@@ -747,3 +747,67 @@ owner-checkable list in §8.
 See `docs/APP-RELEASE.md` (written in A8) for EAS profiles, signing
 credentials, version vs `runtimeVersion` policy, staged rollout, the
 App Store reviewer account, and the pre-submission checklist.
+
+## 10. The second app — `rider/` (R5, R4)
+
+Everything above is `mobile/`. `rider/` is Homekrafted's **delivery-partner
+app** (`in.homekrafted.rider`): a **second Expo project**, not a mode of
+`mobile/`, because background location puts a listing under Play's
+sensitive-permission review and doing that to the shopper app would put its
+listing at risk for a feature no shopper uses (`docs/RIDER-APP.md` D1). Read
+`docs/RIDER-APP.md` and `rider/README.md` before touching it. What that means
+for this file:
+
+- **§4–§5 do not apply to it.** `rider/` does **not** compile `client/lib`
+  (D2): no `@shared/*` alias, no parity resolver in its `jest.config.js`, its
+  own API client (`src/api/http.ts`, with the same refuse-to-sign-out-on-a-
+  network-failure rule as `mobile/`'s) and its own theme. The theme is
+  generated from `client/styles/tokens.css` then `tokens.extend.css`
+  (`cd rider && npm run theme`) — the one place it reads anything from
+  `client/`, at build time, over two stylesheets. A change under `client/lib`
+  cannot break it and it must not import `client/`; `client/` must not import
+  `rider/`. `mobile/test/http-parity.spec.ts` compares `mobile/`'s `http.ts` with the
+  web's and says nothing about this app.
+- **Consent versions come from the server (R4).** The Rider Agreement and
+  Privacy Policy versions, their URLs and the support/emergency numbers arrive
+  on `GET /rider/legal`; the app holds **no** version constant and no
+  hardcoded `homekrafted.in/rider/...` URL (the `draft-2026-09-14` placeholder
+  it used to post as an acceptance is gone).
+  `server/test/unit/rider-legal-parity.spec.ts` scans `rider/`'s source and
+  fails on a version-shaped string or a `draft-` literal. 112 is the one
+  number the app *does* keep, because an emergency must not wait on a server
+  that just failed to answer.
+- **The contract test.** `cd rider && npm run contract` runs the app's real
+  `src/api/**` modules at the real API on a scratch Postgres (setup, flags,
+  external mode and what it does not prove: `docs/TESTS.md`, "The rider
+  fleet"). It is **not in CI** yet, and it proves the API layer, not a screen
+  or a device. **A change to a function in `rider/src/api/` needs a step in
+  `test/contract/rider-story.contract.ts`** or the run fails; its shape checks
+  are typed against `src/api/types.ts`. Its route and shape specs
+  (`test/contract/*.spec.ts`) need no server and also run under plain
+  `npm test`; `npm run verify` is typecheck + lint + test.
+- **R4 added no native module and no config plugin.** `rider/package.json`
+  gained one script (`contract`); dependencies and `app.json` are unchanged.
+  "Get a copy of my data" hands the export to React Native's own `Share` — no
+  file, no sharing module. The cost is that `Share.share({ message })` rides an
+  Android intent, so a very large export may fail to open (the app says so
+  instead of swallowing it); the fix is a file plus a module, which is a
+  ledger change and a rebuild, not a patch. R5c's `expo-web-browser` is no
+  longer imported anywhere and stays in `package.json` and `app.json` until
+  somebody next touches dependencies.
+- **A closed account has its own screen.** `status === "deactivated"` **or**
+  `exitedAt` set (`src/account/closed.ts`, the one place either is read) lands
+  on `(onboarding)/status` as "Your rider account is closed" — not the
+  "paused" copy a suspended rider gets. A closed rider can still sign in (OTP
+  is not blocked); Home redirects them away and the go-online control never
+  renders. Because a deactivation on the server does not stop the phone
+  tracking, Home re-reads `GET /rider/me` on foreground and every 60 s, stops
+  the location service and follows the server's own on-duty rule (online **and**
+  approved **and** no deletion request); the status screen stops a foreground
+  service the OS kept alive across an app kill
+  (`src/duty/useStopStrayTracking.ts`).
+- **What only a device proves** (§8 applies in spirit): background location and
+  the foreground-service notification, the camera and the gallery-is-blocked
+  rule, the phone's dialler opening on "Call 112" and "Call support", the OS
+  share sheet, notifications and battery settings. The jest specs pin the rules
+  around them, never the OS.

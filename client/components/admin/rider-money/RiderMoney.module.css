@@ -1,0 +1,283 @@
+/*
+  Shared by the rider deposit queue, the rider payout queue and the
+  "Generate payouts" panel. Plain admin surface: tokens only, no gold text,
+  no hardcoded hex. Amounts use tabular figures so a column of them lines up.
+*/
+
+.outcome {
+  /* Programmatic focus target after an action: the row it was about has left the list. */
+  outline: none;
+}
+
+/* Nothing to say, nothing to occupy: an empty wrapper must not leave a gap in a flex column. */
+.outcome:empty {
+  display: none;
+}
+
+.outcome:focus-visible {
+  outline: 2px solid var(--hk-focus-ring, var(--hk-pine));
+  outline-offset: 2px;
+  border-radius: var(--hk-r-md);
+}
+
+.list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--hk-s3);
+}
+
+.row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--hk-s4);
+}
+
+.head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--hk-s4);
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.who {
+  font-family: var(--hk-font-display);
+  font-weight: 600;
+  font-size: 15px;
+  color: var(--hk-ink);
+}
+
+.riderLink {
+  color: var(--hk-ink);
+  text-decoration: underline;
+  text-decoration-color: var(--hk-border-2);
+  text-underline-offset: 3px;
+}
+
+.riderLink:hover {
+  text-decoration-color: var(--hk-pine);
+}
+
+.riderLink:focus-visible {
+  outline: 2px solid var(--hk-focus-ring, var(--hk-pine));
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
+.mono {
+  font-family: var(--hk-font-mono);
+  font-size: 13px;
+  letter-spacing: 0.02em;
+}
+
+.phoneLink {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: var(--hk-border-2);
+  text-underline-offset: 3px;
+  font-variant-numeric: tabular-nums;
+}
+
+.phoneLink:hover {
+  text-decoration-color: var(--hk-pine);
+}
+
+.phoneLink:focus-visible {
+  outline: 2px solid var(--hk-focus-ring, var(--hk-pine));
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
+/* The lists a generate run reports: who was made a payout, and who was skipped and why. */
+.resultList {
+  list-style: none;
+  margin: var(--hk-s2) 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.resultAmount {
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+}
+
+.resultMore {
+  margin: var(--hk-s2) 0 0;
+  font-size: 13.5px;
+}
+
+/* A row's cash-balance line sits between the UTR and the timeline, in the same muted register. */
+.balance {
+  margin: 0;
+  font-size: 13px;
+  color: var(--hk-ink-3);
+}
+
+.meta {
+  margin: 0;
+  font-size: 13px;
+  color: var(--hk-muted);
+}
+
+.note {
+  margin: 0;
+  font-size: 14px;
+  color: var(--hk-ink-3);
+}
+
+.amountCol {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.amount {
+  font-family: var(--hk-font-display);
+  font-weight: 600;
+  font-size: 18px;
+  color: var(--hk-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.breakdown {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: var(--hk-s3);
+  margin: 0;
+  padding: var(--hk-s3) 0 0;
+  border-top: 1px solid var(--hk-divider);
+}
+
+.breakdown dt {
+  font-size: 12.5px;
+  color: var(--hk-muted);
+}
+
+.breakdown dd {
+  margin: 2px 0 0;
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--hk-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.actions {
+  display: flex;
+  gap: var(--hk-s2);
+  flex-wrap: wrap;
+}
+
+.decision {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--hk-s3);
+  align-items: baseline;
+  border-top: 1px solid var(--hk-divider);
+  padding-top: var(--hk-s3);
+}
+
+.reference {
+  font-family: var(--hk-font-mono);
+  font-size: 12.5px;
+  color: var(--hk-ink-2);
+  word-break: break-all;
+}
+
+/* The inline two-step. The sentence comes first; the buttons follow it. */
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--hk-s3);
+  border-top: 1px solid var(--hk-divider);
+  padding-top: var(--hk-s4);
+}
+
+.panel:focus {
+  outline: none;
+}
+
+.panel:focus-visible {
+  outline: 2px solid var(--hk-focus-ring, var(--hk-pine));
+  outline-offset: 4px;
+  border-radius: var(--hk-r-sm);
+}
+
+.sentence {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--hk-ink);
+}
+
+.error {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--hk-terracotta-text);
+}
+
+/* "Generate payouts" */
+.generate {
+  display: flex;
+  flex-direction: column;
+  gap: var(--hk-s4);
+  margin-bottom: var(--hk-s5);
+}
+
+.generateTitle {
+  margin: 0;
+  font-family: var(--hk-font-display);
+  font-size: 18px;
+  color: var(--hk-ink);
+}
+
+.generateLead {
+  margin: 4px 0 0;
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--hk-muted);
+}
+
+.dates {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 220px));
+  gap: var(--hk-s4);
+}
+
+/* A notice inside the panel sits in its flex gap; the kit's own bottom margin would double it. */
+.generate .noMargin {
+  margin-bottom: 0;
+}
+
+@media (max-width: 640px) {
+  .head {
+    flex-direction: column;
+  }
+
+  .amountCol {
+    align-items: flex-start;
+  }
+
+  .dates {
+    grid-template-columns: 1fr;
+  }
+
+  .actions > * {
+    flex: 1 1 auto;
+  }
+}

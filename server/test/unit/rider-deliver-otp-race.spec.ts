@@ -38,19 +38,28 @@ function jobRow(overrides: Record<string, unknown> = {}) {
 
 function serviceWith(opts: { outerJob: ReturnType<typeof jobRow>; txCurrent: ReturnType<typeof jobRow> }) {
   const txUpdate = jest.fn().mockImplementation((args) => ({ ...opts.txCurrent, ...args.data }));
+  const txUpdateMany = jest.fn().mockResolvedValue({ count: 1 });
   const tx = {
     $queryRaw: jest.fn().mockResolvedValue(undefined),
     deliveryJob: {
       findUniqueOrThrow: jest.fn().mockResolvedValue(opts.txCurrent),
       update: txUpdate,
+      // A correct code flips the job to delivered in a second transaction
+      // (R4 round 4: flip and COD cash row are one — see rider-deliver-atomic.spec.ts).
+      updateMany: txUpdateMany,
     },
+    riderCashEntry: { create: jest.fn() },
   };
   const prisma = {
     deliveryJob: {
       findUnique: jest.fn().mockResolvedValue(opts.outerJob),
       updateMany: jest.fn().mockResolvedValue({ count: 1 }),
       findFirst: jest.fn().mockResolvedValue(null),
+      // `recomputeDeliveredCount` (rider-stats.ts) runs after a delivery: it counts the rider's delivered rows...
+      count: jest.fn().mockResolvedValue(1),
     },
+    // ...and writes the figure onto the rider.
+    rider: { update: jest.fn().mockResolvedValue({}) },
     deliveryProof: { findFirst: jest.fn().mockResolvedValue({ id: 'proof1' }) },
     riderCashEntry: { create: jest.fn() },
     $transaction: jest.fn().mockImplementation(async (cb: (tx: unknown) => unknown) => cb(tx)),
@@ -64,7 +73,7 @@ function serviceWith(opts: { outerJob: ReturnType<typeof jobRow>; txCurrent: Ret
     {} as never,
     reconcile as never,
   );
-  return { service, prisma, tx, txUpdate, reconcile };
+  return { service, prisma, tx, txUpdate, txUpdateMany, reconcile };
 }
 
 describe('RiderJobsService.deliver — OTP attempt race', () => {
@@ -119,7 +128,7 @@ describe('RiderJobsService.deliver — OTP attempt race', () => {
   });
 
   it('a correct guess clears the transaction without writing an attempt', async () => {
-    const { service, prisma, txUpdate } = serviceWith({
+    const { service, prisma, txUpdate, txUpdateMany } = serviceWith({
       outerJob: jobRow({ otpAttempts: 1 }),
       txCurrent: jobRow({ otpAttempts: 1, deliveryOtp: '1234' }),
     });
@@ -131,9 +140,12 @@ describe('RiderJobsService.deliver — OTP attempt race', () => {
     await service.deliver(USER, 'job1', { otp: '1234' });
 
     expect(txUpdate).not.toHaveBeenCalled();
-    expect(prisma.deliveryJob.updateMany).toHaveBeenCalledWith({
+    expect(txUpdateMany).toHaveBeenCalledWith({
       where: { id: 'job1', status: 'at_drop' },
       data: expect.objectContaining({ status: 'delivered' }),
     });
+    // A delivery sets the rider's all-time count from the rows (counted, never incremented).
+    expect(prisma.deliveryJob.count).toHaveBeenCalledWith({ where: { riderId: 'ri1', status: 'delivered' } });
+    expect(prisma.rider.update).toHaveBeenCalledWith({ where: { id: 'ri1' }, data: { deliveredCount: 1 } });
   });
 });

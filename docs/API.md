@@ -930,8 +930,8 @@ Owner-scoped.
 
 | Endpoint | Auth | Notes |
 |---|---|---|
-| `POST /support/tickets` | any authed role | Body: `{ subject, channel: "chat"\|"call"\|"email", message, orderRef? }` — creates the ticket with one opening `sender: "user"` message. |
-| `GET /support/tickets` | any authed role | Mine, newest first. |
+| `POST /support/tickets` | any authed role | Body: `{ subject, channel: "chat"\|"call"\|"email", message, orderRef?, category? }` — creates the ticket with one opening `sender: "user"` message. **`category` (R4)** is optional and one of `payout`, `cash_deposit`, `order_problem`, `app_problem`, `safety_accident`, `account_documents`, `other` — the rider app's help menu; a value outside the list is `400` for anybody. **It is stored only when the caller is a rider:** from any other role a well-formed one is accepted and ignored (their ticket carries `category: null`), so a shared client that always sends it does not start failing — a "payout" tag on a customer's ticket would send the desk looking for a rider payout that does not exist. `safety_accident` is a category, **not** a substitute for `POST /rider/sos`: a ticket is read on the desk's schedule. The list is checked at the DTO, not by a database enum (`SupportTicket.category` is a plain nullable `TEXT`), so adding one is a code change and no migration. See "Support tickets from a rider" in the R4 section. |
+| `GET /support/tickets` | any authed role | Mine, newest first. Every ticket (here, on `/:id`, and on the admin queue) carries **`category`** — `null` on every ticket that is not a rider's and on every ticket raised before R4. |
 | `GET /support/tickets/:id` | any authed role | Owner-scoped — `404` if it exists but isn't mine. |
 | `POST /support/tickets/:id/messages` | any authed role | Body: `{ body }`. `sender` is derived from the caller's own role (`"agent"` for an admin, `"user"` otherwise), never client-supplied. Bumps the ticket's `updatedAt`. |
 
@@ -1425,7 +1425,7 @@ than re-implementing it; `AdminWalletService.adjust`/`issueRefund` call
 
 | Endpoint | Notes |
 |---|---|
-| `GET /admin/dashboard` | `{ gmvTotal, ordersTodayCount, ordersTotalCount, ordersByType: {marketplace,laundry,snack}, activeSellersByType: {maker,laundry,snack}, usersCount, pendingApplicationsCount, pendingPayoutsAmount, walletLiability }` — real server-side aggregates (`Seller.groupBy`, `Payout`/`Wallet` `aggregate`), not client-computed sums. |
+| `GET /admin/dashboard` | `{ gmvTotal, ordersTodayCount, ordersTotalCount, ordersByType: {marketplace,laundry,snack}, activeSellersByType: {maker,laundry,snack}, usersCount, pendingApplicationsCount, pendingPayoutsAmount, walletLiability }` — real server-side aggregates (`Seller.groupBy`, `Payout`/`Wallet` `aggregate`), not client-computed sums. Also **`attention`** — the needs-attention queue (M37), cheap counts each backing one row of the dashboard's action list, counted from rows and never stored: `{ pendingApplications, pendingListings, supportWaiting, payoutRequests, corporateNew, flaggedListings, ridersUnderReview, sosOpen, riderDepositsPending }`. The last three are R4's: rider applications in `under_review`, SOS alerts still `open`, and rider cash deposits still `pending` verification (`0`, not missing, on an empty fleet). Needs the `analytics` scope like the rest of the route. |
 | `GET /admin/analytics` | `{ gmvSeries: [{date,gmv,orderCount}] (last 14 days), ordersByType, topSellers: [{key,name,type,orderCount,revenue}] (top 6), topProducts: [{productId,name,unitsOrdered,revenue}] (top 6), newUsersByMonth: [{month,count}], walletFlow: {creditsTotal,debitsTotal,netFlow,byCategory} }`. |
 
 ### Users (`server/src/admin/users.controller.ts`)
@@ -1474,8 +1474,8 @@ ever reads/decides on rows it didn't create.
 | `GET /admin/sellers/:id/detail` | **M32.** Everything about one HomeKrafter on one screen — `{ seller, vendor, contact, signIn, activity, application }`. `contact` carries email and phone (admin-only: reaching a kitchen by phone is the whole onboarding path while no provider key is set). `activity.revenue` is their **line-item share, in earnings terms** — never the order total, and since the markup commission model (2026-09-16) never the buyer-charged `OrderItem.price` either; it sums `COALESCE(sellerAmount, price)`. `application` is the row they were approved on, matched by email, and is absent for a kitchen created by hand. |
 | `GET /admin/sellers/:id` | Single seller detail. |
 | `PATCH /admin/sellers/:id/status` | Body: `{ status: "approved" \| "suspended" }` — suspend an active seller or reactivate a suspended one. Audited (`seller.suspend`/`seller.reactivate`). |
-| `GET /admin/settings` | **M16 (M5).** `{ commissionPct, commissionEnabled, commissionGstPct, defaultDeliveryRadiusKm, servicedPincodePrefixes, menuLockTime }`. **2026-09-02** added `commissionGstPct` (default 18): GST the platform charges on its own commission fee — rides on the fee, never on a HomeKrafter's earnings, so it deducts only while `commissionEnabled` is on. **M37** added `commissionEnabled` (default **false**, strict `'true'` parse — anything else reads as off, the direction that fails safe for money): whether the fee is charged at all. Since the markup commission model (2026-09-16) that means a buyer's price carries `commissionPct` (plus GST) on top of the catalogue's stored base — a marketplace payout is never deducted, whatever this flag says; laundry/snack payout requests (never migrated to markup pricing) are the ones that still deduct it. While off the rate drives estimates only, and a buyer pays exactly the stored base. **M36** added `servicedPincodePrefixes` — comma-separated pincode prefixes Homekrafted currently *delivers* to (`"160,1401,1403,1341,1346"` is the Chandigarh tricity). It is the launch gate and it is **buyer-facing only**: it must never gate an application, an approval, or a HomeKrafter's portal, or the pre-M36 waitlist is back under a new name. It **fails open** — an empty or missing value means no gate, because an empty catalogue cannot be told apart from a broken site by the visitor or by us. A malformed prefix is refused on write (where it can be reported) while the reader silently drops junk. Missing rows fall back to defaults, so a database that has never had a setting written behaves exactly like the constants it replaced. `hamperBuilderEnabled` was removed in M18 with the builder it gated; a stale row is ignored rather than surfaced. **2026-09-15** added `foodOrdersOpen` — **open unless the stored value is exactly `'false'`** (the reverse of `commissionEnabled`: an untouched database keeps selling food). Off = food is browsable but not buyable: `POST /cart/items` on a food listing, `POST /orders` from a basket holding food, `POST /meal-subscriptions` all answer **409 `FOOD_COMING_SOON`** with a sentence, and a reorder skips food lines with that reason (`server/src/common/food-orders.ts`). Gifts are unaffected; existing orders and running meal plans carry on. **2026-09-15** also added `deliveryFee` (₹, default **0** — owner: free delivery while live payments are tested; 0–1,000) and `freeDeliveryThreshold` (₹, default 999; 0 = no free-delivery offer; 0–1,00,000), replacing the hardcoded ₹49-under-₹999. `GET /cart` and `POST /orders` compute the fee from the same two values, so a basket and the order charged cannot disagree; an order already placed keeps the fee on its row. Both are public (`GET /settings/public`). |
-| `PATCH /admin/settings` | Partial. Commission 0–100%, GST-on-commission 0–100%, radius 1–100 km, `menuLockTime` a 24-hour `HH:MM` (M37 — when a delivery date's meal menu and its skip close, IST, the evening before; default `20:00`), validated in the DTO **and** the service — a take rate over 100% is a typo, not a setting, and that boundary shouldn't depend on which door the value came through. Audited (`platform_settings.update`) with before/after. |
+| `GET /admin/settings` | **M16 (M5).** `{ commissionPct, commissionEnabled, commissionGstPct, defaultDeliveryRadiusKm, servicedPincodePrefixes, menuLockTime }`. **2026-09-02** added `commissionGstPct` (default 18): GST the platform charges on its own commission fee — rides on the fee, never on a HomeKrafter's earnings, so it deducts only while `commissionEnabled` is on. **M37** added `commissionEnabled` (default **false**, strict `'true'` parse — anything else reads as off, the direction that fails safe for money): whether the fee is charged at all. Since the markup commission model (2026-09-16) that means a buyer's price carries `commissionPct` (plus GST) on top of the catalogue's stored base — a marketplace payout is never deducted, whatever this flag says; laundry/snack payout requests (never migrated to markup pricing) are the ones that still deduct it. While off the rate drives estimates only, and a buyer pays exactly the stored base. **M36** added `servicedPincodePrefixes` — comma-separated pincode prefixes Homekrafted currently *delivers* to (`"160,1401,1403,1341,1346"` is the Chandigarh tricity). It is the launch gate and it is **buyer-facing only**: it must never gate an application, an approval, or a HomeKrafter's portal, or the pre-M36 waitlist is back under a new name. It **fails open** — an empty or missing value means no gate, because an empty catalogue cannot be told apart from a broken site by the visitor or by us. A malformed prefix is refused on write (where it can be reported) while the reader silently drops junk. Missing rows fall back to defaults, so a database that has never had a setting written behaves exactly like the constants it replaced. `hamperBuilderEnabled` was removed in M18 with the builder it gated; a stale row is ignored rather than surfaced. **2026-09-15** added `foodOrdersOpen` — **open unless the stored value is exactly `'false'`** (the reverse of `commissionEnabled`: an untouched database keeps selling food). Off = food is browsable but not buyable: `POST /cart/items` on a food listing, `POST /orders` from a basket holding food, `POST /meal-subscriptions` all answer **409 `FOOD_COMING_SOON`** with a sentence, and a reorder skips food lines with that reason (`server/src/common/food-orders.ts`). Gifts are unaffected; existing orders and running meal plans carry on. **2026-09-15** also added `deliveryFee` (₹, default **0** — owner: free delivery while live payments are tested; 0–1,000) and `freeDeliveryThreshold` (₹, default 999; 0 = no free-delivery offer; 0–1,00,000), replacing the hardcoded ₹49-under-₹999. `GET /cart` and `POST /orders` compute the fee from the same two values, so a basket and the order charged cannot disagree; an order already placed keeps the fee on its row. Both are public (`GET /settings/public`). **R4 (2026-09-25)** adds three string keys — `rider.supportPhone`, `rider.emergencyPhone`, `rider.companyUpiId` (blank = not set) — the numbers the rider app dials and the UPI id it pays. They are **not** on `GET /settings/public`. See "Rider contact settings" in the R4 section. |
+| `PATCH /admin/settings` | Partial. Commission 0–100%, GST-on-commission 0–100%, radius 1–100 km, `menuLockTime` a 24-hour `HH:MM` (M37 — when a delivery date's meal menu and its skip close, IST, the evening before; default `20:00`), validated in the DTO **and** the service — a take rate over 100% is a typo, not a setting, and that boundary shouldn't depend on which door the value came through. Audited (`platform_settings.update`) with before/after. **R4:** accepts the same three `rider.*` keys — E.164 phones, a UPI VPA, blank to unset, each `400` with a sentence saying what a good value looks like — and **changing `rider.companyUpiId` also needs the `finance` section and changing `rider.emergencyPhone` also needs `riders`** (`403` with a sentence naming it), on top of `settings`; `rider.supportPhone` needs `settings` alone. A value resent unchanged is not a change. See "Rider contact settings" in the R4 section. |
 | `GET /settings/public` | **M17. Public — no auth.** The allowlisted subset, built by **picking** keys (`PUBLIC_SETTING_KEYS`), never by deleting them: a new setting is private until it is named there, which is the direction that fails safe. The commission rate is a commercial term and never appears here. **2026-09-15:** `{ foodOrdersOpen, deliveryFee, freeDeliveryThreshold }` — whether food can be bought, and the delivery rule a basket shows (homemade food "coming soon"). Empty from M18 (when `hamperBuilderEnabled` left) until then. `Cache-Control: public, max-age=60`. |
 | `GET /admin/exports/:kind` | **M16 (M5).** `orders` \| `sellers` \| `payouts`, optional `?days=`. Returns a real `text/csv` download with a UTF-8 BOM (so Excel on Windows reads a HomeKrafter's name rather than mangling it) — not JSON the client turns into a Blob, so an accountant can be sent a URL. **Any other `kind` is a `400` naming the valid ones** (audit 2026-08-06: the `switch` had no `default`, so it returned `undefined`, the caller destructured `{ filename }` off it, and a mistyped URL became a 500 that quoted the internal error). |
 | `GET /admin/analytics?days=` | **M16 (M5)** adds the range (was pinned at 14 days), clamped 1–365 and echoed back, plus `commissionPct` and `modelledCommission`. |
@@ -1572,7 +1572,7 @@ cancel or return path either.
 
 | Endpoint | Notes |
 |---|---|
-| `GET /admin/support/tickets` | One page of the queue: `{ items, page, pageSize, total, summary: { open, inProgress, awaitingReply } }`, newest activity first. Query: `status` (`open\|in-progress\|resolved\|closed`), `page`, `pageSize` (default 25, max 100). **`summary` counts the whole queue, never the filter or the page** — derived from the loaded rows it reported nobody waiting the moment an admin clicked "Resolved". Each item adds the customer's name/email/phone, `lastMessageAt`, and `awaitingReply` (the newest message came from the customer). |
+| `GET /admin/support/tickets` | One page of the queue: `{ items, page, pageSize, total, summary: { open, inProgress, awaitingReply } }`, newest activity first. Query: `status` (`open\|in-progress\|resolved\|closed`), `page`, `pageSize` (default 25, max 100). **`summary` counts the whole queue, never the filter or the page** — derived from the loaded rows it reported nobody waiting the moment an admin clicked "Resolved". Each item adds the customer's name/email/phone, `lastMessageAt`, and `awaitingReply` (the newest message came from the customer). **R4:** each item also carries `category` — `null` except on a rider's ticket, so a present one is the marker that the ticket is a rider's. There is **no category filter**, and a rider ticket filed with no category is not distinguishable as a rider's (the admin ticket carries no author role). |
 | `GET /admin/support/tickets/:id` | One ticket with its full thread. |
 | `POST /admin/support/tickets/:id/messages` | Body: `{ body }`. Posts as `sender: "agent"` and moves an `open` ticket to `in-progress` in the same write — a ticket someone has answered is not still untouched, and making an agent set that by hand guarantees the queue lies. Audited (`support.reply`), notifies the customer. |
 | `PATCH /admin/support/tickets/:id/status` | Body: `{ status }` (hyphenated frontend form). Audited (`support.status`). Resolving notifies the customer — "we consider this done" is a claim they may want to argue with. |
@@ -2114,11 +2114,12 @@ admin approve body both take `parentCategoryId`.
 ## Rider fleet — onboarding (R1 — real, `server/src/rider/` + `server/src/admin/riders/`)
 
 Own-fleet delivery for the Chandigarh tricity — see `docs/RIDER-APP.md`
-for the full plan. **R1 is onboarding only**: a shopper becomes a rider,
+for the full plan. **R1 is onboarding**: a shopper becomes a rider,
 fills in the application, uploads KYC documents, and an admin reviews and
-approves them. Deliveries, cash, payouts and SOS are R2/R3/R4 — their
-tables exist (landed in one migration so the model settles once) but
-nothing reads or writes them yet.
+approves them. The delivery journey (R2), cash and payouts (R3) and safety,
+support and compliance (R4) have a section each below. R1's migration
+landed the whole table set at once so the model settled once; R4 added one
+small, additive migration of its own, described in its section.
 
 `UserRole.rider` is a new role, alongside `consumer|seller|admin`;
 `AdminScope.riders` is a new sub-admin scope (M47). Every existing admin
@@ -2146,9 +2147,9 @@ Response is a plain `AuthResult` — `{ accessToken, refreshToken, user }`
 
 | Method | Path | Notes |
 |---|---|---|
-| `GET` | `/rider/me` | Profile, status, document checklist (`documents` + `missingDocuments`, the latter derived from `vehicleType` via `requiredDocumentKinds`), cash summary (`{ balance: 0, limit, settlementMode }` in R1 — the ledger is R3). Unmasked: this is the rider's own data. |
-| `PUT` | `/rider/me/application` | Partial save, one onboarding screen at a time. `400` on the *first* invalid field with a real sentence (`application-fields.ts`), never a decorator's stock message. `409` once the application is not `applied`\|`rejected`. |
-| `POST` | `/rider/me/consents` | `{ agreementVersion?, privacyVersion?, location?, bgv? }` — four independent, timestamped consents; sending a version *is* accepting it. |
+| `GET` | `/rider/me` | Profile, status, document checklist (`documents` + `missingDocuments`, the latter derived from `vehicleType` via `requiredDocumentKinds`), cash summary `{ balance, limit, settlementMode }` (`balance` is the ledger sum — the figure `GET /rider/cash` shows), and, since R4, **`deletionRequestedAt`** and **`exitedAt`**: always present, `null` when unset, because a screen branches on them and a missing key would make it infer. Unmasked: this is the rider's own data. Answers for every status, `deactivated` included. |
+| `PUT` | `/rider/me/application` | Partial save, one onboarding screen at a time. `400` on the *first* invalid field with a real sentence (`application-fields.ts`), never a decorator's stock message. `409` once the application is not `applied`\|`rejected`, with a sentence per status. **The form closes at approval and nothing reopens it:** a change of vehicle, bank/UPI or zone after approval has no route (see the R4 known gaps) — a support ticket is the only way today. |
+| `POST` | `/rider/me/consents` | `{ agreementVersion?, privacyVersion?, location?, bgv? }` — four independent, timestamped consents; sending a version *is* accepting it. `201`. **Since R4 a version must be the current one** (`GET /rider/legal`): any other string is a `400` with one sentence naming the document ("The Rider Agreement has changed since this screen was loaded, so your acceptance was not recorded. Reopen the rider agreement and accept it again — your app may also be out of date, so update it if the problem continues.") and **nothing** is recorded — the valid half of the same request included. A version the request leaves out is not checked. See **Legal documents** in the R4 section. |
 | `POST` | `/rider/me/submit` | `applied\|rejected -> under_review`. `400` when incomplete — see **The missing-items refusal** below. `409` once already submitted/decided. |
 | `GET` | `/rider/zones` | Active `DeliveryZone`s only. |
 | `POST` | `/rider/documents/:kind` | Multipart, field `file`. `kind` is one of `RiderDocumentKind` minus `police_verification` (never self-uploaded). Re-encoded exactly like a public upload (`sniffImage` + `processImage` — EXIF strip, WebP), written to `RIDER_KYC_DIR` — **never** the public upload store. **The response is `{ kind, status, uploadedAt }` — no URL, ever.** A re-upload replaces the row and resets it to `pending`. |
@@ -2178,21 +2179,28 @@ onboarding step) will need its own mechanism — this is not it.
 
 | Method | Path | Notes |
 |---|---|---|
-| `GET` | `/admin/riders?status=&zoneId=&page=` | Default filter `under_review` — the queue with work in it (the portal-kit rule). |
-| `GET` | `/admin/riders/:id` | Full detail. `bankAccountNumber` masked to the last 4 digits unless `?reveal=bank`, which is **audited** (`rider.bank_reveal`) even when nothing else changes. |
-| `GET` | `/admin/riders/:id/documents/:kind/file` | The bytes, not a URL — `Content-Type: image/webp`, `Cache-Control: no-store`. Audited `rider.document_view` on every call. |
+| `GET` | `/admin/riders?status=&zoneId=&deletionRequested=&q=&page=&pageSize=` | `{ items, page, pageSize, total, summary }`, `pageSize` default 20 (max 100). **Default filter `under_review`** — the queue with work in it (the portal-kit rule) — **unless the question is about a person rather than a queue:** with `deletionRequested=true` (riders who asked to close their account, in any status) or a search `q`, an omitted `status` means *every* status, because a deletion request comes from somebody approved long ago and a support call about an approved rider must not answer "no such rider" through a filter nobody chose. `status` is any `RiderStatus` or **`all`**, spelled out (the whole fleet); an explicit `status` always wins, so `deletionRequested=true&status=approved` narrows. `q` is 2–80 characters after trimming (a blank one is none; a one-character one is `400`) and matches the rider's application name or the account's name (case-insensitive), any part of their phone (spaces and hyphens in what was typed are ignored) or the start of their id; `%`, `_` and `\` are literal characters, not wildcards. Oldest first (`submittedAt`, then `id`, so paging is stable); the deletion-request view goes by when they *asked*. **`summary` is `{ applied, under_review, approved, rejected, suspended, deactivated, deletionRequested }`, counted from the rows and never touched by the filters** — `deletionRequested` counts every rider with a request on record, exactly the rows the `deletionRequested=true` view lists, so a tab's badge and its list cannot disagree. Each row carries `deletionRequestedAt`, `exitedAt` and `govRegisteredAt` (always present, `null` when unset). `Cache-Control: no-store`. |
+| `GET` | `/admin/riders/:id` | Full detail. `bankAccountNumber` masked to the last 4 digits unless `?reveal=bank`, which is **audited** (`rider.bank_reveal`) even when nothing else changes. Since R4 it also carries `cashBalance` (the ledger sum — what they owe), `pendingDepositsAmount` (what they say they paid and nobody has verified — **not** subtracted from `cashBalance`, since no ledger row exists until a verify), `pendingPayoutsCount`, and the three compliance dates `deletionRequestedAt`, `exitedAt`, `govRegisteredAt` (always present, `null` when unset). **`Cache-Control: no-store`**, on this and the list: they carry a rider's phone and email and, with `?reveal=bank`, the full bank account number, PAN, licence number, date of birth and home address, and an audited reveal is a formality if a shared machine's browser keeps the response on disk. |
+| `GET` | `/admin/riders/:id/documents/:kind/file` | The bytes, not a URL — `Content-Type: image/webp`, `Cache-Control: no-store`. Audited `rider.document_view` on every call that returns the bytes. `404` when no such document was uploaded ("That document has not been uploaded."), and `404` — not a `500` — when the row exists but its file is gone from `RIDER_KYC_DIR` (a wiped directory, a restore that missed the private folder): "The photo for that document is missing from storage. Ask the rider to upload it again." Nothing is audited for a read that returned no bytes. |
 | `PATCH` | `/admin/riders/:id/documents/:kind` | `{ status: 'approved'\|'rejected', note? }` — `note` required on a rejection (the M22 rule: a refusal needs a reason). A rejection notifies the rider (`account` category) with `note` verbatim. |
 | `POST` | `/admin/riders/:id/approve` | `under_review -> approved`, guarded (`updateMany where status = 'under_review'`, `count === 1` or `409`). Refuses (`400`) until every required document (per `vehicleType`) is itself `approved`. |
 | `POST` | `/admin/riders/:id/reject` | `{ reason }`, `under_review -> rejected`. Reopens the application form (`rejected` is an editable status). |
-| `POST` | `/admin/riders/:id/suspend` | `{ reason }`, `approved -> suspended`. Forces the rider offline. |
+| `POST` | `/admin/riders/:id/suspend` | `{ reason }`, `approved -> suspended`. Forces the rider offline. It does **not** reassign a job in flight, withdraw an offer the rider has not answered (they are refused when they try to accept it, and it expires) or revoke their tokens — see "These routes do not re-read `Rider.status`" below and the R4 known gaps. |
 | `POST` | `/admin/riders/:id/reinstate` | `suspended -> approved`. |
-| `PATCH` | `/admin/riders/:id/cash-limit` | `{ amount }`, 0–20000. The ledger that reads it is R3; R1 only stores the number. |
+| `PATCH` | `/admin/riders/:id/cash-limit` | `{ amount }`, 0–20000. Stored on `Rider.cashLimit`; dispatch reads it (a rider over it is offered no COD jobs, prepaid ones still — D9). Audited `rider.cash_limit`; notifies nobody. |
 
 Every mutation above writes an `AdminAuditLog` row (`AdminAuditLogService`,
-same as the rest of the admin panel) and, for approve/reject/document-
-reject, notifies the rider through `NotificationsDeliveryService`
-(category `account`, so it defaults to WhatsApp on — this is transactional,
-not marketing).
+same as the rest of the admin panel) and, for approve, reject, suspend,
+reinstate, a rejected document (`note` verbatim) and — since R4 — a
+deactivation and a cash adjustment, notifies the rider through
+`NotificationsDeliveryService` (category `account`, so it defaults to
+WhatsApp on — this is transactional, not marketing). A cash-limit change
+notifies nobody.
+
+**R4 added three routes to this controller family** — `POST
+/admin/riders/:id/deactivate`, `POST /admin/riders/:id/gov-registered` and
+`GET /admin/riders/export/gig-registry` — documented with the rest of the
+compliance actions in the R4 section below.
 
 ### `/admin/riders/zones` (`@Roles('admin')`, `@RequireAdminScope('riders')`)
 
@@ -2231,15 +2239,15 @@ response the same as it would treat `null`, not attempt to `JSON.parse` it.
 
 | Method | Path | Body | Notes |
 |---|---|---|---|
-| `POST` | `/rider/duty` | `{ online: boolean, lat?: number, lng?: number }` | `200`. Going online requires `lat`/`lng` and an `approved` rider — **not** a clear cash balance (D9: the cash limit only filters which *offers* reach a rider, never whether they can go on duty). Going offline is `409` while any job is `accepted\|at_pickup\|picked_up\|at_drop`. Response: `{ isOnline: boolean, onlineSince?: string }`. |
-| `POST` | `/rider/location` | `{ pings: Array<{ lat, lng, accuracyM?, speedMps?, recordedAt: ISOString, jobId? }> }` (≤ 50) | `200`. A ping older than 10 minutes (relative to the request) or with `accuracyM > 100` is dropped before it reaches `RiderLocationPing` or `Rider.lastLat/lastLng`. Response: `{ accepted: number, total: number }` — `accepted` may be less than `pings.length`, never an error. |
+| `POST` | `/rider/duty` | `{ online: boolean, lat?: number, lng?: number }` | `200`. Going online requires an `approved` rider (`409` "Only an approved rider can go online." for any other status) and `lat`/`lng` (`400` "A location fix is needed to go online.") — **not** a clear cash balance (D9: the cash limit only filters which *offers* reach a rider, never whether they can go on duty) — and, since R4, **no open deletion request** (`409` "You have asked us to close your account, so you cannot go online. Cancel that request first if you want to keep riding."). The flip is one guarded update on the row (`status = approved AND deletionRequestedAt IS NULL`), so a suspension or a deletion request that commits between the read and the write is never undone by a rider going online. Going offline is `409` while any job is `accepted\|at_pickup\|picked_up\|at_drop`. Response: `{ isOnline: boolean, onlineSince?: string }`. |
+| `POST` | `/rider/location` | `{ pings: Array<{ lat, lng, accuracyM?, speedMps?, recordedAt: ISOString, jobId? }> }` (1–50) | `200`, `{ accepted: number, total: number }` — `accepted` may be less than `pings.length`; it is never an error over content. **Since R4, location is kept only for a rider who is `approved`, online and has no open deletion request** (the privacy notice's promise: only while online or on a delivery, and it stops when they go offline). A batch from anybody else — suspended, never approved, offline, or asking to close their account — is **dropped whole, stores nothing (`Rider.lastLat/lastLng` included) and is answered `accepted: 0`** with a `200`, not refused: the app deletes a batch the server has answered and keeps retrying one it was refused, so a refusal would fill the phone's queue with pings nobody may keep. For everybody else, a ping older than 10 minutes (relative to the request) or with `accuracyM > 100` is dropped before it reaches `RiderLocationPing`, and `Rider.lastLat/lastLng` only ever moves forward (a delayed batch never regresses it). **A ping's `jobId` is kept only for the caller's own job:** an unknown id, or another rider's, is stored as no job — never refused, never a `500` (a stray id used to fail the foreign key and take the batch's real pings with it, and let a rider stamp positions onto another rider's job trail). Pings are deleted after 30 days (see **Retention** in the R4 section). |
 
 ### `/rider/offers/*` (`@Roles('rider')`) — D6's one-offer-at-a-time loop
 
 | Method | Path | Notes |
 |---|---|---|
 | `GET` | `/rider/offers/current` | The one live offer for this rider, or an empty body. |
-| `POST` | `/rider/offers/:id/accept` | `200` with the full active-job shape (below) on success. `404` if the offer isn't this rider's; `409` if it is no longer `offered` (expired, already accepted/declined by a genuine race — see below) or the job moved under it. |
+| `POST` | `/rider/offers/:id/accept` | `200` with the full active-job shape (below) on success. `404` if the offer isn't this rider's; `409` if it is no longer `offered` (expired, already accepted/declined by a genuine race — see below) or the job moved under it. **R4:** `409` for a rider who is not `approved` ("Only an approved rider can accept deliveries.") or has an open deletion request ("You have asked us to close your account, so you cannot accept deliveries. Cancel that request first if you want to keep riding."), checked *before* the offer is looked up — such a rider gets the `409` even for an offer id that is not theirs. An offer the dispatcher wrote a moment after a suspension, a deactivation or a deletion request therefore cannot be taken, and runs out (`rider.offerTimeoutSec`) back to the queue. |
 | `POST` | `/rider/offers/:id/decline` | `200`, `{ declined: true }`. Job returns to `unassigned`; the next dispatch tick never re-offers it to this rider (`alreadyOffered`). |
 
 `GET /rider/offers/current` response shape:
@@ -2278,13 +2286,31 @@ rows can never disagree about which won.
 | `POST` | `/rider/jobs/:id/arrived-drop` | `{ lat, lng }` | `200`. `picked_up → at_drop`, same geofence/refusal shape as arrived-pickup, against the drop point. |
 | `POST` | `/rider/jobs/:id/drop-photo` | multipart `file` | `201`, `{ stage: "drop", url }`. `409` unless `at_drop`. |
 | `POST` | `/rider/jobs/:id/failed-photo` | multipart `file` | `201`, `{ stage: "failed_attempt", url }`. **Not in the R2 brief's literal route list** — added because the same brief requires a `failed_attempt` proof before `POST .../fail` succeeds, and no other route could produce one. Same shape as the other two proof routes. |
-| `POST` | `/rider/jobs/:id/deliver` | `{ otp: string (4 chars), cashCollected?: boolean }` | `200`. **`400` without a `drop` proof on file.** OTP compared in constant time; a wrong guess is `400` naming attempts left (`"That code doesn't match. 3 attempts left."`); the 5th wrong guess (and everything after) is `409` with a fixed sentence pointing at support — the job is **not** auto-failed, an admin's `override-deliver` is the way through. On success: `at_drop → delivered`, `deliveredAt` stamped, and — only when `cashCollected` is true and the job carries `codAmount` — one `RiderCashEntry(cod_collected)` row for the exact `codAmount`. Advances the order to `delivered` on the same weakest-job/mixed-basket rule as `picked-up`. **Returns an empty body** — the job is no longer "active". |
-| `POST` | `/rider/jobs/:id/fail` | `{ reason: string }` | `200`. **`400` without a `failed_attempt` proof on file.** `at_drop → failed`, `failureReason = reason`. No further automatic action — an admin resolves it (`reassign`/`cancel`/`override-deliver`). Returns the active-job shape (now `null`/empty, since `failed` is not an "active" status). |
+| `POST` | `/rider/jobs/:id/deliver` | `{ otp: string (4 chars), cashCollected?: boolean }` | `200`. **`400` without a `drop` proof on file.** The flip and the `cod_collected` entry commit in one transaction. OTP compared in constant time; a wrong guess is `400` naming attempts left (`"That code doesn't match. 3 attempts left."`); the 5th wrong guess (and everything after) is `409` with a fixed sentence pointing at support — the job is **not** auto-failed, an admin's `override-deliver` is the way through. On success: `at_drop → delivered`, `deliveredAt` stamped, and — only when `cashCollected` is true and the job carries `codAmount` — one `RiderCashEntry(cod_collected)` row for the exact `codAmount`. Advances the order to `delivered` on the same weakest-job/mixed-basket rule as `picked-up`. The response is what `GET /rider/jobs/active` answers after the change — **an empty body** (`200`, no JSON `null`) unless the rider already holds another live job, which an admin's direct assignment can give them. `Rider.deliveredCount` is recomputed from the rows (`COUNT` of this rider's `delivered` jobs, never incremented). |
+| `POST` | `/rider/jobs/:id/fail` | `{ reason: string }` | `200`. **`400` without a `failed_attempt` proof on file.** `at_drop → failed`, `failureReason = reason`. No further automatic action — an admin resolves it (`reassign`/`cancel`/`override-deliver`). Returns an empty body, like `deliver` (`failed` is not an "active" status). |
 
 Every transition above is refused `409` with `"This delivery is
 "<status>" — …"` when the job is not in the state the step expects, and
 `404` when the job doesn't exist or isn't this rider's — never
 distinguished from each other.
+
+**These routes do not re-read `Rider.status`.** A rider suspended mid-
+delivery keeps a valid token, `GET /rider/jobs/active` keeps returning the
+buyer's address and phone for a `picked_up`/`at_drop` job, and they can
+finish it until an admin cancels or overrides the job. Suspension forces
+them offline and out of dispatch, but does not reassign, cancel or hide
+anything, and does not revoke their tokens (they still need Earnings, Cash
+and support). Whether a suspended rider may finish a parcel, has the
+buyer's details hidden, or blocks the suspension is an owner decision, not
+yet made (see the R4 known gaps).
+
+**Proof photos are public files.** `pickup-photo`, `drop-photo`,
+`failed-photo` and the kitchen's `handover-photo` go through the public
+upload pipeline (`purpose: 'delivery'`) and answer a `/uploads/delivery/…`
+URL that nginx serves without authentication — unlike a KYC document, which
+never has a URL. Today only the uploader's own response and the admin
+delivery detail return one; nothing purges the files or the `DeliveryProof`
+rows (see the R4 known gaps).
 
 **Active-job shape** (`GET /rider/jobs/active`, and the body every
 transition above returns on success unless noted otherwise):
@@ -2356,29 +2382,35 @@ to mint delivery jobs for orders they've never looked at).
 
 | Method | Path | Body | Scope | Notes |
 |---|---|---|---|---|
-| `POST` | `/admin/deliveries` | `{ orderId, vendorId }` | `orders` | Manual despatch (`DeliveryJobsService.createForOrder`, R2 — not wired to a seller's "packed" yet, that's W1). `201`, an **array** of the detail shape (below) — one job per distinct address this vendor's lines on the order ship to, usually one. Idempotent: re-posting the same `(orderId, vendorId)` returns the existing job(s) rather than duplicating. `400` if an address on the order has no map pin. |
-| `GET` | `/admin/deliveries?status&page&pageSize` | — | `riders` | `{ items: [summary…], page, pageSize, total }`. |
-| `GET` | `/admin/deliveries/:id` | — | `riders` | Full detail shape, including proofs, offer history and the job's location pings (≤ 200, newest first). |
-| `POST` | `/admin/deliveries/:id/reassign` | `{ riderId?: string }` | `riders` | Withdraws any live offer. With `riderId`: direct-assigns that (approved) rider, `→ accepted`, skipping the offer loop. Without: `→ unassigned` for the next dispatch tick. `409` once the job is past `at_pickup`. |
+| `POST` | `/admin/deliveries` | `{ orderNumber \| orderId, vendorId? }` | `orders` | Manual despatch of one kitchen's parcel of one order (`DeliveryJobsService.createForOrder`, R2 — not wired to a seller's "packed" yet, that's W1). **Name the order one way:** by `orderNumber` (what the operator has in front of them — `HK2042`, matched case-insensitively, `%`, `_` and `\` taken as literal characters so a typo cannot resolve to a different real order) or by `orderId`; neither, or both, is `400`, and an unknown one `404`. **`vendorId` may be left out when the order has exactly one kitchen;** with several it is `400` and the sentence names them ("Order HK2042 has items from 2 kitchens (A, B). Each is its own parcel: say which kitchen to send a rider to, and send the others separately."). **The order must be live** — `placed`, `confirmed`, `packed` or `shipped`; a `pending_payment`, `cancelled` (an abandoned order is one), `delivered` or `returned` order is `409` with a sentence saying which. `201`, an **array** of the detail shape (below) — one job per distinct address this vendor's lines on the order ship to, usually one. **Idempotent while the parcel's job is live:** re-posting the same parcel returns that job rather than duplicating it. **`409` naming the job when the parcel's job has already ended** (`delivered`, `failed`, `cancelled`, `returned`): a parcel keeps a single job for good (`@@unique(orderId, vendorId, addressId)`), so nothing can send a second rider for it from here — the old behaviour answered such a call `201` with the dead job as though it were new. The order row is locked (`FOR UPDATE`) while the jobs are written and its status re-read under the lock, so an order cancelled a moment earlier gets no job and two dispatchers make one. `400` if an address on the order has no map pin. Audited `delivery.create`, per job. |
+| `GET` | `/admin/deliveries?group&status&page&pageSize` | — | `riders` | `{ items: [summary…], page, pageSize, total, summary: { needsHand, active, delivered, cancelled } }`, newest first, `pageSize` default 50 (max 100). `group` is the four-tab view and **wins over `status`** when both are sent (a tab is a set of statuses); `status` is any job status; an unknown `group` is `400`. **The four groups are a partition — every job is in exactly one:** `needs_hand` = `unassigned`, `failed`, or `at_drop` with the delivery code **locked** (5 wrong guesses — the rider cannot finish it and an admin's `override-deliver` is the only way through); `active` = `offered`, `accepted`, `at_pickup`, `picked_up`, and `at_drop` while the code is still open; `delivered`; `cancelled` = `cancelled` **and `returned`**, so no job is stranded outside a tab. `summary` is tallied from the rows and never touched by the filter, and a row's `needsHand` flag uses the same rule as its tab. |
+| `GET` | `/admin/deliveries/:id` | — | `riders` | Full detail shape, including proofs, offer history and the job's location pings (≤ 200, newest first). **`Cache-Control: no-store`** — it carries the buyer's address and phone, the kitchen's pickup address and the delivery code. **Returning the code of a job that has not ended is an audited act** (`delivery.otp_view`, metadata `{ jobNumber, status, locked }`): a `riders`-scoped admin could otherwise read an in-flight job's code and pass it on, unrecorded, while a KYC view and a bank reveal both leave a row. Every response that carries this projection takes the admin's id for that reason — this route and each mutation below that answers with the fresh job. A finished job's code proves nothing any more, so reading one writes nothing. |
+| `POST` | `/admin/deliveries/:id/reassign` | `{ riderId?: string }` | `riders` | **Nothing is written until the target has been vetted.** With `riderId`: the rider must be `approved` (`400` "That is not an approved rider.") and must not have an open deletion request (`409` "That rider has asked to close their account, so they cannot be given deliveries. Pick another rider, or answer the request first."), both re-checked under a `FOR UPDATE` lock on the rider row; the job is then direct-assigned (`→ accepted`), skipping the offer loop. Without: `→ unassigned` for the next dispatch tick. **The job's move and the withdrawal of any live offer are one transaction** — the offer used to be withdrawn first and the rider checked after, so naming a suspended rider left a job reading `offered` with no offer behind it, invisible to the dispatcher and the offer sweep alike. `409` unless the job is `unassigned`, `offered`, `accepted` or `at_pickup`. Audited `delivery.reassign`. |
 | `POST` | `/admin/deliveries/:id/cancel` | `{ reason }` | `riders` | `→ cancelled`, `cancelReason = reason`. `409` if already `delivered`/`cancelled`. |
-| `POST` | `/admin/deliveries/:id/override-deliver` | `{ reason }` | `riders` | The one path that stamps `delivered` without a matching OTP — for a buyer who lost their phone. Audited with the reason; runs the same order-reconcile as a normal `deliver`. `409` if already `delivered`/`cancelled`/`returned`. |
+| `POST` | `/admin/deliveries/:id/override-deliver` | `{ reason, cashCollected?: boolean }` | `riders` | The one path that stamps `delivered` without a matching OTP — for a buyer who lost their phone. **Cash:** on a job with a COD amount **and a rider**, `cashCollected` is required (`400` "This delivery has ₹800.00 to collect in cash. Say whether the rider collected the cash…"); `true` writes a `cod_collected` `RiderCashEntry` for the COD amount (`jobId`, `createdById` = the admin, note "Collected on delivery of <jobNumber> (admin override)") **in the same transaction as the flip**, `false` writes none. `true` on a job with no COD amount, or with no rider, is a `400`; a prepaid job takes no answer. Audited with the reason (`delivery.override_deliver`, metadata `{ reason, cashCollected, codAmount? }` — `cashCollected` is `null` when the question did not apply); recomputes the rider's `deliveredCount` and runs the same order-reconcile as a normal `deliver`. `409` if already `delivered`/`cancelled`/`returned` (checked before the cash answer). |
 
 Summary shape (`GET /admin/deliveries`'s `items[]`):
 
 ```json
 {
-  "id": "…", "jobNumber": "…", "status": "offered",
+  "id": "…", "jobNumber": "…", "orderNumber": "HK2042", "status": "offered",
+  "needsHand": false,
   "vendorName": "Anjali's Kitchen", "dropCity": "Chandigarh",
   "zoneName": "Chandigarh Central", "riderId": null, "riderName": null,
   "codAmount": 500, "pay": undefined, "createdAt": "…"
 }
 ```
 
+`orderNumber` is the number the buyer and the kitchen both call the order —
+what an operator recognises; `orderId` (a database id nobody has seen) is on
+the detail only. `needsHand` is `true` for the rows the `needs_hand` tab
+lists.
+
 Detail shape (`GET /admin/deliveries/:id`, and every mutation's response):
 
 ```json
 {
-  "id": "…", "jobNumber": "…", "status": "at_drop", "orderId": "…",
+  "id": "…", "jobNumber": "…", "status": "at_drop", "orderId": "…", "orderNumber": "HK2042",
   "vendor": { "id": "…", "name": "Anjali's Kitchen" },
   "pickup": {
     "addressLine1": "H.No. 7, Sector 34", "addressLine2": null,
@@ -2409,7 +2441,9 @@ Unlike every rider-facing shape above, the admin detail carries the
 **exact** pickup/drop address and `deliveryOtp` unconditionally — an
 admin is one of M36b's original two allowed surfaces for
 `VendorProfile.pickup*`, and resolving a dispute needs the whole picture
-regardless of which step the job stopped at.
+regardless of which step the job stopped at. Reading the code of a live
+job is audited (`delivery.otp_view`), and the detail is `no-store` — see
+the table above.
 
 ### Pure modules worth knowing about (no HTTP surface of their own)
 
@@ -2421,6 +2455,18 @@ regardless of which step the job stopped at.
 | `src/rider/otp-lock.ts` | `isOtpLocked`, `otpMatches` (constant-time), `MAX_OTP_ATTEMPTS` (5). |
 | `src/rider/cod-split.ts#allocateCodAmount` | Proportional COD split across (vendor, address) groups, remainder to the last. |
 | `src/rider/delivery-order-reconcile.service.ts` | Shared by `RiderJobsService` and `AdminDeliveriesService` — the weakest-job/mixed-basket order-status rule. |
+| `src/rider/cash-ledger.ts` | R3's ledger arithmetic: `balanceOf`, `isCodBlocked`, `depositableAmount` (owed less pending deposits), `deductionFor` (see the R3 intro). |
+| `src/rider/earnings-range.ts` | Which instants a date range means: `earningsWindow` (a bare `YYYY-MM-DD` is a whole IST day), `payoutDeliveredAtWindow`, `isPayoutPeriodOver`, `storedPayoutWindow`, `payoutWindowsOverlap` — the one place the rider's Earnings screen and a payout agree on "this week". |
+| `src/rider/sos.ts` | The pure rules of `POST /rider/sos`: `sanitizeCoords` (never `0,0`), `coordsForNewSos`/`coordsToRefresh`, `SOS_DUPLICATE_WINDOW_MS` (10 min), `SOS_RENOTIFY_AFTER_MS` (15 s), `SOS_PING_MAX_AGE_MS` (15 min), `buildSosMessage`. |
+| `src/rider/deletion-request.ts#deletionRefusalSentence` | The four things still open on an account → the one `409` sentence a deletion request is refused with. |
+| `src/rider/legal-versions.ts` | The consent versions, `staleConsentSentence` (the `400` for a stale acceptance) and `buildRiderLegal` (`GET /rider/legal`'s body). |
+| `src/rider/rider-contact-settings.ts` | The three `rider.*` settings: `normaliseRiderPhone`, `normaliseUpiId`, the refusal sentences and `RIDER_SETTING_OWNING_SCOPE` (`finance` for the UPI id, `riders` for the emergency number). |
+| `src/rider/notification-text.ts#plainLabel` | Cleans a rider's free text (their name, a deletion reason) to one plain line before it reaches an admin's SMS, WhatsApp or inbox. |
+| `src/rider/dispatch-guards.ts` | `isDispatchableOrder`, `isEndedJob` and the two `409` sentences `POST /admin/deliveries` uses, shared with `DeliveryJobsService`. |
+| `src/rider/rider-stats.ts#recomputeDeliveredCount` | `Rider.deliveredCount` counted from the rows, never incremented. |
+| `src/admin/riders/delivery-groups.ts` | The four-tab partition of `/admin/deliveries`: `jobNeedsHand`, `deliveryGroupWhere`, `summariseDeliveries`. |
+| `src/admin/riders/gig-registry.ts` | The registry export's rules: `parseRegistryRange`, `registryEvents`, `registryRow`, `buildGigRegistryCsv`, `nationalPhone`. |
+| `src/common/like-escape.ts#escapeLike` | Makes `%`, `_` and `\` literal for Prisma's `contains` / `startsWith` / case-insensitive `equals`, which compile to `LIKE`/`ILIKE` with the value as the pattern. |
 
 ## Rider fleet — cash and payouts (R3 — real, `server/src/rider/rider-cash.*` + `server/src/admin/riders/{deposits,payouts}.*`)
 
@@ -2433,19 +2479,23 @@ always has (M15); the transfer itself happens out of band.
 `src/rider/cash-ledger.ts` is the one pure module every reader goes
 through: `balanceOf`, `isCodBlocked` (strict `>` — a rider exactly at
 their limit is still fine, matching R2's own dispatch contract), and
-`deductionFor({ mode, entries, earnings, now })` (the payout arithmetic —
-`deduct_from_payout` takes the whole current balance capped at the
-payout's own earnings; `deposit` mode only counts entries older than 7
-days, `DEPOSIT_GRACE_DAYS`).
+`deductionFor({ mode, entries, earnings, now, pendingDeposits })` (the
+payout arithmetic — `deduct_from_payout` takes the whole current balance;
+`deposit` mode takes the balance less the cash *collected* inside the
+`DEPOSIT_GRACE_DAYS` (7) window, not the balance's age; either way **less
+the deposits still awaiting verification**, which are already paid, and
+capped at the payout's own earnings and never below zero). Both
+corrections exist because the first version charged a rider twice for the
+same ₹500 — once by UPI, once out of their payout.
 
 ### `/rider/cash` and `/rider/earnings` (`@Roles('rider')`)
 
 | Method | Path | Body | Notes |
 |---|---|---|---|
 | `GET` | `/rider/cash?page&pageSize` | — | Balance, limit, `codBlocked`, settlement mode, pending deposits, a paged ledger, `companyUpiId`. |
-| `POST` | `/rider/cash/deposits` | `{ amount, utr }` | `utr` — exactly 12 digits (a UPI RRN). `201`, `status: "pending"`, **no ledger entry yet**. `400` if `amount` exceeds the current balance. `409` on a UTR already submitted (DB-level unique). |
+| `POST` | `/rider/cash/deposits` | `{ amount, utr }` | `utr` — exactly 12 digits (a UPI RRN). `201`, `status: "pending"`, **no ledger entry yet**. `400` if `amount` exceeds what they can still deposit — the current balance **less deposits already awaiting verification** ("You can deposit up to ₹X — ₹Y you already sent is still being checked."; with none pending, "You can't deposit more than you currently owe (₹X)."), so two pending deposits can never add up to more than is owed. `409` on a UTR already submitted (DB-level unique). |
 | `PUT` | `/rider/settlement-mode` | `{ mode: "deduct_from_payout" \| "deposit" }` | `200`, `{ settlementMode }`. |
-| `GET` | `/rider/earnings?from&to` | — | Both optional; absent means unbounded on that side. Per delivered-job pay rows, totals, and this rider's payout history. |
+| `GET` | `/rider/earnings?from&to` | — | Both optional; absent means unbounded on that side. **A bare `YYYY-MM-DD` is a whole calendar day in IST (UTC+5:30, no daylight saving), and the last day is included:** `from=2026-09-14&to=2026-09-20` is Monday 00:00 IST through Sunday 23:59:59.999 IST, which is how the app asks for "this week". Read as instants, `to=2026-09-20` would be midnight UTC at the *start* of that Sunday (leaving the whole Sunday out) and `from=2026-09-14` would begin at 05:30 IST on the Monday (pulling a 02:00 delivery into the week before). A full timestamp (`2026-09-20T09:30:00Z`) is still an instant, inclusive at both ends. Per delivered-job pay rows (on `deliveredAt`), totals, and this rider's payout history. |
 
 `GET /rider/cash` response shape (verbatim, from
 `test/e2e/rider-cash.e2e-spec.ts`):
@@ -2539,9 +2589,9 @@ every other money-mutating rider route sits under.
 
 | Method | Path | Body | Notes |
 |---|---|---|---|
-| `GET` | `/admin/rider-deposits?status&page&pageSize` | — | Default filter `pending`. |
-| `POST` | `/admin/rider-deposits/:id/verify` | — | `Idempotency-Key`. `pending → verified` **and** the `deposit` ledger entry (negative) written in one transaction. `409` once not `pending`. |
-| `POST` | `/admin/rider-deposits/:id/reject` | `{ reason }` | `pending → rejected`, no ledger entry. `reason` reaches the rider verbatim (`account` category, the M22 rule). |
+| `GET` | `/admin/rider-deposits?status&page&pageSize` | — | `{ items, page, pageSize, total, summary: { pending, verified, rejected } }`. `status` is `pending` (default — the queue), `verified`, `rejected` or **`all`**, a value of its own so that leaving the parameter out keeps meaning "the queue"; `pageSize` default 25, max 100. **Pending goes oldest first** (the deposit waiting longest is the one to check first); everything else newest first. Each row carries **`rider: { id, fullName, phone }`** — the application name, else the account's, else `null`; the account's phone, else `null` — and **`riderCashBalance`**, what that rider owes as of this read (the ledger sum, never a stored counter), because "verify ₹500" means one thing against a ₹500 balance and another against ₹80. `summary` counts every status from the rows and is never touched by the filter. `Cache-Control: no-store` (names and phones). |
+| `POST` | `/admin/rider-deposits/:id/verify` | — | `Idempotency-Key`. `pending → verified` **and** the `deposit` ledger entry (negative) written in one transaction. `409` once not `pending`. Answers with the row as the list carries it (`rider`, and `riderCashBalance` read **after** this entry is written). |
+| `POST` | `/admin/rider-deposits/:id/reject` | `{ reason }` | `pending → rejected`, no ledger entry. `reason` reaches the rider verbatim (`account` category, the M22 rule). `409` names the deposit's *current* status (`This deposit is already "verified".`), so the loser of a race with another admin is told what it became. |
 
 `POST .../verify` response shape:
 
@@ -2549,6 +2599,8 @@ every other money-mutating rider route sits under.
 {
   "id": "cmu2j51dr0036zn2j3bven9r2",
   "riderId": "cmu2j516i0012zn2j38i1raaf",
+  "rider": { "id": "cmu2j516i0012zn2j38i1raaf", "fullName": "Asha Verma", "phone": "+919876500001" },
+  "riderCashBalance": 200,
   "amount": 300,
   "utr": "123456789012",
   "status": "verified",
@@ -2561,30 +2613,39 @@ every other money-mutating rider route sits under.
 
 | Method | Path | Body | Notes |
 |---|---|---|---|
-| `GET` | `/admin/rider-payouts?status&page&pageSize` | — | Default filter `pending`. |
-| `POST` | `/admin/rider-payouts/generate` | `{ periodStart, periodEnd }` (ISO 8601) | `Idempotency-Key`. `201`, an **array** of the newly-created payouts only (idempotent per rider+period — a rider already generated for this exact window, or one who earned nothing in it, is silently skipped, not returned). |
+| `GET` | `/admin/rider-payouts?status&page&pageSize` | — | `{ items, page, pageSize, total, summary: { pending, paid, rejected } }`. `status` is `pending` (default), `paid`, `rejected` or **`all`**; `pageSize` default 25, max 100; newest period end first. Each row carries the same **`rider: { id, fullName, phone }`** as a deposit, and `summary` counts every status from the rows, never touched by the filter. `periodStart`/`periodEnd` are the UTC date slice of the stored instants. `Cache-Control: no-store`. |
+| `POST` | `/admin/rider-payouts/generate` | `{ periodStart, periodEnd }` (ISO 8601) | `Idempotency-Key`. `201`, **`{ items, skipped }`**: `items` the payouts newly created, `skipped` the riders left out **and why** — `[{ riderId, riderName, reason }]` with `reason` `already_generated` (this exact rider and period) or `overlaps_existing` (a *pending or paid* payout of theirs already covers any of these days). A rider who earned nothing in the window is in neither list (there was nothing to cut). The old answer, a bare list of what was created, made "nothing new" and "I already paid them" look the same. **The server owns what a period may be, whatever the panel does.** *Days:* when both ends are whole UTC days (a bare `YYYY-MM-DD`, a UTC midnight start, an end at `23:59:59.999Z`), their dates name **IST calendar days** and the window is those days in IST, the last one included — the same days the rider's own Earnings screen counts, so the rider sees one figure for the same week in both places; anything else is an exact instant, `to` inclusive. A one-day period sent as bare dates (`2026-09-20` to `2026-09-20`) is that whole IST day. `400` "periodEnd must be after periodStart." for an end before its start or an empty window; `400` for an invalid date. *It has to be over:* a period whose last IST day is today or later is `400` ("This period is not over yet: its last day is … and today is … (India time). A payout is cut only for days that have finished, because a delivery made later today would belong to no payout. Choose an end date before today."). *No day is paid twice:* the unique key alone only stops the identical period (14–20 September, then 14–21, is two different keys and would pay the first week again), so overlap is checked on IST days; a **rejected** payout claims nothing and does not block an overlapping *different* period — its exact period, though, stays taken by the key (`already_generated`). *Who is read:* riders who **have ridden — `approved`, `suspended` or `deactivated`** — because a payout is settled for the days worked, not for who the rider is today (a rider suspended on the 19th or deactivated the morning after the week closed still earned what their delivered jobs say and still owes what is on their ledger; after a deactivation nothing else can ever cut it). Applicants, riders under review and rejected ones never held a job and are not read. The row lands `pending`, so finance can still pay or reject it. *Serialised:* each rider's row is locked (`FOR UPDATE`, in `id` order) before the overlap check, so two admins cutting overlapping periods at once pay a rider once. The whole batch runs in one transaction allowed 120 s (Prisma's default is 5 s), holding each rider's row lock until it ends. The same `Idempotency-Key` replays the same answer, `skipped` included. Audited `rider_payout.generate` with the count and who was skipped and why. |
 | `POST` | `/admin/rider-payouts/:id/pay` | `{ reference? }` | `Idempotency-Key`. `pending → paid`, `paidAt` stamped. **Records a settlement, does not perform one** (M15's own rule). `409` once not `pending`. |
 | `POST` | `/admin/rider-payouts/:id/reject` | `{ reason }` | `pending → rejected`. If `cashDeducted > 0`, reverses it with an `adjustment` ledger entry (never deletes the `payout_deduction` row — both stay on record). `reason` reaches the rider verbatim. `409` once not `pending`. |
 
-`POST .../generate` response shape (an array — here, one rider earned
-something in the window):
+`POST .../generate` response shape (here, one rider earned something in the
+window and another was already paid for those days):
 
 ```json
-[
-  {
-    "id": "cmu2j522a00atzn2jwaimvgy3",
-    "riderId": "cmu2j51we008ezn2jmysnke9q",
-    "periodStart": "2026-09-14",
-    "periodEnd": "2026-09-16",
-    "earnings": 25,
-    "cashDeducted": 25,
-    "adjustments": 0,
-    "net": 0,
-    "status": "pending",
-    "createdAt": "2026-09-15T10:29:21.203Z"
-  }
-]
+{
+  "items": [
+    {
+      "id": "cmu2j522a00atzn2jwaimvgy3",
+      "riderId": "cmu2j51we008ezn2jmysnke9q",
+      "rider": { "id": "cmu2j51we008ezn2jmysnke9q", "fullName": "Test Rider", "phone": "+919876500002" },
+      "periodStart": "2026-09-14",
+      "periodEnd": "2026-09-16",
+      "earnings": 25,
+      "cashDeducted": 25,
+      "adjustments": 0,
+      "net": 0,
+      "status": "pending",
+      "createdAt": "2026-09-15T10:29:21.203Z"
+    }
+  ],
+  "skipped": [
+    { "riderId": "cmu2j51we008fzn2jq1abc123", "riderName": "Asha Verma", "reason": "overlaps_existing" }
+  ]
+}
 ```
+
+`riderName` is the application name, else the account's, else the phone,
+else "Rider".
 
 `POST .../pay` response shape:
 
@@ -2592,6 +2653,7 @@ something in the window):
 {
   "id": "cmu2j523200bfzn2jo6yvf28r",
   "riderId": "cmu2j51we008ezn2jmysnke9q",
+  "rider": { "id": "cmu2j51we008ezn2jmysnke9q", "fullName": "Test Rider", "phone": "+919876500002" },
   "periodStart": "2026-09-16",
   "periodEnd": "2026-09-17",
   "earnings": 100,
@@ -2632,7 +2694,493 @@ Response shape:
 }
 ```
 
-### Changed 2026-09-16
+## Rider fleet — safety, support and compliance (R4 — real, `server/src/rider/` + `server/src/admin/riders/` + `server/src/support/`)
+
+<!-- r4-api-docs:2026-09-25 -->
+
+`docs/RIDER-APP.md` §2.5, §7 and §10. What R4 adds: the rider's panic button
+and the admin queue behind it, the rider's data rights (ask to close the
+account, download a copy), the consent versions a rider accepts, the
+compliance actions an admin takes on a rider (deactivate, record a
+gig-worker registry report, export it), the three settings the rider app
+dials or pays, and the category a rider's support ticket carries.
+
+**One migration, `20260925100000_rider_safety_support` — additive, nothing
+backfilled:** `RiderSosEvent.lat`/`lng` become nullable (an SOS with no
+position is stored as no position, never `0,0`), `RiderSosEvent.acknowledgedById`
+and `.acknowledgedAt` are added (the admin who saw an alert is not always the
+one who closes it), and `SupportTicket.category` (nullable `TEXT`) is added. The rider-level columns R4 reads (`deletionRequestedAt`,
+`govRegisteredAt`, `exitedAt`) came with R1's migration. R4 also changed
+routes documented in the earlier rider sections — consent validation,
+duty, location, offers, earnings, the admin queues and `POST
+/admin/deliveries` — and three rows elsewhere in this file (support
+tickets, `/admin/settings`, `/admin/dashboard`); each says so where it
+lives.
+
+### Legal documents and consent versions
+
+| Method | Path | Body | Notes |
+|---|---|---|---|
+| `GET` | `/rider/legal` | — | `@Roles('rider')`, **any status** — an applicant meets the consent screen first, and a rider in trouble needs the numbers. `200`: `{ agreementVersion, privacyVersion, effectiveDate, agreementUrl, privacyUrl, supportPhone, emergencyPhone }`. Both URLs are absolute (`<SITE_URL>/rider/terms`, `<SITE_URL>/rider/privacy`) because the app is not on the website's origin; `SITE_URL` is the server's own canonical origin, so a staging box never links production's pages. `supportPhone` is `null` until `rider.supportPhone` is set — the app then hides its call button rather than dial a placeholder. `emergencyPhone` is `rider.emergencyPhone`, or **`112`** when that is blank or unset. |
+
+**The consent versions have exactly one source.**
+`server/src/rider/legal-versions.ts` (`RIDER_AGREEMENT_VERSION`,
+`RIDER_PRIVACY_VERSION`, `RIDER_LEGAL_EFFECTIVE_DATE` — currently
+`2026-09-25.1`, `2026-09-25.1` and `2026-09-25`; the format is `<effective
+date>.<revision that day>`) is what `POST /rider/me/consents` validates
+against and what this route reports. `client/lib/rider-legal/versions.ts`
+mirrors the three **by hand** — the public pages `/rider/terms` and
+`/rider/privacy` print them — and `server/test/unit/rider-legal-parity.spec.ts`
+fails the build if the two diverge. The rider app carries **no** version
+literal of its own: it reads both from this route (it once posted a
+`draft-2026-09-14` placeholder, which recorded agreement to a document
+nobody had shown the rider). **Changing a document's wording means bumping
+the version in both files in the same commit.** There is no re-consent flow
+in R4: a rider who accepted an older string keeps it as recorded, and only a
+*new* acceptance is held to the current one.
+
+The two documents are **our own drafts pending legal review** (their source
+files say "Draft — requires legal review before public launch"), and live in
+`client/lib/rider-legal/`, kept apart from `client/lib/policies` — the
+client's sixteen reviewed documents, whose sentences are never paraphrased.
+
+### SOS — `POST /rider/sos` and `/admin/sos/*`
+
+| Method | Path | Body | Notes |
+|---|---|---|---|
+| `POST` | `/rider/sos` | `{ lat?, lng?, jobId? }` — all optional, none validated | `201` (a repeat press is `201` too). `@Roles('rider')` at the class and **nothing narrower — any rider status**, an applicant, a rejected, suspended or deactivated rider included: a safety route never answers "you are not approved yet". **It is never refused over an optional field**; what can refuse it is the role guard (`403`) and the throttle (`429`, see **Rate limits**). Response: `{ id, status: "open", createdAt, emergencyContactPhone, supportPhone, duplicate }`. `emergencyContactPhone` is the rider's **own** emergency contact from onboarding when they gave one, else the platform's number (`rider.emergencyPhone`, default `112`); `supportPhone` is `rider.supportPhone` or `null`. |
+
+- **The position is optional and never invented.** A usable position is
+  *both* halves finite numbers inside the real ranges **and not exactly
+  `0,0`** (what a client sends when it has no fix). Anything else — half a
+  pair, out of range, not a number — is dropped and the alert goes out
+  without it. With no usable position sent, the rider's newest own location
+  ping from the last 15 minutes stands in; older than that, or none, and
+  `lat`/`lng` are stored `null` and the alert says "No location was available — call the
+  rider" rather than print a place.
+- **`jobId` is kept only for the caller's own job.** Anything else (unknown,
+  another rider's, over 64 characters, not a string) is dropped, never
+  refused.
+- **A repeat press within ten minutes is the same emergency.** While this
+  rider has an `open` alert younger than 10 minutes (exclusive at the
+  boundary), another press answers `201` with `duplicate: true` and the
+  **same `id`**, refreshes the position if the repeat carries a usable one
+  (a position sent now beats the stored one; a ping-derived one only fills a
+  blank; a repeat never blanks it) and pages nobody. Presses are serialised
+  per rider (`FOR UPDATE`), so two taps at once make one row. An alert an
+  admin has **acknowledged or resolved never absorbs a press** — the next one
+  is a new emergency. (The window was two minutes and paged every admin
+  thirty times an hour for a press every two minutes.)
+- **A repeat press tells the admins again only if the first press reached
+  nobody.** The window is decided from the row, and a row proves nothing
+  about whether anyone was told — no admin held `riders`, the lookup failed,
+  a restart cut the send off — while the rider, seeing nothing happen,
+  presses again and the app reads `duplicate: true` as "your alert landed".
+  So a duplicate press at least 15 seconds after the first looks for the
+  in-app inbox row the first press leaves (`refType: "riderSos"`, `refId`
+  the alert's id) and re-runs the notification when there is none. Once one
+  exists the window holds however often they press; a repeat inside 15
+  seconds is never judged (it may have landed between the row's commit and
+  the first press's own send).
+- **Who is told:** every admin who is not suspended and holds the
+  **`riders`** scope, at most 25 (see the known gaps — the plan said
+  `support`). This is the **direct** notification path, not `deliver()`:
+  preferences do not apply, since an admin who switched "account" WhatsApp
+  off did not thereby ask not to hear that a rider is in danger. One in-app
+  inbox row per admin (category `account`, written before the response
+  returns), then email, SMS and WhatsApp to each who has the address or
+  number, sent after the response is on its way, each best effort — one
+  failing never stops another, and an unconfigured provider is a logged
+  stub. **The row is the source of truth:** a failed message changes nothing
+  about it, and an SOS that reaches nobody is logged at `error` and still
+  answers `201`. Meta delivers free-form WhatsApp text only inside the
+  24-hour customer-service window, which most admins are not in, so **until
+  `WHATSAPP_SOS_TEMPLATE` (an approved template with one body parameter) is
+  set, email and SMS are the channels an SOS reliably reaches an admin on.**
+  The rider's own words (their name) go through as one plain line — no line
+  break, link or control character, capped — so a name cannot pose as a
+  message from the platform.
+
+**`/admin/sos/*`** (`@Roles('admin')`, `@RequireAdminScope('riders')` — an
+admin who can see the fleet can see an alert from it, and a `riders`-only
+sub-admin can act on one while still unable to verify a deposit or pay out:
+money stays under `finance`).
+
+| Method | Path | Body | Notes |
+|---|---|---|---|
+| `GET` | `/admin/sos?status&page&pageSize` | — | `{ items, total, page, pageSize, summary: { open, acknowledged, resolved } }`. `status` is `open` (default — the queue opens on the filter with work in it), `acknowledged`, `resolved` or `all`; anything else is `400`, not an empty queue. `pageSize` default 25, max 100. **Order: open first, then newest** — a rank, not a sort on the status column, which would put `acknowledged` between them. `summary` counts every status from the rows and never moves with the filter. `Cache-Control: no-store` (a name, a phone and a position). |
+| `POST` | `/admin/sos/:id/acknowledge` | — | `201`, the row. `open → acknowledged`, recording who (`acknowledgedById`) and when. A guarded `updateMany where status = 'open'`, so of two admins tapping at once exactly one wins; the loser gets `409` naming the first ("This alert was already acknowledged by <name>. It still needs resolving once it has been dealt with."). `404` "That SOS alert was not found." Audited `sos.acknowledge`. |
+| `POST` | `/admin/sos/:id/resolve` | `{ note }` | `201`, the row. **`note` is required**, 1–1000 characters after trimming: what happened and what was done is the only record a safety event leaves, and "resolved" with nothing beside it is a queue being emptied, not an emergency being handled. `open` or `acknowledged → resolved` (an alert may be closed without being acknowledged first); `409` once resolved ("This alert was already resolved by <name>. Refresh the queue."). Stores `note`, `resolvedById`, `resolvedAt`; audited `sos.resolve`. Nothing here contacts the rider — the alert's job is to get a person to pick up a phone. |
+
+The row (`items[]`, and what both mutations return):
+
+```json
+{
+  "id": "…", "status": "open", "createdAt": "…",
+  "lat": 30.7196, "lng": 76.7601,
+  "note": null,
+  "acknowledgedAt": null, "acknowledgedBy": null,
+  "resolvedAt": null, "resolvedBy": null,
+  "rider": { "id": "…", "name": "Asha Verma", "phone": "+919876500001", "vehicleType": "bicycle", "zoneName": "Chandigarh Central" },
+  "job": { "id": "…", "orderRef": "HK2042", "status": "picked_up" }
+}
+```
+
+`lat`/`lng` are `null` when the app had no position; `job` is `null` when
+the alert was not raised on a delivery; `acknowledgedBy`/`resolvedBy` are
+`{ id, name }` once someone has acted; `rider.name` is the application name,
+else the account's; **`rider.phone` is `null` for an email-only rider** —
+the first thing anyone does is call, so a screen must say "No phone number on
+file" rather than render a blank.
+
+### Data rights — close the account, download a copy
+
+All three are `@Roles('rider')` at the class with **no status check** — a
+rejected or deactivated rider keeps these rights — and each is throttled per
+rider (see **Rate limits**).
+
+| Method | Path | Body | Notes |
+|---|---|---|---|
+| `POST` | `/rider/me/deletion-request` | `{ reason? }` (≤ 500 characters, else `400`) | `200` (a state change, not a creation), `{ requestedAt, alreadyRequested }`. **Refused `409` while anything is open, with one sentence naming every open item at once** — a rider with two problems is not refused twice: "We can’t start closing your account yet. <clauses> Then ask again." A clause per item: a delivery in flight (`accepted`, `at_pickup`, `picked_up`, `at_drop` — "finish it, or ask support to reassign it"); cash owed ("You still owe Homekrafted ₹X in cash you collected — deposit it, or let it come out of your next payout, so your balance is ₹0.00."); a balance in credit after a deposit or deduction; a cash deposit still being checked; a payout still `pending`. It names the rupee amount and the delivery because "you cannot delete your account right now" gives a person nothing to do. **Idempotent:** asking again returns the first `requestedAt` with `alreadyRequested: true`, and the blockers are not re-checked — the first answer stands. |
+| `POST` | `/rider/me/deletion-request/cancel` | — | `200`, `{ cancelled: true }`; clears `deletionRequestedAt`, which is how a rider rides again. `409` "You have not asked us to close your account, so there is nothing to cancel." when there is nothing to cancel, and `409` "An admin has already completed this request, so it cannot be cancelled." once the rider is `deactivated` — taking it back would clear the only record that it was ever asked for. |
+| `GET` | `/rider/me/export` | — | `200`, **one JSON document** (not a file download — the app shares it as a single string). **`Cache-Control: no-store`**: it carries bank and identity details. Every query is scoped to the caller and `select`-narrowed to the fields the mapper copies, so a buyer's door or a kitchen was never loaded to be thrown away; it is **not row-capped**, because a truncated legal document silently omits things. Shape below. |
+
+**What a standing deletion request does.**
+
+- Stamps `Rider.deletionRequestedAt` (one guarded update — two taps stamp one
+  instant), sets the rider offline and withdraws every offer they had not
+  answered (each such job goes back to `unassigned`), all in **one
+  transaction** that also looks once more for a delivery in flight and rolls
+  the request back with a `409` if it finds one.
+- **The server keeps them out of work; a button hidden in the app is not a
+  closed door.** The blockers above are checked once, when the rider asks, so
+  the state they describe (no cash owed, nothing in flight) has to *stay*
+  true. While the request stands: going online is `409` (`POST
+  /rider/duty`), dispatch does not offer them jobs, `POST
+  /rider/offers/:id/accept` is `409`, `POST /rider/location` stores nothing
+  (`accepted: 0`), and `POST /admin/deliveries/:id/reassign` naming them is
+  `409` — a direct assignment would be the one door that put a job, and COD
+  cash, back in their hands.
+- **The reason is not stored** — nothing on the account reads it, and a
+  column with no reader is how a sensitive free-text field ends up kept for
+  years. It is passed to the admins who hold `riders`, in an
+  `account`-category notice through `deliver()` (so notification
+  preferences apply — this is a queue item, not a safety alert). An admin is
+  told **at most once per rider per 24 hours**, however often the rider asks
+  and takes the ask back; the request itself is recorded every time. The
+  rider's name and reason are cleaned to plain text before they reach an
+  admin's phone.
+- **Nothing is deleted, and nothing is deleted automatically.** An admin
+  answers the request with `POST /admin/riders/:id/deactivate`, which ends the
+  engagement and deletes and anonymises nothing — statutory retention (KYC
+  for the engagement plus the legal period) needs a lawyer's answer, and a
+  request handler that erased on its own would decide that by default.
+- Visible on both sides: `GET /rider/me` carries `deletionRequestedAt`, and
+  the admin list filters on it (`deletionRequested=true`, oldest ask first).
+
+**`GET /rider/me/export` — the shape.** Every money figure is rupees; every
+timestamp is ISO; `dateOfBirth` and `dlExpiry` are `YYYY-MM-DD`. Unlike the
+admin surfaces, nothing is masked — it is the rider's own data.
+
+```text
+{
+  "generatedAt": "…",
+  "profile": {
+    "id", "status", "statusNote", "fullName", "dateOfBirth", "gender", "email",
+    "mobile", "homeLine1", "homeLine2", "homeCity", "homePincode", "languages",
+    "emergencyName", "emergencyRelation", "emergencyPhone", "vehicleType",
+    "vehicleNumber", "dlNumber", "dlExpiry", "aadhaarLast4", "panNumber",
+    "bankAccountName", "bankAccountNumber", "bankIfsc", "upiId", "tshirtSize",
+    "zoneName", "cashLimit", "settlementMode", "deliveredCount", "rating",
+    "submittedAt", "approvedAt", "deletionRequestedAt", "exitedAt", "createdAt"
+  },
+  "consents": { "agreementVersion", "agreementAcceptedAt", "privacyVersion",
+                "privacyAcceptedAt", "locationConsentAt", "bgvConsentAt" },
+  "documents": [ { "kind", "status", "uploadedAt" } ],
+  "jobs": [ {
+    "id", "jobNumber", "orderRef", "status", "pickupArea", "dropArea",
+    "distanceKm", "codAmount", "basePay", "distancePay", "waitPay",
+    "incentivePay", "totalPay", "offeredAt", "acceptedAt", "arrivedPickupAt",
+    "pickedUpAt", "arrivedDropAt", "deliveredAt", "cancelReason",
+    "failureReason", "deliveryCodeAttempts", "createdAt"
+  } ],
+  "proofs": [ { "jobId", "stage", "lat", "lng", "takenAt" } ],
+  "location": {
+    "lastKnown": { "lat", "lng", "recordedAt" },
+    "retentionDays": 30, "pingsHeld", "oldestPingAt", "newestPingAt"
+  },
+  "cashEntries": [ { "id", "type", "amount", "note", "jobId", "createdAt" } ],
+  "deposits": [ { "id", "amount", "utr", "status", "note", "decidedAt", "createdAt" } ],
+  "payouts": [ { "id", "periodStart", "periodEnd", "earnings", "cashDeducted",
+                 "adjustments", "net", "status", "reference", "paidAt", "createdAt" } ],
+  "sosEvents": [ { "id", "status", "lat", "lng", "createdAt" } ],
+  "supportTickets": [ { "id", "subject", "category", "status", "createdAt" } ],
+  "notIncluded": [ "…four plain sentences…" ]
+}
+```
+
+(The block above lists field names, not values. `location.lastKnown` is `null`
+when the app never saw the rider, and a brand-new applicant gets empty lists
+and `null` for whatever is unset — never a missing key.) `mobile` is the
+rider's own sign-in number — named that, not `phone`, because a structural
+spec bans the bare word from the mapper: every other phone number a rider
+ever sees belongs to somebody else. `jobs[]` carries **area labels only**
+(`pickupArea`/`dropArea`, the same ones the job history shows), and
+`deliveryCodeAttempts` is a count, never the code.
+
+**What the file deliberately leaves out, and says so inside itself**
+(`notIncluded`, four plain sentences a regulator handed the file can read):
+
+- the **KYC photographs** (identity and licence) — held securely, not copied
+  in; the `documents` section lists which are held and what became of each;
+  available from support on request;
+- the **pickup and door photographs** — they show a kitchen and a buyer's
+  home, so they are those people's information as well as the rider's;
+  `proofs` lists when each was taken and where, never the file or its URL;
+- the **location trail** itself — every position the app sent while online,
+  kept for a limited time; `location` says how many points are held and from
+  when to when, but they are not listed because they can run to tens of
+  thousands and the app hands the whole document to the OS share sheet as one
+  string (an Android intent carries about a megabyte); available from
+  support on request;
+- anything about **buyers, kitchens or other riders** — names, contact
+  details, addresses.
+
+Also never present: a storage key or path, a delivery OTP, a kitchen's pickup
+address (M36b), the SOS closing note and which admin acknowledged or resolved
+an alert (that is the admin's, and the row carries the fact of the alert
+and where the rider was, not a colleague's name). The defence is
+structural twice: the mapper takes explicit, already-narrow row types and
+copies named fields, and `rider-export-privacy.spec.ts` fails the build if
+any of those names appears in the mapper or the service's queries.
+
+### Compliance actions on a rider (`@Roles('admin')`, `@RequireAdminScope('riders')`)
+
+| Method | Path | Body | Notes |
+|---|---|---|---|
+| `POST` | `/admin/riders/:id/deactivate` | `{ reason }` (1–500 characters) | `201`, the rider detail. **Ends the engagement, and is the only thing that does** — a deletion request asks, this answers. `approved`\|`suspended → deactivated`; **an applicant (`applied`, `under_review`, `rejected`) can be deactivated only when they have asked to close their account** — a request is open to every status and this is the only way an admin can answer one, so without that door an applicant's request sat in the deletion queue for ever. Anyone else, and an already-`deactivated` rider, is `409`. **One transaction:** flip the status (re-checked against the row itself, so a rider who takes the request back a moment earlier is not closed on it); stamp `exitedAt` **only for a rider who was ever approved** — it is the gig-worker registry's exit date, and an applicant who never rode has nothing to report, so theirs stays `null` (the status says the account is closed); force offline; withdraw unanswered offers (their jobs return to `unassigned`); **revoke every refresh token** (an access token already issued lives out its own TTL, `JWT_ACCESS_TTL`, 15 minutes by default). **`409` naming the job** ("This rider is mid-delivery on job HKD-… — reassign or cancel it first, then deactivate.") **if a delivery is in flight, and then nothing at all has changed** — status, sessions and offers are all as they were. `reason` is kept as `statusNote` and sent to the rider verbatim ("Your Homekrafted rider account has been closed", `account` category). **It deletes and anonymises nothing** — the profile, documents and history all remain (see **Known gaps**). A deactivated rider can still raise an SOS and ask for their data, and cannot accept an offer. Audited `rider.deactivate` (`{ reason, from, deletionRequested }`). |
+| `POST` | `/admin/riders/:id/gov-registered` | — | `201`, the rider detail. **Records that this rider has been reported to the gig-worker registry; it does not report** — there is no registry API here, an operator uploads the export below by hand and then presses this. Stamps `govRegisteredAt`, which the export's `reported_on` column then shows, so the next one is not chased twice. `409` when the rider was **never approved** (nothing to report about an applicant) and `409` when already stamped ("This rider was already marked as reported on <date>."), so a second press cannot move the date the first recorded. A deactivated rider who *was* approved is allowed — their exit is the event being reported. Audited `rider.gov_registered`. |
+| `GET` | `/admin/riders/export/gig-registry?from&to` | — | The gig-worker registry hand-off file (the Social Security (Central) Rules ask a platform to report the gig workers it onboards and the ones who leave). `from` and `to` are **both required, `YYYY-MM-DD`, both inclusive, and are IST days**: `from` is 00:00 IST that day and `to` runs through 23:59:59.999 IST, so an onboarding at 01:00 IST is that day's, not the previous UTC day's. `400` with one sentence naming what to send when either is missing ("Send both from and to as dates, like from=2026-09-01&to=2026-09-30."), not a real calendar date (2026-02-31 is refused), or `from` is after `to` ("from must be on or before to."); nothing is audited on a refusal. Response `text/csv; charset=utf-8`, `Content-Disposition: attachment; filename="homekrafted-gig-registry-<from>-to-<to>.csv"`, `Cache-Control: no-store` (names, dates of birth, phones), **no byte-order mark** (a portal importer reads line one as column names and a BOM would arrive glued to the first) and `\r\n` line endings, header row first and nothing before it. Its own controller, listed before `GET /admin/riders/:id`, so an admin is never told that a rider called "export" does not exist. Audited `riders.gig_registry_export` with the range and the row count — **never the rows**: the audit log is read by more admins than may download this file. |
+
+**The file.** One row per **onboarding** (`approvedAt` in range) and one per
+**exit** (`exitedAt` in range) — a rider who joined and left inside the
+window appears twice, which is what the registry's two notifications are —
+ordered by date, then onboarding before exit on the same day, then rider id,
+so the file is stable between two downloads. Columns, in order:
+
+`event_type` (`onboard`\|`exit`), `event_date` (the IST date), `rider_id`,
+`full_name`, `date_of_birth`, `gender`, `phone` (the ten-digit national
+number: a `+91` plus ten digits is cut to the ten, because a leading `+` would
+also be quote-prefixed as a spreadsheet formula — a wrong number in a
+government upload; anything else is passed through minus its `+`),
+`aadhaar_last4`, `vehicle_type`, `vehicle_number`, `zone`, `reported_on` (the
+IST date of `govRegisteredAt`, or blank). No bank, no address, no documents.
+Every cell goes through the shared `toCsv`, so a name that is
+`=HYPERLINK(…)` is neutralised exactly as in every other export.
+
+**The column set is unverified.** It is the fields the portal is known to
+ask for (name, date of birth, gender, phone, Aadhaar, vehicle, place of work)
+arranged as an event log; nobody has yet held the portal's own upload
+template, which may name, order or format them differently
+(`GIG_REGISTRY_COLUMNS_VERIFIED_AGAINST_PORTAL` is `false`). Check it before
+the first upload; it is a one-line change in `gig-registry.ts`.
+
+### Rider contact settings — `GET`/`PATCH /admin/settings`
+
+The two numbers a rider's Help and SOS screens dial and the UPI id a cash
+deposit is sent to. **The key is the request field**: each is a
+`PlatformSetting` row under the `rider.` prefix, `PATCH /admin/settings`
+writes it as given and `RiderSettingsService` reads the same row, so there
+is one name all the way down and no mapping to get wrong. `GET
+/admin/settings` returns all three (blank string when unset). Never on
+`GET /settings/public`.
+
+| Key | Read by | Format | Blank means | Also needs, to change it |
+|---|---|---|---|---|
+| `rider.supportPhone` | `GET /rider/legal`, `POST /rider/sos` (`supportPhone`) | E.164 | not set — the app hides its call button rather than dial a placeholder | — (`settings` alone; a wrong one costs a rider a phone call, not their money or their safety) |
+| `rider.emergencyPhone` | `GET /rider/legal`, `POST /rider/sos` (fallback for a rider with no emergency contact of their own) | E.164 | **`112`**, India's single emergency number | **`riders`** |
+| `rider.companyUpiId` | `GET /rider/cash` (`companyUpiId`) | `name@handle` | not set — the app hides the pay button and says to ask support how to deposit | **`finance`** |
+
+- **Validation.** A phone must be E.164 — `+`, a country code that does not
+  start with 0, 8–15 digits in all; spaces, hyphens and brackets are stripped
+  before it is stored, so what an admin sees after saving is exactly what
+  the app dials. A bare `9876543210` (no `+`) is refused: it dials differently
+  from every country, and the rider's phone is the one that has to place the
+  call. A UPI id is checked for shape only — whether the address exists is
+  the bank's business. Caps: 40 characters for a phone, 320 for a UPI id.
+  Each refusal is a `400` with one sentence saying what a good value looks
+  like and that blank removes it. **A JSON `null` is refused with the same
+  sentence** rather than read as "clear it": clearing the number a rider dials
+  in an emergency is not something to do on a client's guess. An unknown
+  `rider.*` key is still refused, not stored. One bad value refuses the
+  whole request.
+- **Two of the three need a section beyond `settings`, and only when the
+  value actually changes.** `PATCH /admin/settings` is `settings`-scoped, and
+  a `settings`-only sub-admin could otherwise type their own UPI id into
+  `rider.companyUpiId` — the rider app builds `upi://pay?pa=<that id>`, so
+  every cash deposit after it goes to them, the finance boundary crossed from
+  a screen that is not finance's — or repoint the number the SOS button
+  dials. Without the owning section, a change is `403` with a sentence naming
+  it ("The company UPI id is where riders send their cash deposits, so
+  changing it needs the finance section as well as settings. Ask an admin
+  with the users scope to add it." / "The emergency number is what a rider’s
+  SOS button dials, so changing it needs the riders section as well as
+  settings. …"). Scopes are read from the database, like `AdminScopeGuard`,
+  never the token. The check runs after every value has been validated (a
+  bad value is `400` whoever sends it) and before anything is written, so a
+  refusal stores **none** of the patch — a commission change sent beside a
+  forbidden UPI change is not half-applied. A value **resent unchanged is not
+  a change**, so a screen that resends all three on every save does not lock
+  a `settings` admin out of the commission rate. It stays one route with one
+  scope guard plus this check, rather than a split endpoint under a client
+  that already calls it.
+- Audited `platform_settings.update`, with the settings as they were and as
+  they became.
+
+### Support tickets from a rider
+
+A rider's ticket is the ordinary `POST /support/tickets` with a `category`
+(rows in the Support section above): one of `payout`, `cash_deposit`,
+`order_problem`, `app_problem`, `safety_accident`, `account_documents`,
+`other`, stored only when the caller is a rider. It works for an applicant
+with no category (`null`), and a rider writes back on their own ticket and
+only their own. On the admin queue (`GET /admin/support/tickets`) each item
+carries `category`; there is no filter on it and no ordering that puts
+`safety_accident` first, so the desk reads that category the way it reads any
+other tag.
+
+### Rate limits
+
+`session-throttle.ts`'s `@UserThrottle` adds a bucket **per verified user
+id**, on top of the platform's per-IP limit (`THROTTLE_LIMIT` per
+`THROTTLE_TTL_SECONDS`) — it never replaces it. Riders are on mobile data
+and Indian carriers put thousands of handsets behind one address, so a per-IP
+bucket alone on the safety route would let one rider's presses lock
+another's out; and it is a **route-level guard that runs after the global
+ones**, because the platform's throttler runs before `JwtAuthGuard` has
+verified anything, and a bucket keyed on the bearer string (or an unverified
+claim) could be dodged by varying it or used to exhaust a real rider's
+budget. Keyed on the user id, a refreshed access token does not hand out a
+fresh bucket. Over the limit is `429` `RATE_LIMITED` with a `Retry-After`
+header (seconds).
+
+| Route | Budget | Env |
+|---|---|---|
+| `POST /rider/sos` | 5 per minute per rider | `THROTTLE_SOS_LIMIT` |
+| `GET /rider/me/export` | 3 per hour per rider | `THROTTLE_RIDER_EXPORT_LIMIT` |
+| `POST /rider/me/deletion-request` and `.../cancel` | 6 per hour per rider, **one budget shared by both routes** (asking and cancelling in a loop was a way to page every admin — the once-a-day notice is the second lock; an idempotent repeat costs a call too) | `THROTTLE_RIDER_DELETION_LIMIT` |
+
+The windows (one minute, one hour) are not env-tunable.
+
+### Retention
+
+- **Location pings are deleted after 30 days** (`PING_RETENTION_DAYS`) by
+  `RiderLocationRetentionService`, on **its own timer** — hourly, the first
+  run ten minutes after boot — and reading no dispatch flag. The purge used to
+  ride on the dispatch tick, which only runs while `RIDER_DISPATCH_ENABLED` is
+  on, so on any box with dispatch off pings were kept for ever, breaking a
+  promise the privacy policy makes in writing. It deletes pings recorded
+  strictly *before* now − 30 days: exactly 30 days old is still inside. The
+  export's `location.retentionDays` reads the same constant, and
+  `rider-legal.spec.ts` (client) reads it from the server file, so the policy
+  cannot name a different number.
+- **Nothing else is purged.** Not the delivery proof rows or files (the
+  plan's 180 days is unbuilt, so the privacy text names no period for them),
+  not a deactivated rider's profile, documents or history.
+
+### Audit actions the rider fleet writes
+
+| Action | Written by |
+|---|---|
+| `rider.approve`, `rider.reject`, `rider.suspend`, `rider.reinstate` | the review-queue transitions |
+| `rider.deactivate`, `rider.gov_registered` | the compliance actions above |
+| `rider.document_review`, `rider.document_view`, `rider.bank_reveal` | a document decision; every read of KYC bytes; `?reveal=bank` |
+| `rider.cash_limit`, `rider.cash_adjustment` | `PATCH .../cash-limit`; `PUT .../cash-adjustment` |
+| `riders.gig_registry_export` | the CSV download (range and row count only) |
+| `sos.acknowledge`, `sos.resolve` | the SOS queue (the resolve note is in the row) |
+| `delivery.create`, `delivery.reassign`, `delivery.cancel`, `delivery.override_deliver` | `/admin/deliveries` |
+| `delivery.otp_view` | returning the code of a job that has not ended |
+| `rider_deposit.verify`, `rider_deposit.reject` | `/admin/rider-deposits` |
+| `rider_payout.generate`, `rider_payout.pay`, `rider_payout.reject` | `/admin/rider-payouts` |
+| `rider_zone.create`, `rider_zone.update` | `/admin/riders/zones` |
+| `platform_settings.update` | `PATCH /admin/settings`, the three `rider.*` keys included |
+
+### Known gaps and owner decisions — recorded, not built
+
+Each of these is the code's behaviour today. Some are decisions the owner has
+not made; none should be "fixed" in passing.
+
+- **SOS recipients are admins holding `riders`, not `support`.** The R4 brief
+  said `support`. `SosNotifierService` (and the deletion-request notice) address
+  admins who are not suspended and hold `riders`, and `/admin/sos` is
+  `riders`-scoped, so a `support`-only admin gets no alert and cannot open the
+  queue. Either amend the plan to `riders`, or notify the union and give
+  `support` read access. *Owner decision.*
+- **A suspended rider mid-delivery keeps the buyer's address and phone** until
+  an admin cancels or overrides the job (see the jobs section): suspension
+  does not reassign, hide or block. Options are refusing a suspend while a job
+  is in flight (awkward: a `picked_up` job cannot be reassigned), hiding the
+  drop fields from a non-approved rider, or accepting it and listing the
+  in-flight jobs on the suspend response. *Owner decision.*
+- **No change-after-approval flow (plan §2.5).** The application form closes
+  at approval; there is no route, no re-verification state and no payout hold
+  for a change of vehicle, bank/UPI or zone. A support ticket is the only way
+  today, and the rider app's "request a change" copy implies a flow that
+  does not exist.
+- **A parcel whose job ended `failed`, `cancelled` or `returned` can never get
+  a second rider.** `DeliveryJob` is unique on `(orderId, vendorId,
+  addressId)`, so `POST /admin/deliveries` answers such a parcel `409`
+  naming the job instead of handing the dead one back. Redoing a failed drop
+  needs a product decision and a schema or flow change.
+- **Rejecting a payout blocks regenerating its exact period** (the unique key
+  on `(riderId, periodStart, periodEnd)`); only an overlapping *different*
+  period is free. Reversing the deduction is what a rejection is for, not
+  re-cutting the same window.
+- **Delivery proof photos are public files, and nothing purges them** (see the
+  jobs section). The plan's 180-day retention is not enforced, and the
+  privacy text names no period for them; whether the buyer and the kitchen
+  should see them is counsel's call, since the schema comment says they are
+  shown to both but no buyer or kitchen route returns one today.
+- **No erasure tooling.** `deactivate` deletes and anonymises nothing, and the
+  export is a read. Statutory retention for KYC needs a lawyer's answer
+  before any row is erased.
+- **Aadhaar photographs are not masked server-side.** `RiderDocumentsService`
+  sniffs, strips metadata and re-encodes; nothing redacts. The application
+  screen tells riders to cover the first 8 digits before photographing the
+  card, the privacy text asks the same and says we do not mask it, and the
+  admin's pending Aadhaar row tells the reviewer to reject a card that shows
+  more; only the last 4 digits of the *typed* number are stored. Whether the
+  image should be collected at all is counsel's call.
+- **An idempotent replay still writes its audit row and re-notifies.**
+  `Idempotency-Key` returns the stored answer, but `verify`
+  (`rider_deposit.verify` + the rider's notice), `pay` (`rider_payout.pay` +
+  notice), `cash-adjustment` (`rider.cash_adjustment` + notice) and `generate`
+  (`rider_payout.generate`) write their audit row — and send their notice —
+  outside the keyed transaction, so a replay repeats both. The money is written
+  once; the trail and the message are not.
+- **The gig-registry column set is unverified** against the government
+  portal's template (above).
+- **Riders cannot sign in on production until an SMS provider is wired** to
+  the OTP — `TWILIO_*` is set on the box and has never sent a message. That is
+  config, not code (`docs/LAUNCH-READINESS.md`). Firebase/FCM, call masking,
+  live UPI deposit and the Play Store listing are R6.
+
+### How the R4 surface is checked
+
+`server/test/e2e/rider-safety.e2e-spec.ts` (SOS, legal/consents, deletion,
+export, deactivate, gov-registered, the registry, retention, the location
+guard, going online) and `rider-admin-console.e2e-spec.ts` (the finance and
+delivery queues, the settings scope rules, the `no-store` headers) run
+against a real Nest app on a real Postgres. Two contract harnesses run the
+**clients** against a built server on a scratch database, so a shape here that
+drifts fails there: `npm run contract` in `rider/` (the rider app's own API
+client) and `npm run contract:admin` in `client/` (the admin panel's
+`lib/api`). Structural specs pin what a comment could not: the export's
+privacy scan (`rider-export-privacy.spec.ts`), the address-privacy scan
+(`rider-address-privacy.spec.ts`), the legal-version parity spec and the
+per-IP floor under the per-rider throttle (`rider-throttle-ip-floor.spec.ts`).
+
+## Changed 2026-09-16 (not rider-specific)
 
 - `GET /pincodes/:pincode` also returns **`lat`/`lng`** — the pincode's
   centroid, so a buyer can place themselves by typing six digits instead

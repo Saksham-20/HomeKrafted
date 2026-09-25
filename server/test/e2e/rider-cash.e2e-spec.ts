@@ -14,6 +14,7 @@ import {
   errorOf,
   resetDatabase,
 } from './harness';
+import { RIDER_AGREEMENT_VERSION, RIDER_PRIVACY_VERSION } from '../../src/rider/legal-versions';
 
 const actorFromToken = (token: string): Actor => ({ userId: '', email: '', token });
 
@@ -93,7 +94,7 @@ describe('rider cash and payouts (R3)', () => {
       .api()
       .post(`${API_PREFIX}/rider/me/consents`)
       .set(auth(actor))
-      .send({ agreementVersion: '1.0', privacyVersion: '1.0', location: true, bgv: true })
+      .send({ agreementVersion: RIDER_AGREEMENT_VERSION, privacyVersion: RIDER_PRIVACY_VERSION, location: true, bgv: true })
       .expect(201);
     const submitRes = await h.api().post(`${API_PREFIX}/rider/me/submit`).set(auth(actor)).expect(200);
     const riderId: string = submitRes.body.id;
@@ -155,6 +156,19 @@ describe('rider cash and payouts (R3)', () => {
       .expect(200);
 
     return h.prisma.deliveryJob.findUniqueOrThrow({ where: { id: jobId } });
+  }
+
+  /**
+   * A payout is cut only for days that are over (`POST
+   * /admin/rider-payouts/generate` refuses a period whose last IST day is
+   * today or later), and a job the test just delivered was delivered *now*.
+   * So the delivery is moved into a finished week — Wednesday 7 January
+   * 2026, 14:30 IST — and the period is that Monday to Sunday, written the
+   * way the panel writes one.
+   */
+  const FINISHED_WEEK = { periodStart: '2026-01-05T00:00:00.000Z', periodEnd: '2026-01-11T23:59:59.999Z' };
+  async function deliveredInFinishedWeek(jobId: string) {
+    await h.prisma.deliveryJob.update({ where: { id: jobId }, data: { deliveredAt: new Date('2026-01-07T09:00:00.000Z') } });
   }
 
   async function buyerWithAddress() {
@@ -291,9 +305,8 @@ describe('rider cash and payouts (R3)', () => {
     const { order } = await createCodOrder(buyer.userId, vendor.id, category.id, address.id, 500);
     const rider = await approvedOnlineRider(zone.id, PICKUP.lat, PICKUP.lng);
     const deliveredJob = await deliverCodOrder(rider, vendor.id, order.id);
-
-    const periodStart = new Date(deliveredJob.deliveredAt!.getTime() - 24 * 60 * 60 * 1000).toISOString();
-    const periodEnd = new Date(deliveredJob.deliveredAt!.getTime() + 24 * 60 * 60 * 1000).toISOString();
+    await deliveredInFinishedWeek(deliveredJob.id);
+    const { periodStart, periodEnd } = FINISHED_WEEK;
 
     const financeAdmin = await createActor(h, 'admin');
 
@@ -303,8 +316,9 @@ describe('rider cash and payouts (R3)', () => {
       .set(auth(financeAdmin))
       .send({ periodStart, periodEnd })
       .expect(201);
-    expect(generateOnce.body).toHaveLength(1);
-    const payout = generateOnce.body[0];
+    expect(generateOnce.body.items).toHaveLength(1);
+    expect(generateOnce.body.skipped).toEqual([]);
+    const payout = generateOnce.body.items[0];
     expect(payout.riderId).toBe(rider.riderId);
     expect(payout.earnings).toBeGreaterThan(0);
     // deduct_from_payout is the rider's default settlement mode — the
@@ -327,7 +341,11 @@ describe('rider cash and payouts (R3)', () => {
       .set(auth(financeAdmin))
       .send({ periodStart, periodEnd })
       .expect(201);
-    expect(generateTwice.body).toEqual([]); // nothing new — already generated for this rider+period
+    // Nothing new — and the answer says WHY, which "an empty list" never did.
+    expect(generateTwice.body.items).toEqual([]);
+    expect(generateTwice.body.skipped).toEqual([
+      { riderId: rider.riderId, riderName: 'Cash Test Rider', reason: 'already_generated' },
+    ]);
 
     const payoutRows = await h.prisma.riderPayout.count({ where: { riderId: rider.riderId } });
     expect(payoutRows).toBe(1);
@@ -364,7 +382,10 @@ describe('rider cash and payouts (R3)', () => {
       .set(auth(financeAdmin))
       .send({ periodStart, periodEnd })
       .expect(201);
-    expect(generateAfterReject.body).toEqual([]);
+    expect(generateAfterReject.body.items).toEqual([]);
+    expect(generateAfterReject.body.skipped).toEqual([
+      { riderId: rider.riderId, riderName: 'Cash Test Rider', reason: 'already_generated' },
+    ]);
 
     // --- pay a fresh payout for a later period (nothing owed this time, cashDeducted 0) to prove `pay` records rather than moves money ---
     const laterStart = periodEnd;
@@ -441,6 +462,7 @@ describe('rider cash and payouts (R3)', () => {
     const { order } = await createCodOrder(buyer.userId, vendor.id, category.id, address.id, 500);
     const rider = await approvedOnlineRider(zone.id, PICKUP.lat, PICKUP.lng);
     const deliveredJob = await deliverCodOrder(rider, vendor.id, order.id);
+    await deliveredInFinishedWeek(deliveredJob.id);
 
     // Owes ₹500; sends all of it by UPI. Nobody has verified it yet.
     const deposit = await h
@@ -464,14 +486,11 @@ describe('rider cash and payouts (R3)', () => {
       .api()
       .post(`${API_PREFIX}/admin/rider-payouts/generate`)
       .set(auth(financeAdmin))
-      .send({
-        periodStart: new Date(deliveredJob.deliveredAt!.getTime() - 24 * 60 * 60 * 1000).toISOString(),
-        periodEnd: new Date(deliveredJob.deliveredAt!.getTime() + 24 * 60 * 60 * 1000).toISOString(),
-      })
+      .send(FINISHED_WEEK)
       .expect(201);
-    expect(generated.body).toHaveLength(1);
-    expect(generated.body[0].cashDeducted).toBe(0);
-    expect(generated.body[0].net).toBe(generated.body[0].earnings);
+    expect(generated.body.items).toHaveLength(1);
+    expect(generated.body.items[0].cashDeducted).toBe(0);
+    expect(generated.body.items[0].net).toBe(generated.body.items[0].earnings);
 
     // Verifying lands the deposit exactly once: balance 0, not -500.
     await h.api().post(`${API_PREFIX}/admin/rider-deposits/${deposit.body.id}/verify`).set(auth(financeAdmin)).expect(201);

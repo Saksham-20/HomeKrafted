@@ -1,5 +1,224 @@
 # Changelog
 
+## 2026-09-25 — Rider fleet: R4 (safety, support, compliance, admin console) and the rider app R5a–R5c
+
+R4 is what a rider needs when something goes wrong (an SOS, a support ticket,
+the right to leave and to take their data with them), what the platform owes
+the state (the gig-worker registry, two public legal documents) and the admin
+screens that had been one API call each; the rider app is wired to all of it.
+**Working tree, uncommitted — so not deployed — and it carries one production
+migration:** `20260925100000_rider_safety_support`, additive, nothing
+backfilled (`RiderSosEvent.lat/lng` nullable, `acknowledgedById` /
+`acknowledgedAt`, `SupportTicket.category`). It needs the owner's go-ahead and
+a backup **in the turn it ships**, and runs before the API restarts. The R1–R3
+migrations are dated `20260914*`, before the `20260919*` ones production has:
+`migrate deploy` applies any unapplied migration whatever its date, but the
+lineage check on the box must say which rider tables production holds. The
+rider app (R5a–R5c) is committed in `7bfb4eb`; its R4 wiring is not. Plan:
+`docs/RIDER-APP.md`.
+
+**Server.**
+
+- **SOS.** `POST /rider/sos` is open to a rider in any status and never refused
+  over an optional field (coordinates cleaned, never `0,0`; a job that is not
+  the rider's dropped). The row commits first; every admin holding `riders`
+  then gets an in-app row (before the response, preferences ignored) and email,
+  SMS and WhatsApp best-effort. The WhatsApp template is optional; without one
+  Meta delivers plain text only inside its 24-hour window, so email and SMS are
+  what reliably arrive. Presses coalesce for ten minutes while an alert is open,
+  and a repeat re-pages when no in-app row shows the first reached anybody.
+  `/admin/sos`: open first, acknowledge, resolve with a required note.
+- **Support.** Riders use the existing `/support` routes;
+  `SupportTicket.category` is a closed list of seven, checked at the DTO and
+  stored only for a rider.
+- **Legal and consent.** `GET /rider/legal` (versions, page URLs, the support
+  and emergency numbers); `POST /rider/me/consents` refuses a version that is
+  not current.
+- **The right to leave.** `POST /rider/me/deletion-request` and its cancel;
+  `GET /rider/me/export` (the rider's own data, `no-store`, three an hour).
+  Admin `deactivate` ends the engagement and **deletes nothing**;
+  `gov-registered` records the hand-off to the portal;
+  `GET /admin/riders/export/gig-registry` is the CSV of onboarding and exit
+  events for a date range.
+- **What the screens needed.** Summaries and `status=all` on riders, deposits
+  and payouts, and `q` on riders; deliveries in four tabs, created by order
+  number; dashboard attention counts; the three `rider.*` contact settings;
+  `generate` answering `{ items, skipped }`; and `RiderLocationRetentionService`
+  (30 days, hourly, its own timer, no dispatch flag).
+
+**Web.** `/rider`, `/rider/terms` and `/rider/privacy` are our own drafts,
+marked "Draft — requires legal review" in source, in `client/lib/rider-legal/`
+with their own renderer so they never enter the client's sixteen documents or
+the footer; each prints its version and effective date; they are indexable, in
+`/sitemap.xml` and on `/sitemap`, and the location prompt does not open over
+them. Admin gets a **Fleet** nav group — Riders (a Deletion requested view, the
+registry download; detail with documents, decisions, cash, compliance stamp,
+bank reveal), Rider deliveries, Zones, SOS alerts, Rider deposits and Rider
+payouts (`finance`) — and a **Rider fleet** section on `/admin/settings` with its
+own Save. `e2e/sweep.mjs` lists nine more routes (the three public rider pages and the six
+fleet screens).
+
+**The rider app (R5a–R5c, `7bfb4eb`).** A second Expo SDK 57 project,
+`in.homekrafted.rider`, Android-first: phone OTP → `POST /rider-enrolment` →
+eleven onboarding screens with camera-only capture of the ten document kinds;
+duty with a location foreground service behind Play's prominent-disclosure
+screen; a ringing offer modal; the geofenced job stepper (arrived → parcel
+photo → picked up → 4-digit OTP → drop photo → cash); earnings, a cash tab with
+a UPI deposit sheet, account and help. **R4's wiring:** consent versions from
+`GET /rider/legal`; SOS on Home while online and in the job flow, dialling 112
+itself when our server does not answer; tickets by category; **Your data**
+(export through the share sheet, deletion request and cancel); a closed-account
+screen; and a quiet `/rider/me` re-read on foreground and every 60 s, so a
+suspension, deactivation or server-forced offline is followed and the location
+service stops for a rider the server keeps no position for.
+
+**Two contract harnesses.** `cd rider && npm run contract` and `cd client &&
+npm run contract:admin` boot the built server on a scratch Postgres (every
+migration from zero, a minimal environment, no provider key) and drive the
+app's and the panel's real `api` modules through one story, checking every
+response against the shape the client's types promise. They fail if a route the
+client can call is never reached, or a row is left behind. They found what no
+unit test had: `Rider.deliveredCount` had three readers and no writer (every
+rider read 0); `GET /rider/earnings` read a bare `to=YYYY-MM-DD` as the start of
+that day in UTC, so the week's last day fell out of it; the app typed a
+phone-only rider's `email` as a string when the server sends `null`, and the
+SOS card's `rider.phone` likewise; `deliverJob` and `failJob` resolved
+`undefined` on an empty 200; the app's phone check refused `0`- and
+`0091`-prefixed numbers the server accepts. They prove the API layer and the
+server agree; no screen is rendered.
+
+**What review caught.** Three build, review and fix rounds; every finding was
+checked by a second reader before anything changed, and the fixes carry
+regression tests. The ones that mattered:
+
+- **The safety throttles could be bypassed.** They replaced the per-IP limit
+  with one keyed on whatever `Authorization` header arrived, and the platform's
+  throttle runs before auth: a random bearer per request was a fresh bucket and
+  grew the limiter's memory without bound. Now a per-rider guard after auth, on
+  top of the per-IP floor.
+- **A deletion request was checked once and then ignored.** The rider could go
+  back online, take offers and collect cash after asking; enforced now in going
+  online, dispatch, accepting an offer and pings. A request from a never-approved
+  rider, which no action could finish, can now be closed.
+- **An SOS retry could be swallowed** (the window absorbed a repeat even when the
+  first had paged nobody); and on the phone, an eight-second wait for a GPS fix,
+  a send with no timeout (so the 112 fallback never ran on a hung request) and
+  an auto-dial that fired once per mounted screen.
+- **A payout could be cut for a day still running, or overlap an earlier one,**
+  and skipped suspended and deactivated riders' earnings; the rider's Earnings
+  week and the payout's week also disagreed by 5½ hours (IST against UTC days).
+- **A typed order number was a pattern.** `HK20_2` resolved to a different live
+  order and a rider could be dispatched for it; a rider search for `%` matched
+  everyone. `escapeLike`.
+- **Reassign withdrew the live offer before checking the new rider,** stranding a
+  job nothing would re-offer; creating a delivery for a parcel whose job had
+  ended returned the dead job as a 201.
+- **A `settings`-only sub-admin could type their own UPI id** into the setting
+  every cash deposit is sent to, or repoint the SOS number; each now needs the
+  section that owns it.
+- **Location was stored for a suspended rider, and a stray `jobId` failed the
+  foreign key and dropped a whole batch as a 500.**
+- **The privacy policy promised what no code did:** 30 days for location (the
+  purge only ran in the dispatcher's tick, off everywhere), 180 days for proof
+  photos (no job at all) and an Aadhaar photo "with the number masked" (nothing
+  masks it). The purge got its own timer; the policy names a period only where
+  one is enforced and asks the rider to cover the first 8 digits.
+- **The app's consent screen posted a hardcoded `draft-2026-09-14`,** and Home
+  followed only the rider's own last press, so a server-forced offline never
+  showed and the location service kept running for a suspended rider.
+- **Rider-typed text** (a name of up to 120 characters, a deletion reason) went
+  into admins' SMS and WhatsApp unfiltered; it is now one line, link-free, capped.
+
+**A hand-marked delivery now decides the cash (late review fix).** A review noted
+that admin `override-deliver` wrote no `cod_collected` entry and that the rider's
+own `deliver` wrote its ledger row in a second statement after the status flip.
+`override-deliver` takes `{ reason, cashCollected? }`: on a cash job with a rider
+the answer is required (a 400 naming the amount), `true` writes the entry in the
+same transaction as the flip, `false` writes none, and the delivery page asks
+"The rider collected ₹X in cash" / "No cash was collected" with nothing preselected.
+The rider's `deliver` now flips and writes in one transaction. `payouts/generate`
+runs in a transaction allowed 120 s (`IdempotencyService.run` takes an optional
+`{ timeout, maxWait }`, forwarded only when given). The fleet screen's cancel
+sentence and the payout confirmation stopped saying things that were no longer
+true, and `server/.env.example` now describes the throttles as per verified user
+id and lists `THROTTLE_RIDER_DELETION_LIMIT`.
+
+**Env, settings, verification.** New env: `THROTTLE_SOS_LIMIT` (5 a minute),
+`THROTTLE_RIDER_EXPORT_LIMIT` (3 an hour), `THROTTLE_RIDER_DELETION_LIMIT` (6 an
+hour, shared by request and cancel), optional `WHATSAPP_SOS_TEMPLATE`. New
+`PlatformSetting` keys on `/admin/settings`: `rider.supportPhone` (blank hides the
+app's call button), `rider.emergencyPhone` (blank means 112), `rider.companyUpiId`
+(blank hides the pay button). The last full runs were made on a checkout of exactly what this commit contains
+(the working tree carries other, uncommitted work, and its numbers are higher): server
+unit 117 suites, 1114 tests; server e2e 61 suites, 926 tests; client 108 suites, 1683
+tests, lint, `tsc` and `npm run build` clean; rider 32 suites, 433 tests; the rider
+contract harness 83 tests and the admin one 120, each on its own scratch Postgres; the
+Prisma drift check clean. Two things only that checkout could show: an e2e test and the
+admin contract story wrote `Order.abandonedAt`, a return-to-cart column this commit does
+not carry (both stay in the working tree for the commit that does), and the admin
+contract, run just after midnight IST, found the "already marked as reported" sentence
+printing the UTC date — a day early for the first 5½ hours of every Indian day. It now
+prints the Indian day, the one the registry file prints.
+
+**Not done, and worth a decision:**
+
+- **Owner decisions.** SOS pages admins holding `riders`, not `support` as the
+  brief said (a support-only admin gets nothing and cannot open the queue). A
+  suspended rider mid-delivery keeps the buyer's address and phone until an admin
+  cancels or overrides the job. Whether a rejected payout should free its exact
+  period. Whether the Aadhaar card image should be collected at all.
+- **Retention and erasure.** Proof photos go through the **public** upload
+  pipeline (served by nginx, so anybody holding a URL can open the file; only
+  the admin delivery detail returns one, no buyer or kitchen response does) and
+  nothing purges them: the
+  plan's 180 days is unenforced and the privacy text names no period. No erasure
+  tooling exists — `deactivate` deletes and anonymises nothing, and what statutory
+  retention requires needs a lawyer. Aadhaar photos are not masked server-side.
+  The two rider documents are drafts pending legal review; their version
+  constants have not been bumped since the wording last changed, because nothing
+  has been released — once a released text changes, both files move together.
+- **Not built.** Vehicle, bank and zone changes after approval (a support ticket
+  is the only route). A second rider for a parcel whose job failed, was cancelled
+  or was returned: the unique key stops it and the 409 names the job, and the
+  fleet screen's cancel sentence now says so. A riders-only sub-admin sees no
+  queue badges (the dashboard is `analytics`).
+- **Known defects, unfixed.** A replayed `Idempotency-Key` on deposit verify,
+  payout pay or a cash adjustment still writes a second audit row and re-notifies
+  (pinned by a test). `generate` runs every rider in one transaction, now allowed
+  120 s (a review estimated Prisma's default 5 s failed somewhere past a few
+  hundred riders; neither figure was measured) and holding each rider's row lock
+  for the whole run. A 429 on SOS reads on
+  the phone as "not sent". The export leaves the phone as one string through the
+  share sheet, which a review expects to be too large on Android for a
+  long-serving rider (not measured on a device).
+- **Unverified.** The gig-registry column set has not been checked against the
+  government portal's template. The new screens were driven in a browser only
+  against a stub API and only before the last rounds of changes; `e2e/sweep.mjs`
+  has not been run on them and nothing ran on a device. The Hindi and Punjabi
+  wording of the Aadhaar instruction and the data-copy text is a working
+  translation that needs a native reader.
+- **Config, not code.** Riders cannot sign in on production: no SMS provider is
+  wired to the OTP. The Play developer account, Firebase/FCM, call masking and a
+  live UPI deposit are R6.
+
+**Carried from the earlier R5 entry.** The app's own review fixes, each measured:
+refreshing a token while offline deleted the session (only a 401/403 may);
+uploads never retried an expired token; going online told the server before
+starting location, so Android refusing the service left a rider "online" with no
+pings; the app's types read consents and zones in shapes the server does not
+send; offers carried no pay until pickup (`DeliveryJobsService` now quotes it at
+job creation); an empty 200 made React Query treat "no offer" as an error.
+
+**The H3 plan (§3a, D16–D18 — planned, unbuilt).** H3 can replace the circular
+zones as the *tile* a named zone is painted from: `DeliveryZoneCell` at
+resolution 7 (5.16 km²), one active zone per cell (which deletes the overlap
+tie-break), resolution 9 as the demand bucket, `gridDisk` making "one cell
+outside the zone" a ranked state instead of a cliff. `h3-js` stays server-side,
+a cell id is a 15-character string and never a number, and hexagons order supply
+without ever gating a buyer. Milestone R7 carries the brief and a migration that
+derives cells from today's circles behind `RIDER_ZONES_H3` and changes nothing on
+day one.
+
 ## 2026-09-21 — The client's policy documents go live; the footer is their four columns
 
 The client sent sixteen reviewed documents plus a sitemap and a footer

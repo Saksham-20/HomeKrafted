@@ -79,6 +79,17 @@ export class WhatsAppService {
     return this.sendText(recipient.phone, text, { orderRef, state });
   }
 
+  /**
+   * A rider's SOS alert to an admin — template-based when `WHATSAPP_SOS_TEMPLATE` is set (one body parameter: the alert line), else a plain-text
+   * session message. The template matters: Meta refuses free-form text to somebody who has not messaged the business number in the last 24 hours, which
+   * is most admins, so without one WhatsApp is best-effort for this alert and email/SMS are what reach people.
+   */
+  async sendSosAlert(to: string, text: string, meta?: Record<string, unknown>): Promise<WhatsAppSendResult> {
+    const templateName = this.config.get('whatsapp.sosTemplate', { infer: true });
+    if (templateName) return this.sendTemplate(to, templateName, [text], meta);
+    return this.sendText(to, text, meta);
+  }
+
   /** Plain-text session message — used for status fallback (no template configured) and generic notification fan-out bodies. */
   async sendText(to: string, text: string, meta?: Record<string, unknown>): Promise<WhatsAppSendResult> {
     const digits = to.replace(/\D/g, '');

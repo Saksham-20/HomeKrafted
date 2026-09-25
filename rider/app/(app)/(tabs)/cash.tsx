@@ -8,12 +8,14 @@
  */
 import { useState } from "react";
 import { ActivityIndicator, StyleSheet, View } from "react-native";
+import { router } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
 
 import { useT } from "@/i18n";
 import { getCash, setSettlementMode } from "@/api/cash";
 import { formatCurrency } from "@/format";
 import { ApiError } from "@/api/http";
+import { newTicketHref } from "@/support/categories";
 import { BalanceBar } from "@/components/BalanceBar";
 import { Button } from "@/components/Button";
 import { ChoiceGroup, ChoiceRow } from "@/components/ChoiceRow";
@@ -105,6 +107,11 @@ export default function CashScreen() {
                 query.data.entries.items.map((entry) => <LedgerRow key={entry.id} entry={entry} />)
               )}
             </View>
+
+            {/* A deposit that did not show up, a balance that looks wrong: the ticket opens already filed under "Cash or a deposit" (R4). */}
+            <Button variant="ghost" onPress={() => router.push(newTicketHref("cash"))}>
+              {t("support.askAboutCash")}
+            </Button>
           </>
         )}
       </View>

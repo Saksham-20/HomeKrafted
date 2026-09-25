@@ -948,6 +948,15 @@ export interface AdminDashboardSnapshot {
     payoutRequests: number;
     corporateNew: number;
     flaggedListings: number;
+    /**
+     * Own-fleet counts (R4). Optional, unlike its neighbours, because a
+     * server that predates the rider fleet omits them and the badge must
+     * simply not render — never read as "0 waiting".
+     */
+    ridersUnderReview?: number;
+    /** Open SOS alerts. The one count here that is about somebody's safety. */
+    sosOpen?: number;
+    riderDepositsPending?: number;
   };
 }
 

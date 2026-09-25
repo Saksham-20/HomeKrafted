@@ -97,9 +97,12 @@ export async function getCurrentFix(): Promise<{ lat: number; lng: number } | nu
  * settles. An SOS must not wait on a high-accuracy fix that can take half
  * a minute indoors: take the last known position if it is recent, otherwise
  * a balanced-accuracy read capped at `timeoutMs`, otherwise nothing — and
- * the caller sends without coordinates rather than inventing 0,0.
+ * the caller sends without coordinates rather than inventing 0,0. The
+ * budget has no default on purpose: a caller states how long its action
+ * can afford to wait (the SOS: `SOS_FIX_WAIT_MS`), and a forgotten one is
+ * a compile error rather than an alert held for eight seconds.
  */
-export async function getQuickFix(timeoutMs = 8000): Promise<{ lat: number; lng: number } | null> {
+export async function getQuickFix(timeoutMs: number): Promise<{ lat: number; lng: number } | null> {
   try {
     const last = await Location.getLastKnownPositionAsync({ maxAge: 2 * 60_000 });
     if (last) return { lat: last.coords.latitude, lng: last.coords.longitude };
@@ -109,6 +112,9 @@ export async function getQuickFix(timeoutMs = 8000): Promise<{ lat: number; lng:
   const live = Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced })
     .then((pos) => ({ lat: pos.coords.latitude, lng: pos.coords.longitude }))
     .catch(() => null);
-  const timeout = new Promise<null>((resolve) => setTimeout(() => resolve(null), timeoutMs));
-  return Promise.race([live, timeout]);
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<null>((resolve) => {
+    timer = setTimeout(() => resolve(null), timeoutMs);
+  });
+  return Promise.race([live, timeout]).finally(() => clearTimeout(timer));
 }

@@ -45,6 +45,10 @@ import { AdminCorporateController } from './corporate.controller';
 import { AdminCorporateService } from './corporate.service';
 import { AdminRiderZonesController } from './riders/zones.controller';
 import { AdminRiderZonesService } from './riders/zones.service';
+import { AdminGigRegistryController } from './riders/gig-registry.controller';
+import { AdminGigRegistryService } from './riders/gig-registry.service';
+import { AdminSosController } from './riders/sos.controller';
+import { AdminSosService } from './riders/sos.service';
 import { AdminRidersController } from './riders/riders.controller';
 import { AdminRidersService } from './riders/riders.service';
 import { AdminDeliveriesController } from './riders/deliveries.controller';
@@ -135,7 +139,13 @@ import { RiderModule } from '../rider/rider.module';
     // wiring while those directories were still untracked, which broke
     // `nest build` on a fresh clone (see `app.module.ts`'s matching note).
     AdminRiderZonesController,
+    // R4 — declared before `AdminRidersController`, which owns
+    // `GET /admin/riders/:id`: a static route beside a parameterised one is
+    // decided by order (see the controller's own comment).
+    AdminGigRegistryController,
     AdminRidersController,
+    // R4 — the rider safety queue (`/admin/sos`), `riders` scope.
+    AdminSosController,
     // R2 — the despatch queue (`/admin/deliveries`).
     AdminDeliveriesController,
     // R3 — cash & payouts (`/admin/rider-deposits`, `/admin/rider-payouts`).
@@ -162,6 +172,8 @@ import { RiderModule } from '../rider/rider.module';
     TaxonomySuggestionsService,
     AdminRiderZonesService,
     AdminRidersService,
+    AdminSosService,
+    AdminGigRegistryService,
     AdminDeliveriesService,
     AdminRiderDepositsService,
     AdminRiderPayoutsService,

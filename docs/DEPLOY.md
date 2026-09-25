@@ -609,26 +609,77 @@ wired and tested; none of it leaves the box until `WHATSAPP_*` and
 `pm2 logs homekrafted-api` as `[WHATSAPP STUB]` / `[EMAIL STUB]` lines —
 which is also where to look to confirm the fan-out is firing.
 
-### Rider fleet (R1–R3, `docs/RIDER-APP.md`)
+### Rider fleet (R1–R4, `docs/RIDER-APP.md`)
 
 Own-fleet delivery for the Chandigarh tricity — a separate thing from
 Shadowfax above: this is Homekrafted's own riders, dispatched from
-`DispatchService`'s offer loop, not a third-party courier booking.
+`DispatchService`'s offer loop, not a third-party courier booking. R4 added the
+safety, support and compliance half: SOS, rider support tickets, the data copy and
+the deletion request, the gig-worker registry file, the rider legal pages and the
+admin screens for all of it.
 
 | Variable | Notes |
 |---|---|
 | `RIDER_KYC_DIR` | Where a rider's Aadhaar/DL/PAN photos land — a directory nginx never serves. Production **must** point this outside the git clone (same reasoning as `UPLOAD_DIR`); the dev default `./.private/rider-kyc` sits inside the clone for convenience only. Default in production: `/var/lib/homekrafted/private/rider-kyc`. |
 | `RIDER_DISPATCH_ENABLED` | Master switch for the 5s offer tick (D6). `false` (the default) = the dispatcher never runs and no rider is ever offered a job — `POST /admin/deliveries` (manual despatch) still works regardless, so a job can be created and hand-assigned (`POST /admin/deliveries/:id/reassign`) before this is ever turned on. |
+| `THROTTLE_SOS_LIMIT` | `POST /rider/sos` presses per **minute**, per rider. Default `5`. |
+| `THROTTLE_RIDER_EXPORT_LIMIT` | `GET /rider/me/export` per **hour**, per rider. Default `3`. |
+| `THROTTLE_RIDER_DELETION_LIMIT` | `POST /rider/me/deletion-request` and `…/cancel` **share one budget**, per **hour**, per rider. Default `6`. Every ask that is not already standing tells every `riders` admin, so asking and cancelling in a loop would be a way to page the team. |
+| `WHATSAPP_SOS_TEMPLATE` | Name of an approved WhatsApp message template for the SOS alert an admin is sent: one body parameter, `{{1}}` = the whole alert line, sent in language `en_US` (hard-coded in `WhatsAppService`). Empty (the default) sends the alert as free text, and **Meta delivers free text only to someone who has messaged the business number in the last 24 hours** — most admins have not — so until a template is approved and named here, **email and SMS are what reliably reach an admin** and WhatsApp is best-effort. |
 
-**R3's cash & payout numbers are `PlatformSetting` rows, not env vars** —
-same mechanism as the pay-table knobs (`rider.basePay` etc., R2), so
-there is no restart to change one. Missing rows fall back to the R1/R2
-defaults. One new key: `rider.companyUpiId` (string, no default — unset
-means `null`, and `GET /rider/cash` hands that straight to the app, which
-hides the deposit-pay button and says "Ask support how to deposit"
-instead of rendering a placeholder VPA nobody should pay). **Set it
-before telling any rider to use the deposit flow** — there is deliberately
-no fallback address.
+The three `THROTTLE_*` limits are read from `process.env` when the API boots
+(`pm2 restart homekrafted-api --update-env`; no rebuild). Each is a bucket per
+**verified user id**, *added to* the platform's per-IP limit and never replacing it —
+riders sit on carrier-NAT addresses, so an IP bucket alone would let one rider's
+presses lock another's SOS out (`rider/session-throttle.ts` says why it is not keyed on
+the token). A 429 there is the generic `RATE_LIMITED`.
+
+**Rider settings are `PlatformSetting` rows, not env vars** — no restart to change one,
+and a missing row falls back to the code's default.
+
+- **The eight dispatch and pay numbers** (`rider.basePay`, `perKm`, `freeKm`,
+  `waitPerMin`, `freeWaitMin`, `arriveRadiusM`, `offerTimeoutSec`, `unassignedAlertMin`;
+  defaults in `RIDER_SETTINGS_DEFAULTS`) have **no admin screen and no route**. An operator
+  changes one with SQL, unaudited, and it applies on the next use (nothing caches them):
+
+  ```sql
+  INSERT INTO "PlatformSetting" (key, value, "updatedAt") VALUES ('rider.offerTimeoutSec', '60', now())
+  ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, "updatedAt" = now();
+  ```
+
+- **The three contact settings are edited on `/admin/settings` → "Rider fleet"** (R4):
+  `rider.supportPhone` (what the app's Help and SOS screens call; unset **hides the call
+  button**), `rider.emergencyPhone` (what SOS dials; unset = `112`) and `rider.companyUpiId`
+  (where a rider sends a cash deposit — R3's setting, unset means `null`: the app hides the
+  pay button and says "Ask support how to deposit", and there is deliberately no fallback
+  address). Phones must be international (`+911800123456`; spaces, hyphens and brackets are
+  stripped on save), the UPI id must look like `name@bank`, and blank removes one. A bad value
+  is a 400 and nothing is stored; a JSON `null` is also a 400 and is never read as "clear it"
+  (blanking the number a rider dials in an emergency is not something to do on a client's
+  guess). `GET` and `PATCH /admin/settings` carry them under those literal dotted names; they
+  are never in `GET /settings/public`; every write is audited with before and after
+  (`platform_settings.update`), so a UPI id appears in the audit log.
+- **Two of the three need a second section, and the route stays one.** The page is
+  `settings`-gated, but *changing* `rider.companyUpiId` also needs **`finance`** (it is where
+  every rider's cash goes — a settings-only sub-admin typing their own id there would redirect
+  the deposits) and changing `rider.emergencyPhone` also needs **`riders`** (it is what SOS dials).
+  `rider.supportPhone` needs `settings` alone. Resending a value unchanged is not a change, so a
+  screen that sends all three does not lock a settings-only admin out of the commission rate.
+  Scopes are read from the database, not the token, so a pulled scope bites at once. A refusal
+  is a 403 whose sentence names the section and says to ask an admin who holds `users`, and it
+  stores nothing (values are validated first, and one refused key refuses the whole PATCH). On
+  the web those two fields render disabled, with the permission named, for an admin whose scopes
+  are known and lack it.
+
+**Location retention has its own timer.** `RiderLocationRetentionService` deletes
+`RiderLocationPing` rows older than 30 days (`PING_RETENTION_DAYS` — the figure the rider
+privacy policy prints; a spec ties the two), hourly, the first run ten minutes after the API
+boots, **whatever `RIDER_DISPATCH_ENABLED` says**. It used to ride the dispatch tick, so on a box
+with dispatch off (every box until riders are live) pings were kept for ever while the policy
+promised 30 days. It logs `Purged N location ping(s) recorded before …` when it removes any. It is
+the **only automatic deletion in the fleet**: the last-known position, SOS and proof coordinates,
+`DeliveryProof` rows and photos, KYC files and every ledger row stay (`docs/DATA-MODEL.md`, "Rider
+fleet" lists exactly what).
 
 **Seed the launch zones before turning dispatch on** — an `unassigned`
 job with no `DeliveryZone` covering it, or no rider whose `homeZoneId`
@@ -641,13 +692,186 @@ npx ts-node prisma/seed-rider-zones.ts   # or: npm run prisma:seed:rider-zones
 
 Additive and idempotent by zone name — safe to re-run, and it never
 touches a radius or centre an admin has since edited on
-`/admin/riders/zones`.
+`/admin/zones` (the API behind it is `/admin/riders/zones`).
 
 **Nothing here is safe to turn on until riders exist.** `RIDER_DISPATCH_ENABLED=true`
 with zero `approved` riders online is harmless (the tick finds nothing to
 offer) but also invisible — a real deployment sequence is: seed zones →
 onboard and approve at least one rider → confirm they can go online
 (`POST /rider/duty`) → only then flip the switch.
+
+#### R4 ships with — the checklist
+
+1. **The migration** — `20260925100000_rider_safety_support`. Additive and quick:
+   `RiderSosEvent.lat`/`lng` lose `NOT NULL`, `RiderSosEvent` gains `acknowledgedById` /
+   `acknowledgedAt` and one FK, `SupportTicket` gains a nullable `category`; no backfill, no
+   index. It needs the owner's go-ahead **in the turn it ships** and a fresh backup first
+   (`scripts/backup-db.sh`), then the lineage check from "Featured ranking migration": read
+   `information_schema.columns` for the three columns (and `is_nullable` on
+   `RiderSosEvent.lat`/`lng`) and the top of `_prisma_migrations`. **Also confirm which of the R1–R3
+   migrations production already has** — `20260914140000_r1_rider_fleet_enums`,
+   `20260914140100_r1_rider_fleet_tables`, `20260914150000_r2_delivery_jobs`. They sort *before*
+   `20260919120000_product_featured_rank`, which production has. `prisma migrate deploy` applies any
+   migration the database lacks whatever order its neighbours ran in, so a missing one *is* applied —
+   but it creates the whole `Rider*` schema and adds `AdminScope.riders`, backfilled onto every
+   existing admin, and that should be a decision made before the deploy, not a surprise in its log.
+   If return-to-cart has not shipped yet, the same deploy also applies
+   `20260919180000_order_abandoned_at`.
+2. **Migrate before the API restarts.** The new code selects the new columns: `SupportTicket.category`
+   on **every support-ticket read for every user** (Prisma selects every column), and
+   `RiderSosEvent.acknowledgedAt` on the SOS queue. `scripts/deploy.sh` already runs `prisma migrate
+   deploy` before it builds and restarts the API — don't restart by hand ahead of it. Rolling the code
+   back leaves the columns behind, which old code ignores.
+3. **`RIDER_KYC_DIR` set outside the clone** (`/var/lib/homekrafted/private/rider-kyc`), its parent
+   present and writable by the API's user (the API creates the per-rider folders itself), and
+   nothing in nginx serving it. **No script here backs it up**: `scripts/backup-db.sh` dumps the
+   database and pushes `UPLOAD_DIR`, and does not mention this directory — decide how KYC photos
+   are copied before the first rider uploads one.
+4. **`RIDER_DISPATCH_ENABLED` stays off** until the sequence above is done.
+5. **Set the three rider settings** on `/admin/settings` → "Rider fleet" before telling riders to
+   use the app. The section reads "Needs details" and lists what the app will hide (the call
+   button, the pay-by-UPI button) until the support phone and the UPI id are set; a blank emergency
+   phone is fine (112). Changing the UPI id needs `finance` as well as `settings`; the emergency
+   phone needs `riders`.
+6. **Riders cannot sign in on production yet.** The rider app signs in by phone one-time code only
+   (no password), and there is no SMS provider verified to send it: `TWILIO_*` is set on the box and
+   has never sent a real message, and `OTP_TEST_PHONES` is empty. With no key the code is a logged
+   `[SMS STUB …]`; with a revoked one it looks exactly like a working one from here. Prove a real SMS
+   reaches a real number before anything else on this list matters. The Play developer account,
+   Firebase/FCM, call masking and the live UPI deposit are R6, not this.
+7. **An SOS reaches an admin only through what their account holds.** Each admin with the `riders`
+   scope needs an email and/or a phone on their `User` row (with neither, they get the in-app inbox
+   row only), the email/SMS/WhatsApp keys must be real (a missing key is a logged stub), and
+   `SITE_URL` is the origin in the alert's "Open the queue" link. Drill it before launch: press SOS
+   from a test rider on a staging box and confirm every `riders` admin got the inbox row, the email
+   and the SMS.
+8. **The rider legal pages are our drafts, and nothing on the page says so.** `/rider`,
+   `/rider/terms` and `/rider/privacy` (`client/lib/rider-legal/`, kept out of `lib/policies`, the
+   client's sixteen documents) are public, indexed and in the sitemap; the "Draft — requires legal
+   review" marker is in the source of `agreement.ts` and `privacy.ts` and is **not rendered**, so a
+   rider reads them as final. Get the review done before the app links to them. The consent versions
+   (`2026-09-25.1`) are constants in
+   `server/src/rider/legal-versions.ts`, mirrored by hand in `client/lib/rider-legal/versions.ts`
+   (`rider-legal-parity.spec.ts` fails if they diverge); `POST /rider/me/consents` refuses a stale
+   version with a 400, and the app reads the current ones only from `GET /rider/legal`. **Once any
+   rider has consented, changing the wording means bumping both constants in one commit.** The R4
+   wording changed without a bump because nothing had been released.
+
+#### Runbook — an SOS
+
+Where it lands: `/admin/sos` (scope `riders`), open alerts first, then newest; the dashboard's
+`sosOpen` count badges the sidebar for an admin who also holds `analytics` (the dashboard needs
+it — a riders-only sub-admin can work the queue but sees no badge, so the email/SMS/inbox alert is
+their signal).
+
+1. **The alert.** Every admin who is not suspended and holds `riders` (the 25 oldest, if somehow
+   more) gets an in-app inbox row, plus an email, an SMS and a WhatsApp message on each channel their
+   account has an address or number for. It carries the rider's name, their phone (if on file), the
+   job number (if they were on a delivery), a map link — or "No location was available — call the
+   rider." — and a link to the queue. Preferences never apply. A
+   repeat press within ten minutes of an `open` alert refreshes its position and re-pages nobody
+   (except when the first press reached nobody, see `docs/NOTIFICATIONS.md`).
+2. **Call the rider** on the number in the alert or the queue row (vehicle and zone are there too).
+   Nothing in the platform contacts the rider, contacts anyone else, or calls emergency services:
+   what happens next is a person's decision.
+3. **Acknowledge** (`POST /admin/sos/:id/acknowledge`) so the rest of the team knows it is being
+   handled. If another admin already did, the 409 names them. An acknowledged alert no longer
+   absorbs a press: a new one from the same rider is a new emergency.
+4. **Resolve with a note** (`POST /admin/sos/:id/resolve`; the note is required, 1–1000 characters,
+   and is the record of what happened). It works from `open` or `acknowledged`. Both steps are
+   audited (`sos.acknowledge`, `sos.resolve`).
+5. **If nobody was told,** `pm2 logs homekrafted-api` shows `SOS <id> … reached NOBODY` — no admin
+   holds `riders` — and the alert is still in the queue.
+
+**SOS goes to `riders` admins, not `support` admins** (the R4 brief said `support`; the queue and
+the scope are `riders`, pinned by `rider-safety.e2e-spec.ts`). A support-only admin is neither paged
+nor able to open `/admin/sos` — an open owner decision.
+
+#### Runbook — the gig-worker registry file
+
+The Social Security (Central) Rules ask a platform to report the gig workers it onboards and the ones
+who leave. There is no registry API: this is a hand-off.
+
+1. `/admin/riders` → "Gig-worker registry": pick `from` and `to` (IST calendar days, both inclusive;
+   the default is the 1st of this month to today) and download (the panel saves
+   `gig-worker-registry_<from>_to_<to>.csv`; a direct API call gets
+   `homekrafted-gig-registry-<from>-to-<to>.csv` from the server's `Content-Disposition`). One row per onboarding (`approvedAt` in range) and per
+   exit (`exitedAt` in range) — a rider who joined and left inside the window appears twice. Indian phone
+   numbers are written as ten digits (`+91` stripped), Aadhaar is the last 4 only, every cell is double-quoted, lines end CRLF,
+   and there is **no byte-order mark** (a portal importer would read it as part of the first column name).
+   A name that starts with `=`, `+`, `-` or `@` arrives with a leading apostrophe (the shared CSV guard).
+2. **Check the columns against the portal's current upload template before the first upload.** The set
+   (`GIG_REGISTRY_COLUMNS` in `server/src/admin/riders/gig-registry.ts`) is our best reading of what the
+   portal asks for, arranged as an event log, and **nobody has held the real template**
+   (`GIG_REGISTRY_COLUMNS_VERIFIED_AGAINST_PORTAL = false`). If it differs, the fix is one line there and
+   in `gig-registry.spec.ts`.
+3. **Upload it by hand** on the government portal. The file is names, dates of birth and phone numbers:
+   it goes out `no-store` and the audit row (`riders.gig_registry_export`) records only the range and the
+   row count — treat the download as personal data and delete it after the upload.
+4. **Then mark each rider reported**: the rider's page → "Gig-worker portal" → "Mark reported to the
+   gig-worker portal" (`POST /admin/riders/:id/gov-registered`, audited `rider.gov_registered`). It
+   records the date and is the only thing that fills the file's `reported_on`. One stamp covers the rider,
+   not the event, so an exit after an onboarding was reported carries the same `reported_on`, and the panel
+   only offers the button while the rider is `approved` — a rider deactivated before being marked cannot be
+   marked from the panel.
+
+#### Runbook — a rider asks to close their account (DPDP)
+
+**Deactivation deletes nothing.** Statutory retention (KYC for the engagement plus the legal period,
+proofs) needs a lawyer's answer before any row is erased, and no handler decides that by default.
+
+What happens when the rider asks (in the app): the server refuses until nothing is open — a delivery in
+progress, a cash balance that is not ₹0.00 (owed, or in credit after an adjustment), a deposit awaiting
+verification, a payout awaiting payment — and the sentence names each with its rupee amount. Once
+accepted the rider is offline and stays out of work (see `docs/DATA-MODEL.md`), and every admin holding
+`riders` gets one notice per rider per 24 hours, carrying the reason (stored nowhere else). The "Deletion
+requested" view on `/admin/riders` lists every rider with a request on record, in any status, oldest ask
+first.
+
+**An admin can:**
+- clear what stands in the way of the deactivation — reassign, cancel or override-deliver an in-flight job
+  (a rider mid-delivery cannot be deactivated: 409 naming the job), and, with `finance`, verify or reject a
+  deposit, pay or reject a payout, or post a cash adjustment;
+- **deactivate** (`POST /admin/riders/:id/deactivate`, a reason is required and reaches the rider
+  verbatim): status → `deactivated`, offline, unanswered offers withdrawn (their jobs go back to the
+  queue), **every refresh token revoked**, `exitedAt` stamped if they were ever approved. It works from
+  `approved` or `suspended` for any reason, and from `applied`, `under_review` or `rejected` only for a
+  rider who asked. Audited `rider.deactivate`;
+- then include the exit in the next gig-registry file.
+
+**An admin cannot:**
+- **delete or anonymise anything** — the `Rider` row, KYC photos and files, proofs, jobs, cash, deposit
+  and payout rows, SOS events and tickets all stay. No erasure tool exists;
+- decline a request with a reason or clear one on the rider's behalf — the request ends when the rider
+  cancels it or an admin deactivates them;
+- produce a rider's data copy for them. The copy is the rider's own `GET /rider/me/export` in the app (3
+  an hour). The policy says the full location trail and the KYC photographs are "available on request";
+  there is no route for that. An admin can view a KYC photo in the rider's page (an audited stream) and a
+  delivery's last 200 location points on its detail screen, and nothing bulk — so that request is a manual
+  job against the database and `RIDER_KYC_DIR`.
+
+#### Not built, and owner decisions still open
+
+- **SOS recipients** are `riders`-scope admins, not `support` (above).
+- **Suspending a rider mid-delivery** leaves them with a working token, and `GET /rider/jobs/active`
+  keeps returning the buyer's address and phone for a job in flight until an admin cancels or overrides
+  it. (Deactivating is refused mid-delivery; suspending is not.) Options: refuse suspension while a job
+  is in flight, hide the drop fields from a non-approved rider, or accept it.
+- **Vehicle, bank/UPI and zone changes after approval** (plan §2.5) have no flow: onboarding edits close
+  at approval, and a support ticket is the only route.
+- **A failed, cancelled or returned delivery job can never get a second rider**: a parcel keeps one job
+  for good (unique on order, kitchen and address), and `POST /admin/deliveries` answers 409 naming the
+  ended one.
+- **A rejected rider payout blocks regenerating that exact period** (unique key), while allowing a
+  different overlapping one.
+- **`POST /admin/rider-payouts/generate` is one transaction for every rider**, allowed 120 s and
+  holding each rider's row lock until it ends, so a rider action on a locked rider waits. If a run
+  ever fails on time, chunk the batch rather than raising the allowance.
+- **Delivery proof photos are never purged** and go through the public upload pipeline; the rider
+  privacy text names no period for them.
+- **An idempotent replay still writes a second audit row and sends the message again** for deposit
+  verify, payout pay and cash adjustment: the audit and the notice come after `IdempotencyService.run`,
+  not inside it.
 
 ## Demo-content seeders — the four that are safe on production
 
@@ -871,6 +1095,13 @@ Two more write endpoints carry their own fixed 5/min (`POST
 throttles its own `/client-errors` beacon in-process (10 burst,
 10/minute per IP — `client/lib/rate-limit.ts`), so a script cannot write
 unbounded volume into the pm2 log.
+
+The rider **safety routes carry a second bucket per rider** (R4) *on top of* the per-IP one:
+`POST /rider/sos` (`THROTTLE_SOS_LIMIT`, 5 a minute), `GET /rider/me/export`
+(`THROTTLE_RIDER_EXPORT_LIMIT`, 3 an hour) and the two deletion-request routes together
+(`THROTTLE_RIDER_DELETION_LIMIT`, 6 an hour) — keyed on the verified user id, because riders share
+carrier-NAT addresses and an IP bucket alone would let one rider's presses lock another's SOS out.
+See "Rider fleet" below.
 
 "Keyed on client IP" only became true in M23. nginx proxies to the API on
 localhost, so without `app.set('trust proxy', 1)` — added in

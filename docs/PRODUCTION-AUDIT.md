@@ -386,10 +386,89 @@ below.
 
 ### Phase 4 — long-term
 
-23. Mobile apps: full food delivery, live tracking, delivery partners.
+23. Mobile apps: full food delivery, live tracking, delivery partners. *(Delivery partners were built out of order — own-fleet dispatch, cash, payouts, safety and compliance, R1–R4; see "Delivery partners" below.)*
 24. Personalised recommendations from order history.
 25. Caching, read replicas, search infrastructure beyond Postgres.
 26. Multi-city expansion beyond the tricity.
+
+### Delivery partners — R1–R4, built ahead of Phase 4 (added 2026-09-25)
+
+Item 23 put delivery partners in Phase 4. Homekrafted's own rider fleet
+(`docs/RIDER-APP.md`) was built first, and R4 closed its safety and compliance
+half. None of the rider items below was in the 2026-07-31 audit; they are
+recorded here, as found, so the backlog is one list. Nothing here is deployed
+(`docs/LAUNCH-READINESS.md` §0.5 has what stands between it and a real rider).
+
+**Closed by R4 (2026-09-25)**
+
+27. ✅ **A rider can raise an SOS.** `POST /rider/sos` — never refused over an
+    optional field or the rider's status, a repeat press inside ten minutes of
+    an unacknowledged alert is the same alert, the newest position from the
+    last fifteen minutes is the fallback, admins holding `riders` paged by inbox, email, SMS and WhatsApp,
+    an admin queue to acknowledge and resolve. *(The plan said `support`.)*
+28. ✅ **DPDP: a rider can have a copy of their data and ask to be deleted.**
+    `GET /rider/me/export` (own data only, no buyer detail, pickup address,
+    delivery code or storage key — scanned by a structural spec) and
+    `POST /rider/me/deletion-request`, which takes the rider offline, is
+    refused with the amounts while cash, a delivery, a deposit or a payout is
+    open, and is answered by an admin's deactivate. **It is a request, not an
+    erasure** — see candidate 33.
+29. ◐ **The gig-worker registry file, server side.** A CSV of onboarding and
+    exit events by IST day range, formula-neutralised and audited, plus a
+    "reported on" stamp. The file exists; its column set is **unverified**
+    against the portal's template (`GIG_REGISTRY_COLUMNS_VERIFIED_AGAINST_PORTAL
+    = false`) and the stamp has the gap at candidate 39.
+30. ✅ **A retention job for location pings.** `RiderLocationRetentionService`
+    deletes pings older than 30 days, hourly, on its own timer. It rode the
+    dispatcher's tick before R4, so with `RIDER_DISPATCH_ENABLED` off — every
+    box — pings were kept for ever against a written promise.
+31. ✅ **The rider legal pages and consent versions.** `/rider`, `/rider/terms`
+    and `/rider/privacy` are public and indexable; the app records an
+    acceptance of the version the server names and refuses a stale one. The
+    documents themselves still need a lawyer.
+32. ✅ **Two contract harnesses.** The rider app's `src/api` and the admin
+    panel's rider-fleet `lib/api` are driven at the real server on a scratch
+    Postgres (`docs/TESTS.md`). They found, among others, a whole last day
+    missing from a week's earnings and a delivered count that read 0 for ever.
+
+**Open — candidates, not ranked** (each is a decision before it is work)
+
+33. **Erasure tooling.** Deactivate deletes and anonymises nothing. A
+    retention schedule (KYC for the engagement plus the statutory period, proofs,
+    ledger rows) and a runbook or an admin action that applies it are what a
+    real DPDP erasure needs, and need a lawyer first.
+34. **Purge of delivery proof photos.** They use the public upload pipeline —
+    served from `/uploads/` without a login, unpurged. The plan's 180 days is
+    not enforced and the privacy text names no period. Private storage plus a
+    retention job. (The admin delivery page lists them by stage and time and
+    does not display them.)
+35. **A change-request flow for vehicle, bank/UPI and zone** (plan §2.5): the
+    change, its re-verification, and a hold on payouts to a changed account.
+    Today a support ticket is the only route and nothing re-verifies.
+36. **A suspended rider mid-delivery.** Suspend takes a rider offline and blocks
+    going online but leaves the job they hold, with the buyer's address and
+    phone, in their app until an admin cancels, reassigns or overrides it — no
+    job route checks the rider's status.
+37. **A second rider for a dead job.** A failed, cancelled or returned delivery
+    can never be re-sent: one job per order, kitchen and address, and creating
+    it again is a 409.
+38. **An idempotent replay still writes a second audit row and re-notifies**
+    (deposit verify, payout pay, cash adjustment). The stored result is returned
+    so no money moves twice; the audit trail and the rider's inbox say it
+    happened twice. Pinned as a known defect in the admin contract run.
+39. **The gig-registry stamp is one date for two events.** `govRegisteredAt` is
+    stamped once, so once onboarding is recorded an exit cannot be, and both
+    rows print the same `reported_on`; the panel also offers "Mark reported"
+    only for an approved rider, so a suspended or deactivated one cannot be
+    marked from the screen although the server allows it.
+40. **Payout period freeing.** Rejecting a payout does not free its exact
+    period (`already_generated`), so a rejected week cannot be re-cut for the
+    same dates.
+41. ✅ **A hand-marked delivery records no COD cash.** *Fixed in R4 (late review
+    fix, 2026-09-25).* `override-deliver` now takes `cashCollected` — required on a
+    cash job with a rider — and writes the `cod_collected` entry in the same
+    transaction as the flip; a normal `deliver` does the same. It was: nothing
+    added to the rider's balance, and a separate statement after the flip.
 
 ---
 

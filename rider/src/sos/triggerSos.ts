@@ -25,6 +25,15 @@ export type SosOutcome =
 
 export const EMERGENCY_NUMBER = "112";
 
+/**
+ * The longest an SOS waits for a position before it goes without one. The
+ * server falls back to the rider's newest ping (under 15 minutes old) and
+ * refreshes a duplicate press's coordinates, so a late fix buys little and
+ * a held alert — on a cold GPS, the likely state in an emergency — costs
+ * the whole point of the button.
+ */
+export const SOS_FIX_WAIT_MS = 2000;
+
 export async function triggerSos(body: SosRequest, deps: SosDeps): Promise<SosOutcome> {
   try {
     const response = await deps.send(body);

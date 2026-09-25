@@ -1,0 +1,12 @@
+.body {
+  display: grid;
+  gap: var(--hk-s4);
+}
+
+.hintRow {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--hk-muted);
+  max-width: 64ch;
+}

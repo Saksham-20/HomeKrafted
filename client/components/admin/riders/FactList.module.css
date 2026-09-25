@@ -1,0 +1,40 @@
+.list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: var(--hk-s4) var(--hk-s5);
+  margin: 0;
+}
+
+.item {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.wide {
+  grid-column: 1 / -1;
+}
+
+.label {
+  font-size: 13px;
+  line-height: 1.35;
+  color: var(--hk-muted);
+}
+
+.value {
+  margin: 0;
+  font-size: 14.5px;
+  line-height: 1.5;
+  color: var(--hk-ink);
+  overflow-wrap: anywhere;
+}
+
+.mono {
+  font-family: var(--hk-font-mono);
+  font-size: 13.5px;
+}
+
+.absent {
+  color: var(--hk-muted);
+}

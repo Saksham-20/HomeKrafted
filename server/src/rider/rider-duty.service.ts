@@ -14,6 +14,9 @@ const PING_MAX_AGE_MS = 10 * 60 * 1000;
 /** A ping worse than this accuracy is dropped rather than corrupting `Rider.lastLat/lastLng`. */
 const PING_MAX_ACCURACY_M = 100;
 
+const DELETION_PENDING_SENTENCE =
+  'You have asked us to close your account, so you cannot go online. Cancel that request first if you want to keep riding.';
+
 /**
  * §2.2's shift — going online/offline — and §4's location batch. Kept
  * apart from `RiderJobsService`: this is about the rider's own standing
@@ -41,14 +44,35 @@ export class RiderDutyService {
       if (rider.status !== 'approved') {
         throw new ConflictException('Only an approved rider can go online.');
       }
+      // Asking to close the account took the rider offline and withdrew
+      // their offers; going back online would undo the state the request's
+      // checks (no cash owed, nothing in flight) described. Cancelling the
+      // request is the way back, and a button hidden in the app is not a gate.
+      if (rider.deletionRequestedAt) {
+        throw new ConflictException(DELETION_PENDING_SENTENCE);
+      }
       if (dto.lat === undefined || dto.lng === undefined) {
         throw new BadRequestException('A location fix is needed to go online.');
       }
       const now = new Date();
-      await this.prisma.rider.update({
-        where: { id: rider.id },
+      // Guarded on the row, not just on the snapshot read above. `rider` is a
+      // moment old: a deletion request (which forces `isOnline: false`) or an
+      // admin's suspension can commit between that read and this write, and an
+      // unguarded `update` by id then set `isOnline: true` on a rider who had
+      // just been taken offline — online in every admin list, count and
+      // geofence, though dispatch's own filters would never offer them work.
+      const went = await this.prisma.rider.updateMany({
+        where: { id: rider.id, status: 'approved', deletionRequestedAt: null },
         data: { isOnline: true, onlineSince: now, lastLat: dto.lat, lastLng: dto.lng, lastLocationAt: now },
       });
+      if (went.count !== 1) {
+        const current = await this.prisma.rider.findUnique({ where: { id: rider.id }, select: { status: true, deletionRequestedAt: true } });
+        throw new ConflictException(
+          current?.deletionRequestedAt
+            ? DELETION_PENDING_SENTENCE
+            : 'Only an approved rider can go online.',
+        );
+      }
     } else {
       const activeJob = await this.prisma.deliveryJob.findFirst({
         where: { riderId: rider.id, status: { in: ACTIVE_JOB_STATUSES } },
@@ -69,10 +93,34 @@ export class RiderDutyService {
    * `POST /rider/location` — up to 50 pings at once. Anything stale or
    * imprecise is dropped before it ever reaches `RiderLocationPing` or
    * `Rider.lastLat/lastLng`, both of which dispatch and geofencing trust.
+   *
+   * **Location is kept only for a rider who is approved, online and not
+   * asking to leave** (R4 round 3) — the rider privacy notice's promise:
+   * "only while you are online or on a delivery … it stops when you go
+   * offline". Nothing enforced it: a background task keeps posting until the
+   * app next re-reads `/rider/me`, and a suspension or a deletion request
+   * only flips a flag, so a suspended rider's phone kept having its position
+   * stored, and an applicant who was never approved could write pings by
+   * hand. Such a batch is **dropped and answered `accepted: 0`** with a 200,
+   * not refused: the app deletes a batch the server has answered and keeps
+   * retrying one it was refused, so a refusal would fill the phone's queue
+   * with pings nobody may keep. Going offline mid-delivery is not possible
+   * (`setDuty`), so a rider on a job is online and unaffected.
+   *
+   * **A ping's `jobId` is honoured only for the caller's own job** — an
+   * unknown or somebody else's is stored as no job at all (the SOS route's
+   * rule), never refused. A stray id used to fail the foreign key and take the
+   * whole batch of real pings with it as a 500, and a rider could stamp
+   * another rider's job with positions that then filled that job's trail in
+   * the admin detail (newest 200 by `jobId`), displacing the real ones.
    */
   async recordLocation(user: RequestUser, dto: RecordLocationDto) {
     const rider = await this.riders.resolveRider(user);
     const now = new Date();
+
+    if (rider.status !== 'approved' || !rider.isOnline || rider.deletionRequestedAt) {
+      return { accepted: 0, total: dto.pings.length };
+    }
 
     const usable = dto.pings.filter((ping) => {
       if (ping.accuracyM !== undefined && ping.accuracyM > PING_MAX_ACCURACY_M) return false;
@@ -85,10 +133,22 @@ export class RiderDutyService {
       return { accepted: 0, total: dto.pings.length };
     }
 
+    const claimedJobIds = [...new Set(usable.map((ping) => ping.jobId).filter((id): id is string => typeof id === 'string' && id.length > 0))];
+    const ownJobIds = new Set(
+      claimedJobIds.length === 0
+        ? []
+        : (
+            await this.prisma.deliveryJob.findMany({
+              where: { id: { in: claimedJobIds }, riderId: rider.id },
+              select: { id: true },
+            })
+          ).map((job) => job.id),
+    );
+
     await this.prisma.riderLocationPing.createMany({
       data: usable.map((ping) => ({
         riderId: rider.id,
-        jobId: ping.jobId,
+        jobId: ping.jobId && ownJobIds.has(ping.jobId) ? ping.jobId : null,
         lat: ping.lat,
         lng: ping.lng,
         accuracyM: ping.accuracyM,

@@ -19,6 +19,10 @@ export default function AppLayout() {
       <Stack.Screen name="account/id-card" />
       <Stack.Screen name="account/documents" />
       <Stack.Screen name="account/help" />
+      <Stack.Screen name="account/data" />
+      <Stack.Screen name="account/tickets/index" />
+      <Stack.Screen name="account/tickets/new" />
+      <Stack.Screen name="account/tickets/[id]" />
     </Stack>
   );
 }

@@ -25,6 +25,8 @@ export function mapTicket(ticket: SupportTicketWithMessages) {
     channel: ticket.channel,
     status: ticketStatusToFrontend(ticket.status),
     orderRef: ticket.orderRef ?? undefined,
+    /** R4 — what a rider's ticket is about; `null` on every other ticket. */
+    category: ticket.category ?? null,
     createdAt: ticket.createdAt.toISOString(),
     updatedAt: ticket.updatedAt.toISOString(),
     messages: ticket.messages.map(mapMessage),

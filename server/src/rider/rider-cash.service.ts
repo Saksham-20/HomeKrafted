@@ -9,6 +9,7 @@ import { SetSettlementModeDto } from './dto/set-settlement-mode.dto';
 import { ListEarningsQueryDto } from './dto/list-earnings.query.dto';
 import { ListCashEntriesQueryDto } from './dto/list-cash-entries.query.dto';
 import { depositableAmount, isCodBlocked } from './cash-ledger';
+import { earningsWindow } from './earnings-range';
 import { mapEarningsJobForRider } from './rider-jobs.mapper';
 import { JOB_WITH_RELATIONS_INCLUDE } from './rider-jobs.types';
 
@@ -161,9 +162,8 @@ export class RiderCashService {
   async earnings(user: RequestUser, query: ListEarningsQueryDto) {
     const rider = await this.riders.resolveRider(user);
 
-    const deliveredAt: Prisma.DateTimeFilter = {};
-    if (query.from) deliveredAt.gte = new Date(query.from);
-    if (query.to) deliveredAt.lte = new Date(query.to);
+    // A bare `YYYY-MM-DD` is a whole calendar day in IST, last day included — see `earnings-range.ts`.
+    const deliveredAt: Prisma.DateTimeFilter = earningsWindow(query.from, query.to);
 
     const jobs = await this.prisma.deliveryJob.findMany({
       where: { riderId: rider.id, status: 'delivered', ...(query.from || query.to ? { deliveredAt } : {}) },

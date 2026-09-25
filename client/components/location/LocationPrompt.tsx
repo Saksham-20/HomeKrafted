@@ -16,8 +16,15 @@ import styles from "./LocationPrompt.module.css";
  * nationwide, so where somebody lives changes nothing on that page, and
  * the modal's own copy is about kitchens cooking nearby. It opened over
  * the gifts grid on every first visit.
+ *
+ * `/rider` (2026-09-25): the delivery-partner page and the two documents under
+ * it (`/rider/terms`, `/rider/privacy`) are read by somebody deciding whether to
+ * ride, often opened from the rider app or a store listing. A first-time visitor
+ * met a focus-trapped "where should we deliver?" modal over a legal text — a
+ * question about buying that has nothing to do with the page and that blocks
+ * reading it until answered. Matches the route and everything under it.
  */
-const SUPPRESSED_ON = ["/login", "/signup", "/forgot-password", "/reset-password", "/checkout", "/gifts"];
+const SUPPRESSED_ON = ["/login", "/signup", "/forgot-password", "/reset-password", "/checkout", "/gifts", "/rider"];
 
 /**
  * The opening "where are you?" ask.

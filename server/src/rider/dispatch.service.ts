@@ -19,10 +19,6 @@ import { mapActiveJobForRider, mapOfferForRider } from './rider-jobs.mapper';
 
 /** D6: one offer at a time, nearest eligible rider — checked every 5s while the module is enabled. */
 const TICK_INTERVAL_MS = 5000;
-/** How often the location-ping purge runs, piggy-backing on this same interval rather than a second timer. */
-const PURGE_CHECK_INTERVAL_MS = 60 * 60 * 1000;
-const PING_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
-
 /** Statuses that count as "this rider is already carrying something" for dispatch eligibility. */
 const ACTIVE_JOB_STATUSES: DeliveryJob['status'][] = ['accepted', 'at_pickup', 'picked_up', 'at_drop'];
 
@@ -42,7 +38,6 @@ export class DispatchService implements OnModuleInit, OnModuleDestroy {
   private ticking = false;
   /** In-memory, cleared the moment a job stops being unassigned — same single-process assumption as `ShippingService.polling`. A restart re-arms it, which only costs one duplicate admin message. */
   private alertedJobIds = new Set<string>();
-  private lastPurgeAt: Date | null = null;
 
   constructor(
     private readonly prisma: PrismaService,
@@ -103,7 +98,6 @@ export class DispatchService implements OnModuleInit, OnModuleDestroy {
       }
     }
 
-    await this.purgeOldLocationPingsIfDue(now);
     return { expired, offered, alerted };
   }
 
@@ -139,7 +133,9 @@ export class DispatchService implements OnModuleInit, OnModuleDestroy {
   }
 
   private async offerNext(job: DeliveryJob, now: Date, settings: RiderDispatchSettings): Promise<boolean> {
-    const online = await this.prisma.rider.findMany({ where: { status: 'approved', isOnline: true } });
+    // A rider who has asked to close their account is not offered work: the
+    // request took them offline, and this is the second lock on that door.
+    const online = await this.prisma.rider.findMany({ where: { status: 'approved', isOnline: true, deletionRequestedAt: null } });
     if (online.length === 0) return false;
     const riderIds = online.map((r) => r.id);
 
@@ -240,13 +236,6 @@ export class DispatchService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
-  private async purgeOldLocationPingsIfDue(now: Date): Promise<void> {
-    if (this.lastPurgeAt && now.getTime() - this.lastPurgeAt.getTime() < PURGE_CHECK_INTERVAL_MS) return;
-    this.lastPurgeAt = now;
-    const cutoff = new Date(now.getTime() - PING_RETENTION_MS);
-    await this.prisma.riderLocationPing.deleteMany({ where: { recordedAt: { lt: cutoff } } });
-  }
-
   // -------------------------------------------------------------------
   // Rider-facing: offers
   // -------------------------------------------------------------------
@@ -264,6 +253,27 @@ export class DispatchService implements OnModuleInit, OnModuleDestroy {
   }
 
   async acceptOffer(rider: Rider, offerId: string) {
+    // R4. Deactivating a rider (and a deletion request) withdraws the offers
+    // they had not answered; a *suspension* does not — it only flips the
+    // status and takes them offline — and an offer the dispatcher wrote a
+    // moment after any of these (it read the rider as approved just before
+    // the change committed) is still live for up to `offerTimeoutSec`. Either
+    // way nothing here used to check who was accepting it, so this does: a
+    // rider who is no longer approved takes no work, and the offer runs out
+    // and the job returns to the queue (`expireStaleOffers`).
+    if (rider.status !== 'approved') {
+      throw new ConflictException('Only an approved rider can accept deliveries.');
+    }
+    // Same for a rider who has asked to close their account: the request
+    // withdrew what they held, and an offer written after it (the dispatcher
+    // read them as online just before) must not put a job — and COD cash —
+    // back in their hands while the request stands.
+    if (rider.deletionRequestedAt) {
+      throw new ConflictException(
+        'You have asked us to close your account, so you cannot accept deliveries. Cancel that request first if you want to keep riding.',
+      );
+    }
+
     const offer = await this.prisma.deliveryOffer.findUnique({ where: { id: offerId } });
     if (!offer || offer.riderId !== rider.id) throw new NotFoundException('Offer not found.');
     if (offer.status !== 'offered' || offer.expiresAt.getTime() <= Date.now()) {

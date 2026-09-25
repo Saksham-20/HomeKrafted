@@ -93,6 +93,11 @@ const ROUTES = [
   ['/admin/login', 'anon'],
   ['/seller/login', 'anon'],
   ['/sell', 'anon'],
+  // R4 — the delivery-partner page and the two documents under it. Public and
+  // indexable, on the consumer chrome, and the LocationPrompt stays quiet here.
+  ['/rider', 'anon'],
+  ['/rider/terms', 'anon'],
+  ['/rider/privacy', 'anon'],
   ['/corporate', 'anon'],
   ['/contact', 'anon'],
   ['/support', 'anon'],
@@ -179,6 +184,16 @@ const ROUTES = [
   ['/admin/analytics', 'admin'],
   ['/admin/audit', 'admin'],
   ['/admin/settings', 'admin'],
+  // R4 — the rider fleet, under the Fleet nav group. The two detail routes
+  // (`/admin/riders/<id>`, `/admin/deliveries/<id>`) are left out: a rider
+  // and a delivery are cuids with no seeded fixture here, and a stale one
+  // renders a not-found card on a 200 (see the NOTFOUND note on `F`).
+  ['/admin/riders', 'admin'],
+  ['/admin/sos', 'admin'],
+  ['/admin/zones', 'admin'],
+  ['/admin/deliveries', 'admin'],
+  ['/admin/rider-deposits', 'admin'],
+  ['/admin/rider-payouts', 'admin'],
 ];
 
 const VIEWPORTS = [

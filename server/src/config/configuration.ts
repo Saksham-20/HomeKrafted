@@ -89,6 +89,8 @@ export interface AppConfig {
     apiVersion: string;
     /** Optional approved template name for status sends — falls back to a plain-text message when unset (see `WhatsAppService`). */
     statusTemplate: string;
+    /** Optional approved template name for the rider SOS alert to admins — plain-text session message when unset, which Meta only delivers inside the 24h window (see `WhatsAppService.sendSosAlert`). */
+    sosTemplate: string;
   };
   sms: {
     /** Twilio-shaped (Account SID / Auth Token / from-number) — MSG91's REST shape is an equivalent swap behind the same `SmsProviderService.send`. */
@@ -243,6 +245,7 @@ export default (): AppConfig => ({
     appSecret: process.env.WHATSAPP_APP_SECRET ?? '',
     apiVersion: process.env.WHATSAPP_API_VERSION ?? 'v20.0',
     statusTemplate: process.env.WHATSAPP_STATUS_TEMPLATE ?? '',
+    sosTemplate: process.env.WHATSAPP_SOS_TEMPLATE ?? '',
   },
   sms: {
     accountSid: process.env.TWILIO_ACCOUNT_SID ?? '',

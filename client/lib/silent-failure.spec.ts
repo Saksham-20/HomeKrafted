@@ -121,9 +121,16 @@ describe("an await inside try/finally", () => {
 describe("a lib/api mutation wrapper", () => {
   const API_ROOT = join(CLIENT_ROOT, "lib", "api");
 
-  /** Same verbs as below, plus the ones the admin surfaces added later. */
+  /**
+   * Same verbs as below, plus the ones the admin surfaces added later.
+   * `acknowledge`, `resolve`, `deactivate`, `suspend` and `reinstate` are the
+   * rider-fleet admin's (R4): an SOS alert answered, a rider's account closed or
+   * put back. Each is a decision another admin may have made a moment earlier,
+   * so the refusal — "Somebody else already resolved this" — is the sentence
+   * that says why the button did nothing.
+   */
   const MUTATION_VERB =
-    /^(create|update|delete|remove|submit|cancel|approve|reject|moderate|pause|resume|skip|advance|request|apply|follow|unfollow|set|assign|issue|resend|refund|adjust|takedown|hide|feature|unfeature|flag|verify)[A-Z]/;
+    /^(create|update|delete|remove|submit|cancel|approve|reject|moderate|pause|resume|skip|advance|request|apply|follow|unfollow|set|assign|issue|resend|refund|adjust|takedown|hide|feature|unfeature|flag|verify|acknowledge|resolve|deactivate|suspend|reinstate)[A-Z]/;
 
   /** `catch { return undefined }` and its equivalents — no rethrow, nothing said. */
   const SWALLOW = /catch\s*(?:\([^)]*\))?\s*\{\s*return\s+(?:undefined|null|\[\]|\{\})?\s*;?\s*\}/;
@@ -162,7 +169,7 @@ describe("a component that mutates server state", () => {
    * ignore-comment and then earns deletion.
    */
   const MUTATION_VERB =
-    /^(create|update|delete|remove|submit|cancel|approve|reject|moderate|pause|resume|skip|advance|request|apply|follow|unfollow|set|mark)[A-Z]/;
+    /^(create|update|delete|remove|submit|cancel|approve|reject|moderate|pause|resume|skip|advance|request|apply|follow|unfollow|set|mark|acknowledge|resolve|deactivate|suspend|reinstate)[A-Z]/;
 
   /** Every identifier this file pulls in from the api layer. */
   function apiImports(source: string): string[] {

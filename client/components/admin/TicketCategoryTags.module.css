@@ -1,0 +1,8 @@
+.tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--hk-s2);
+  /* Sits under an inline meta line in the open ticket and a 4px-gap column on a row. */
+  margin-top: 2px;
+}

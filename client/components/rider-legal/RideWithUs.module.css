@@ -1,0 +1,438 @@
+/*
+  `/rider` — the recruitment page. White cards on the paper canvas, pine for
+  the two filled moments (the ledger's numerals, the closing band), the
+  terracotta italic accent word from DESIGN.md on the title. Gold never
+  carries text: the eyebrow uses `--hk-gold-text-sm`, which exists for that.
+
+  Breakpoints are the five rails (420 · 560 · 640 · 780 · 900); this page
+  uses 900 (two columns → one) and 640 (phone tightening).
+*/
+
+.page {
+  padding-block: var(--hk-s6) var(--hk-s8);
+  display: flex;
+  flex-direction: column;
+  gap: clamp(40px, 6vw, 72px);
+}
+
+/* ---- hero ---- */
+
+.hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  gap: var(--hk-s7);
+  align-items: center;
+  padding-top: clamp(0px, 2vw, 16px);
+}
+
+.heroCopy {
+  display: flex;
+  flex-direction: column;
+  gap: var(--hk-s4);
+  min-width: 0;
+}
+
+.eyebrow {
+  font-family: var(--hk-font-mono);
+  font-size: 11px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--hk-gold-text-sm);
+}
+
+.title {
+  font-family: var(--hk-font-display);
+  font-weight: 600;
+  font-size: clamp(40px, 6vw, 72px);
+  line-height: 1.02;
+  letter-spacing: -0.02em;
+  color: var(--hk-pine);
+  text-wrap: balance;
+}
+
+.accent {
+  font-style: italic;
+  color: var(--hk-terracotta-text);
+}
+
+.lede {
+  max-width: 34em;
+  font-size: clamp(17px, 1.6vw, 20px);
+  line-height: 1.55;
+  color: var(--hk-ink-2);
+}
+
+.store {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--hk-s3) var(--hk-s4);
+  margin-top: var(--hk-s2);
+}
+
+/* Words, not a button. There is no store listing to link to yet. */
+.storePill {
+  display: inline-flex;
+  align-items: center;
+  padding: 9px 16px;
+  border: 1px dashed var(--hk-pine);
+  border-radius: var(--hk-r-pill);
+  background: var(--hk-surface);
+  font-family: var(--hk-font-mono);
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--hk-pine);
+}
+
+.storeContact {
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--hk-ink-3);
+}
+
+.storeContact a,
+.contactBody a {
+  color: var(--hk-pine);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+/* ---- the delivery ledger ---- */
+
+.ledger {
+  background: var(--hk-surface);
+  border: 1px solid var(--hk-border);
+  border-radius: var(--hk-r-xl);
+  padding: var(--hk-s6);
+  box-shadow: var(--hk-shadow-card);
+}
+
+.ledgerTitle {
+  font-family: var(--hk-font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--hk-muted-2);
+  padding-bottom: var(--hk-s3);
+  border-bottom: 1px dashed var(--hk-border-2);
+}
+
+.ledgerList {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ledgerRow {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr);
+  gap: var(--hk-s3);
+  align-items: baseline;
+  padding-block: var(--hk-s3);
+  border-bottom: 1px dashed var(--hk-border-2);
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--hk-ink-2);
+}
+
+.ledgerRow:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+
+.ledgerNo {
+  font-family: var(--hk-font-mono);
+  font-size: 13px;
+  letter-spacing: 0.06em;
+  color: var(--hk-pine);
+}
+
+/* ---- section furniture ---- */
+
+.h2 {
+  font-family: var(--hk-font-display);
+  font-weight: 600;
+  font-size: clamp(26px, 3vw, 36px);
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+  color: var(--hk-ink);
+  margin-bottom: var(--hk-s4);
+}
+
+.sectionIntro {
+  max-width: 44em;
+  margin: calc(-1 * var(--hk-s2)) 0 var(--hk-s5);
+  font-size: 16px;
+  line-height: 1.6;
+  color: var(--hk-ink-3);
+}
+
+.card {
+  background: var(--hk-surface);
+  border: 1px solid var(--hk-border);
+  border-radius: var(--hk-r-lg);
+  padding: var(--hk-s5) var(--hk-s6);
+}
+
+/* ---- what the work is ---- */
+
+.workGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  gap: var(--hk-s7);
+  align-items: start;
+}
+
+.workIntro {
+  max-width: 34em;
+  font-family: var(--hk-font-display);
+  font-size: clamp(19px, 2vw, 24px);
+  line-height: 1.45;
+  color: var(--hk-pine);
+}
+
+.note {
+  padding: var(--hk-s5);
+  background: var(--hk-surface);
+  border: 1px solid var(--hk-border);
+  border-left: 3px solid var(--hk-gold);
+  border-radius: var(--hk-r-sm);
+  font-size: 15px;
+  line-height: 1.65;
+  color: var(--hk-ink-2);
+}
+
+/* ---- who can apply ---- */
+
+.whoGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--hk-s5);
+}
+
+.cardTitle {
+  font-family: var(--hk-font-display);
+  font-weight: 600;
+  font-size: 20px;
+  color: var(--hk-pine);
+  margin-bottom: var(--hk-s3);
+}
+
+.checks {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--hk-s3);
+}
+
+.checks li {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr);
+  gap: var(--hk-s2);
+  align-items: start;
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--hk-ink-2);
+}
+
+.checks svg {
+  margin-top: 3px;
+  color: var(--hk-pine);
+}
+
+/* ---- how to apply ---- */
+
+.steps {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--hk-s5);
+}
+
+.step {
+  position: relative;
+  padding-top: var(--hk-s4);
+  border-top: 2px solid var(--hk-pine);
+}
+
+.stepNo {
+  display: block;
+  font-family: var(--hk-font-display);
+  font-weight: 600;
+  font-size: 40px;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  color: var(--hk-terracotta-text);
+  margin-bottom: var(--hk-s3);
+}
+
+.stepTitle {
+  font-family: var(--hk-font-display);
+  font-weight: 600;
+  font-size: 20px;
+  color: var(--hk-ink);
+  margin-bottom: var(--hk-s2);
+}
+
+.stepBody {
+  font-size: 15px;
+  line-height: 1.6;
+  color: var(--hk-ink-3);
+}
+
+/* ---- the two documents ---- */
+
+.docGrid {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--hk-s5);
+}
+
+.docCard {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--hk-s2);
+  padding: var(--hk-s5) var(--hk-s6);
+  background: var(--hk-surface);
+  border: 1px solid var(--hk-border);
+  border-radius: var(--hk-r-lg);
+  transition:
+    border-color var(--hk-dur) var(--hk-ease),
+    transform var(--hk-dur) var(--hk-ease);
+}
+
+.docCard:hover {
+  border-color: var(--hk-pine);
+  transform: translateY(-2px);
+}
+
+.docCard:focus-within {
+  border-color: var(--hk-pine);
+}
+
+.docMeta {
+  font-family: var(--hk-font-mono);
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--hk-muted-2);
+}
+
+.docTitle {
+  font-family: var(--hk-font-display);
+  font-weight: 600;
+  font-size: 22px;
+  color: var(--hk-pine);
+}
+
+/* The stretched link — the whole card opens the document, and the heading
+   is still the one link a screen reader is offered. */
+.docLink {
+  color: inherit;
+  text-decoration: none;
+}
+
+.docLink::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+
+.docLink:focus-visible {
+  outline: none;
+}
+
+.docCard:has(.docLink:focus-visible) {
+  outline: 2px solid var(--hk-focus-ring, var(--hk-pine));
+  outline-offset: 3px;
+}
+
+.docBlurb {
+  font-size: 15px;
+  line-height: 1.55;
+  color: var(--hk-ink-3);
+}
+
+.docGo {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: var(--hk-s2);
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--hk-pine);
+}
+
+/* ---- closing band ---- */
+
+.contactBand {
+  --hk-focus-ring: var(--hk-gold-bright);
+  display: grid;
+  gap: var(--hk-s2);
+  padding: clamp(28px, 4vw, 48px);
+  background: var(--hk-pine);
+  border-radius: var(--hk-r-xl);
+  color: var(--hk-on-pine);
+}
+
+.contactTitle {
+  font-family: var(--hk-font-display);
+  font-weight: 600;
+  font-size: clamp(24px, 3vw, 34px);
+  line-height: 1.15;
+  color: var(--hk-surface);
+}
+
+.contactBody {
+  font-size: 17px;
+  line-height: 1.55;
+}
+
+.contactBand a {
+  color: var(--hk-surface);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* ---- responsive ---- */
+
+@media (max-width: 900px) {
+  .hero,
+  .workGrid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--hk-s6);
+  }
+
+  .steps {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    row-gap: var(--hk-s6);
+  }
+}
+
+@media (max-width: 640px) {
+  .whoGrid,
+  .docGrid,
+  .steps {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ledger {
+    padding: var(--hk-s5);
+  }
+
+  .card,
+  .docCard {
+    padding: var(--hk-s5);
+  }
+}

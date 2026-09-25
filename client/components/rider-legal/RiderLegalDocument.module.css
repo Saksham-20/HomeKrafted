@@ -1,0 +1,62 @@
+/*
+  The two things a rider legal page has that a shopper policy page does not:
+  a contents list (eighteen numbered sections is a long scroll on a phone)
+  and section anchors that land clear of the sticky header. Everything else
+  is `components/legal/LegalPage.module.css`, imported by the component.
+*/
+
+.contents {
+  margin-top: var(--hk-s5);
+  padding: var(--hk-s4);
+  background: var(--hk-surface);
+  border: 1px solid var(--hk-border);
+  border-radius: var(--hk-r-md);
+}
+
+.contentsTitle {
+  font-family: var(--hk-font-mono);
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--hk-muted-2);
+}
+
+.contentsList {
+  margin: var(--hk-s2) 0 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 2px var(--hk-s5);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  font-size: 14.5px;
+  line-height: 1.45;
+}
+
+.contentsList a {
+  display: block;
+  padding-block: 5px;
+  color: var(--hk-pine);
+  text-decoration: none;
+}
+
+.contentsList a:hover {
+  text-decoration: underline;
+}
+
+.contentsList a:focus-visible {
+  outline: 2px solid var(--hk-focus-ring, var(--hk-pine));
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
+/* One column once the two would each be under ~300px wide. */
+@media (max-width: 640px) {
+  .contentsList {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* The header is sticky, so an anchor without this lands under it. */
+.sectionHeading {
+  scroll-margin-top: 96px;
+}

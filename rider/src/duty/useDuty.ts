@@ -13,8 +13,28 @@
  * the disclosure screen itself — this hook has no navigation dependency,
  * so it stays testable and reusable; `app/(app)/(tabs)/index.tsx` is the
  * one place that turns that outcome into `router.push("/disclosure")`.
+ *
+ * **The argument is the server's answer, not a seed.** `useDuty(serverOnline)`
+ * is handed `isOnDuty(me)` (`./onDuty.ts`) — `RiderMe.isOnline` AND still
+ * approved AND no deletion request, the server's own rule for keeping a
+ * position — and follows it: Home re-reads the rider quietly
+ * (`useKeepRiderMeFresh`), and the server forces a rider offline without this
+ * phone's help — an admin suspends them, or a deletion request is filed from
+ * another phone. A hook that only read the value once kept saying "You're
+ * online" (with the SOS button, offer polling and a running location service)
+ * until something remounted the screen. So when the value CHANGES the local
+ * state takes it, and a change to offline also stops the location service,
+ * because the server going offline does not stop the phone tracking. Home asks
+ * for a fresh read after every duty change of its own, so "the value that last
+ * arrived" always includes what the rider just did.
+ *
+ * **Tracking follows the same answer in both directions.** The phone stops
+ * when the answer is "not on duty" — on the change, and also at first sight
+ * (below) — and it only restarts a service the OS killed while the answer is
+ * "on duty". A read that FAILS is not an answer: `useRiderMe` keeps the last
+ * one, so nothing here moves and nothing is stopped.
  */
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { setDuty } from "@/api/duty";
 import { ApiError } from "@/api/http";
@@ -35,7 +55,8 @@ export type GoOnlineOutcome =
   | { ok: false; reason: "needs_disclosure" }
   | { ok: false; reason: "permission_denied"; message: string }
   | { ok: false; reason: "no_fix"; message: string }
-  | { ok: false; reason: "server"; message: string };
+  /** `message` is the server's own sentence, verbatim. `status` lets the caller tell "the state I showed is stale" (a 409) from a broken connection (0) without matching on the sentence. */
+  | { ok: false; reason: "server"; message: string; status?: number };
 
 export type GoOfflineOutcome = { ok: true } | { ok: false; message: string };
 
@@ -46,16 +67,65 @@ export interface UseDutyResult {
   goOffline: () => Promise<GoOfflineOutcome>;
 }
 
-export function useDuty(initialOnline: boolean): UseDutyResult {
+export function useDuty(serverOnline: boolean): UseDutyResult {
   const { t } = useT();
-  const [isOnline, setIsOnline] = useState(initialOnline);
+  const [isOnline, setIsOnline] = useState(serverOnline);
+  const [seenServerOnline, setSeenServerOnline] = useState(serverOnline);
   const [busy, setBusy] = useState(false);
+
+  // Follow the server. Adjusted while rendering rather than in an effect, so
+  // the screen never commits a frame that still says "online" after the
+  // server has said otherwise (React's "storing information from previous
+  // renders"). Only a CHANGE moves it: a `goOnline` that has not been
+  // re-read yet is the local state being ahead of a stale `RiderMe`, which is
+  // why Home asks for a fresh read after each of its own duty changes.
+  if (seenServerOnline !== serverOnline) {
+    setSeenServerOnline(serverOnline);
+    setIsOnline(serverOnline);
+  }
+
+  // The server went from online to offline without this phone doing it (an
+  // admin suspended the rider, a deletion request was filed elsewhere). The
+  // foreground service and its "You're online" notification are not stopped
+  // by that; without this the rider is offline to dispatch and still tracked.
+  // Stopping is idempotent, so a `goOffline` of our own that got there first
+  // costs nothing.
+  const previousServerOnline = useRef(serverOnline);
+  useEffect(() => {
+    const was = previousServerOnline.current;
+    previousServerOnline.current = serverOnline;
+    if (was && !serverOnline) void stopBackgroundLocation().catch(() => undefined);
+  }, [serverOnline]);
+
+  // First sight of a rider who is NOT on duty. There is no online-to-offline
+  // change for the effect above to see when the screen opens on an answer
+  // that is already "offline" — a deletion request filed from another phone,
+  // an admin's suspension, an account paused while the app was closed — yet
+  // the foreground service the OS kept alive (`killServiceOnDestroy: false`)
+  // is still tracking and still showing "You're online". Stop it, once, if
+  // and only if something is running. A duty press of this session's own
+  // (`dutyTouched`) means somebody is mid-shift and this check is late: it
+  // must never kill the service they just started.
+  const offDutyOnFirstSight = useRef(!serverOnline);
+  const dutyTouched = useRef(false);
+  useEffect(() => {
+    if (!offDutyOnFirstSight.current) return;
+    void (async () => {
+      try {
+        if (!(await isBackgroundLocationActive())) return;
+        if (dutyTouched.current) return;
+        await stopBackgroundLocation();
+      } catch {
+        // Nothing to show a rider: stopping is idempotent, and a failed check is not a reason to alarm anyone.
+      }
+    })();
+  }, []);
 
   // The server says online but the OS may have killed the app (and its
   // task) since. Restart tracking silently when the permission still
   // stands; otherwise the rider sees "online" and dispatch sees nothing.
   useEffect(() => {
-    if (!initialOnline) return;
+    if (!serverOnline) return;
     void (async () => {
       try {
         if (await isBackgroundLocationActive()) return;
@@ -65,9 +135,10 @@ export function useDuty(initialOnline: boolean): UseDutyResult {
         // Nothing to show here: the permission screen names the gap.
       }
     })();
-  }, [initialOnline, t]);
+  }, [serverOnline, t]);
 
   const goOnline = useCallback(async (): Promise<GoOnlineOutcome> => {
+    dutyTouched.current = true;
     setBusy(true);
     try {
       let foreground = await getForegroundPermission();
@@ -106,13 +177,16 @@ export function useDuty(initialOnline: boolean): UseDutyResult {
       setIsOnline(true);
       return { ok: true };
     } catch (err) {
-      return { ok: false, reason: "server", message: err instanceof ApiError ? err.message : t("duty.genericError") };
+      return err instanceof ApiError
+        ? { ok: false, reason: "server", message: err.message, status: err.status }
+        : { ok: false, reason: "server", message: t("duty.genericError") };
     } finally {
       setBusy(false);
     }
   }, [t]);
 
   const goOffline = useCallback(async (): Promise<GoOfflineOutcome> => {
+    dutyTouched.current = true;
     setBusy(true);
     try {
       const fix = await getCurrentFix();

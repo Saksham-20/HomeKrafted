@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { RiderPaySettings } from './rider-pay';
+import { DEFAULT_EMERGENCY_PHONE } from './legal-versions';
 
 /**
  * The dispatch/pay tuning knobs — `PlatformSetting` rows under the
@@ -9,16 +10,24 @@ import { RiderPaySettings } from './rider-pay';
  * that has never had one written behaves exactly like the constants it
  * replaces.
  *
- * **Deliberately not folded into `AdminSettingsService`'s typed
- * `PlatformSettings`.** That interface backs the general `/admin/settings`
- * screen (`UpdateSettingsDto`), and these eight numbers are dispatch
- * internals an operator tunes far more rarely than a commission rate —
- * putting them on the same screen before there is a reason to (a
- * settings UI for them is not in this brief) would be exposing knobs
- * nobody asked to see yet. The underlying mechanism is identical
- * (`PlatformSetting.key -> value`, defaulted, string-encoded), and a
- * `rider.*`-scoped admin surface can read/write these same rows later
- * without a schema change.
+ * **The eight numbers are deliberately not folded into
+ * `AdminSettingsService`'s typed `PlatformSettings`.** That interface
+ * backs the general `/admin/settings` screen (`UpdateSettingsDto`), and
+ * these are dispatch internals an operator tunes far more rarely than a
+ * commission rate — putting them on the same screen before there is a
+ * reason to would be exposing knobs nobody asked to see yet. The
+ * underlying mechanism is identical (`PlatformSetting.key -> value`,
+ * defaulted, string-encoded), and a `rider.*`-scoped admin surface can
+ * read/write these same rows later without a schema change.
+ *
+ * **The three *contact* settings are on that screen** (R4 round 2):
+ * `rider.supportPhone`, `rider.emergencyPhone` and `rider.companyUpiId`
+ * are what a rider's Help, SOS and cash screens show, an operator has to
+ * be able to set them without a database session, and until they could,
+ * nothing in the product wrote those rows at all. They are read below and
+ * written by `AdminSettingsService.update` (validated by
+ * `rider-contact-settings.ts`, audited with before and after) — the row key
+ * is the request field, so the two sides cannot name it differently.
  */
 export interface RiderDispatchSettings extends RiderPaySettings {
   /** Metres. `rider.arriveRadiusM`, default 300 — how close "Arrived" may be tapped from. */
@@ -64,6 +73,30 @@ export class RiderSettingsService {
     const row = await this.prisma.platformSetting.findUnique({ where: { key: `${KEY_PREFIX}companyUpiId` } });
     const value = row?.value?.trim();
     return value ? value : null;
+  }
+
+  /**
+   * `rider.supportPhone` — the number the rider app shows on its Help and
+   * SOS screens (R4). `null` when nothing is set, and the app then hides
+   * the call button rather than dialling a placeholder — the same
+   * "absence is not a value" rule as `getCompanyUpiId`.
+   */
+  async getSupportPhone(): Promise<string | null> {
+    const row = await this.prisma.platformSetting.findUnique({ where: { key: `${KEY_PREFIX}supportPhone` } });
+    const value = row?.value?.trim();
+    return value ? value : null;
+  }
+
+  /**
+   * `rider.emergencyPhone` — the platform's emergency number, **defaulting
+   * to 112** (India's single emergency line). Unlike the support phone it
+   * has a real default, because the SOS screen must always have something
+   * to dial; an operator only sets it to override that.
+   */
+  async getEmergencyPhone(): Promise<string> {
+    const row = await this.prisma.platformSetting.findUnique({ where: { key: `${KEY_PREFIX}emergencyPhone` } });
+    const value = row?.value?.trim();
+    return value ? value : DEFAULT_EMERGENCY_PHONE;
   }
 
   async get(): Promise<RiderDispatchSettings> {

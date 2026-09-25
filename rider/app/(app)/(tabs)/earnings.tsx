@@ -9,12 +9,15 @@
  */
 import { useMemo, useState } from "react";
 import { ActivityIndicator, StyleSheet, View } from "react-native";
+import { router } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
 
 import { useT } from "@/i18n";
 import { getEarnings } from "@/api/earnings";
 import { currentWeekRange, groupEarnings } from "@/earnings/grouping";
 import { formatCurrency } from "@/format";
+import { newTicketHref } from "@/support/categories";
+import { Button } from "@/components/Button";
 import { Notice } from "@/components/Notice";
 import { Screen } from "@/components/Screen";
 import { Segmented } from "@/components/Segmented";
@@ -123,6 +126,11 @@ function EarningsBody({
           ))}
         </View>
       )}
+
+      {/* A payout that looks short or late: the ticket opens already filed under "Payout or earnings" (R4). */}
+      <Button variant="ghost" onPress={() => router.push(newTicketHref("earnings"))}>
+        {t("support.askAboutPayout")}
+      </Button>
     </>
   );
 }

@@ -45,10 +45,19 @@ export function arrivedDrop(jobId: string, body: ArriveRequest): Promise<ActiveD
   return http.post<ActiveDeliveryJob>(`/rider/jobs/${encodeURIComponent(jobId)}/arrived-drop`, body);
 }
 
-export function deliverJob(jobId: string, body: DeliverRequest): Promise<ActiveDeliveryJob | null> {
-  return http.post<ActiveDeliveryJob | null>(`/rider/jobs/${encodeURIComponent(jobId)}/deliver`, body);
+/**
+ * The server answers an EMPTY 200 here (the handler returns `null`, and Nest
+ * sends nothing for it — the job has just left the active set), which
+ * `http` reads as `undefined`, not `null`. The type has said `| null` since
+ * R2; `npm run contract` found the runtime value was `undefined`. Coerced
+ * here, the same way `getActiveJob`/`getCurrentOffer` do, so the value a
+ * caller sees is the one the type promises.
+ */
+export async function deliverJob(jobId: string, body: DeliverRequest): Promise<ActiveDeliveryJob | null> {
+  return (await http.post<ActiveDeliveryJob | null | undefined>(`/rider/jobs/${encodeURIComponent(jobId)}/deliver`, body)) ?? null;
 }
 
-export function failJob(jobId: string, body: FailJobRequest): Promise<ActiveDeliveryJob | null> {
-  return http.post<ActiveDeliveryJob | null>(`/rider/jobs/${encodeURIComponent(jobId)}/fail`, body);
+/** Empty 200 body on success — see `deliverJob`. */
+export async function failJob(jobId: string, body: FailJobRequest): Promise<ActiveDeliveryJob | null> {
+  return (await http.post<ActiveDeliveryJob | null | undefined>(`/rider/jobs/${encodeURIComponent(jobId)}/fail`, body)) ?? null;
 }

@@ -1,0 +1,91 @@
+.row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--hk-s2);
+  padding: var(--hk-s4) 0;
+  border-bottom: 1px solid var(--hk-divider);
+}
+
+.row:first-child {
+  padding-top: 0;
+}
+
+.row:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+
+.row:focus {
+  outline: none;
+}
+
+.row:focus-visible {
+  outline: 2px solid var(--hk-focus-ring, var(--hk-pine));
+  outline-offset: 4px;
+  border-radius: var(--hk-r-sm);
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--hk-s2) var(--hk-s3);
+}
+
+.label {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--hk-ink);
+}
+
+.required {
+  font-size: 13px;
+  color: var(--hk-muted);
+}
+
+.missing {
+  font-size: 13px;
+  color: var(--hk-muted);
+}
+
+/* Terracotta on the white card is 4.55:1 (M34). */
+.missingRequired {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--hk-terracotta);
+}
+
+.meta,
+.note {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--hk-muted);
+}
+
+.note {
+  color: var(--hk-ink-2);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--hk-s2);
+  margin-top: var(--hk-s1);
+}
+
+.imageWrap {
+  padding: var(--hk-s2);
+  background: var(--hk-surface-3);
+  border: 1px solid var(--hk-border);
+  border-radius: var(--hk-r-md);
+}
+
+.image {
+  display: block;
+  max-width: 100%;
+  max-height: 520px;
+  margin: 0 auto;
+  object-fit: contain;
+  border-radius: var(--hk-r-sm);
+}

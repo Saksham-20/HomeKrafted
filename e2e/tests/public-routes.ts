@@ -20,9 +20,12 @@
  * - **This list** is the CI gate. It runs on every push, has to stay
  *   fast, and covers the surfaces a broken deploy would embarrass you on
  *   first.
- * - **`e2e/sweep.mjs`** is the real coverage: all 87 routes × 4 roles × 2
- *   viewports, axe included, screenshots written. It is slower and run
- *   deliberately — before calling a visual change done, per `CLAUDE.md`.
+ * - **`e2e/sweep.mjs`** is the real coverage: every route in its own
+ *   `ROUTES` list (the count is whatever that list holds — read it there, it
+ *   grows), each visited as the one role that can reach it and at every
+ *   viewport in its `VIEWPORTS`, axe included, screenshots written. It is
+ *   slower and run deliberately — before calling a visual change done, per
+ *   `CLAUDE.md`.
  *
  * Adding a public route means adding it here *and* to the sweep's own
  * list. If you only do one, do the sweep.
@@ -41,4 +44,10 @@ export const PUBLIC_ROUTES = [
   // all of them.
   '/terms',
   '/sitemap',
+  // The rider recruitment page and the two rider documents (R4). Public,
+  // under the ordinary consumer chrome, and unreviewed drafts — so they are
+  // exactly the pages that owe the contrast gate before anybody links them.
+  '/rider',
+  '/rider/terms',
+  '/rider/privacy',
 ] as const;

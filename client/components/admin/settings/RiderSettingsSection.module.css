@@ -1,0 +1,48 @@
+/* Fields come from `components/portal/Field`; the section shell from `FormSection`. */
+
+.controls {
+  display: flex;
+  flex-direction: column;
+  gap: var(--hk-s4);
+  min-width: 0;
+}
+
+/* A phone number or a UPI id is short — a full-width box reads as though a paragraph is wanted. */
+.field {
+  max-width: 420px;
+}
+
+.gaps {
+  margin: 0;
+  padding-left: 1.1em;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.state {
+  margin: 0;
+  font-size: 13px;
+  color: var(--hk-muted);
+  min-height: 1.4em;
+}
+
+.stateSaved {
+  color: var(--hk-pine);
+}
+
+/* Why a field is greyed out. Ink, not muted: it is the sentence that says what to do about it. */
+.locked {
+  font-weight: 600;
+  color: var(--hk-ink);
+}
+
+/* A refusal: the server's sentence first, exactly as it came, then what that means for the rest of the form. */
+.failureSentence,
+.failureNote {
+  margin: 0;
+}
+
+.failureNote {
+  margin-top: var(--hk-s2);
+}

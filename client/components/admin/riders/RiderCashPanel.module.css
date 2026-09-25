@@ -1,0 +1,62 @@
+.block {
+  display: flex;
+  flex-direction: column;
+  gap: var(--hk-s3);
+  padding-top: var(--hk-s4);
+  border-top: 1px solid var(--hk-divider);
+}
+
+.heading {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--hk-ink);
+}
+
+.heading:focus {
+  outline: none;
+}
+
+.heading:focus-visible {
+  outline: 2px solid var(--hk-focus-ring, var(--hk-pine));
+  outline-offset: 4px;
+  border-radius: var(--hk-r-sm);
+}
+
+.lead {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--hk-ink-3);
+  max-width: 68ch;
+}
+
+.limitRow {
+  display: flex;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: var(--hk-s3);
+}
+
+.limitRow > :first-child {
+  flex: 1 1 260px;
+  max-width: 360px;
+}
+
+/* Lines the button up with the control, not with the label above it. */
+.limitRow > button {
+  margin-top: 26px;
+}
+
+/* The blockers Notice's list — sentences, so a real list with room between them. */
+.blockers {
+  margin: 0;
+  padding-left: 1.2em;
+  display: flex;
+  flex-direction: column;
+  gap: var(--hk-s2);
+}
+
+.blockerNote {
+  margin: var(--hk-s3) 0 0;
+}

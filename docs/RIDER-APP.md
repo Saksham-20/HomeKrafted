@@ -5,11 +5,15 @@ Own-fleet delivery for Chandigarh tricity. **Android first.** The website's
 
 Status: **R1 (server), R5a (app shell + onboarding) built 2026-09-14; R2
 (server), R5b (duty, offers, job flow), R3 (server, cash and payouts) and
-R5c (money, account, help) built 2026-09-15 — none of it committed or
-deployed. R4 next. §3a (H3 hexagon zones, D16–D18) is planned and unbuilt
-as of 2026-09-25; it supersedes D5.** Every number marked *(placeholder)*
-is a business decision, editable in admin settings, not a constant in
-code.
+R5c (money, account, help) built 2026-09-15 and committed. R4 (safety,
+support, compliance — server, web and app) built 2026-09-25: §10 "R4 — as
+built" says what exists, where it differs from the brief and what is still
+open. R4 is not deployed; whether production already has the R1–R3
+migrations is unconfirmed (`docs/DEPLOY.md`, "R4 ships with"). R6
+(production readiness) is next. §3a (H3 hexagon zones, D16–D18) is planned
+and unbuilt as of 2026-09-25; it supersedes D5.** Every number marked
+*(placeholder)* is a business decision, editable in admin settings, not a
+constant in code.
 
 ---
 
@@ -28,7 +32,7 @@ code.
 | D9 | Cash settlement: **rider chooses** "deduct from payout" (default) or "I'll deposit" | User's brief. Either way, over the cash limit ⇒ no new COD offers (prepaid still allowed) — Zomato's model. |
 | D10 | Deposit v1 = **UPI to company VPA + rider submits UTR → admin verifies**. Razorpay collect in R3b | Works with zero integration on day one. Razorpay test keys exist; adding `RazorpayOrderPurpose.rider_deposit` is a follow-up. |
 | D11 | KYC documents go to a **private directory never served by nginx**, streamed only to admins | Aadhaar/DL/PAN photos under public `/uploads` (UUID-obscured) is not acceptable. |
-| D12 | **Never store a full Aadhaar number.** Last 4 digits only; rider uploads a *masked* Aadhaar (first 8 digits hidden) | UIDAI rules for non-authorised entities. DigiLocker verification later. |
+| D12 | **Never store a full Aadhaar number.** Last 4 digits only; the rider is asked to cover the first 8 digits of the card in each photo — **nothing masks the image server-side** (built R4; §8 item 20) | UIDAI rules for non-authorised entities. DigiLocker verification later. |
 | D13 | The chef's pickup address is shown to **the assigned rider only, only while the job is active** (accepted → picked up) | This is a deliberate **third** surface for `VendorProfile.pickup*` (CLAUDE.md M36b names two). A rider cannot collect without it. It disappears from the rider's history once picked up. |
 | D14 | Buyer phone is shown to the assigned rider only until delivered/failed. Call masking (Exotel/Knowlarity) in R6 | Riders must be able to call a customer who is not answering the door. Masking is a provider key. |
 | D15 | Photos are **camera-only** (no gallery) for proofs, re-encoded and EXIF-stripped server-side like every upload | A gallery pick is not proof of anything. GPS from the phone is sent as separate fields, not left in EXIF. |
@@ -169,6 +173,12 @@ override (the buyer lost their phone is real).
   notification sound test, digital ID card, battery/permission health check,
   Rider Agreement, Privacy Policy, download my data, delete account request,
   logout.
+
+> **Built state (R4, 2026-09-25):** SOS, support tickets, download-my-data,
+> the deletion request and the two legal pages are built (§10 "R4 — as
+> built"). **Vehicle, bank/UPI and zone changes after approval are not** —
+> a support ticket (`account_documents`) is the only route today, and
+> nothing re-verifies or holds a payout for a changed bank account.
 
 ---
 
@@ -340,7 +350,7 @@ pre-R7 ping has no cell, which correctly reads as "we did not compute one".
    `SHADOWFAX_ENABLED`/`RIDER_DISPATCH_ENABLED` shape). While off, compute
    both answers on every tick and log the disagreements; flip it when the log
    is boring. The old code path is deleted only after that.
-3. **The admin paints cells on a map.** `/admin/deliveries/zones` gets a
+3. **The admin paints cells on a map.** `/admin/zones` gets a
    cell editor: click to add or remove, the zone's cells tinted, unclaimed
    cells hollow, a warning listing cells no zone holds. `cellToBoundary`
    gives the outline for a Leaflet/MapLibre layer — **no Google Maps key**,
@@ -386,7 +396,13 @@ POST   /rider/cash/deposits              { amount, utr }
 PUT    /rider/settlement-mode            { mode }
 GET    /rider/earnings?from&to           per-job pay + payouts
 POST   /rider/sos                        { lat, lng, jobId? }
+GET    /rider/legal                      versions in force, document URLs, support + emergency numbers (R4)
+POST   /rider/me/deletion-request        { reason? } — a request, not an erasure (R4)
+POST   /rider/me/deletion-request/cancel                                       (R4)
+GET    /rider/me/export                  the rider's own data, JSON, no-store   (R4)
 ```
+**Support:** the shopper app's `/support/tickets` routes, with one added optional field, `category`
+(R4). Only a rider's own ticket may carry it; every other role's is ignored and stored `null`.
 **Seller:** `POST /seller/deliveries/:jobId/handover-photo`, `GET /seller/orders/:id/delivery`.
 **Buyer:** delivery OTP + rider first name + status on `GET /orders/:id`.
 **Admin** (`@RequireAdminScope('riders')` — new scope): zones CRUD; rider
@@ -434,7 +450,7 @@ action per screen, high contrast, works in Hindi/Punjabi.
 | **R1** | Schema + migration; `rider` role; zones; onboarding + consents + private KYC documents; admin rider review/approve; seed tricity zones | — |
 | **R2** | Delivery jobs: create from order (admin), dispatch/offers with timeout, rider job lifecycle, geofence checks, proofs, delivery OTP, order status + buyer notifications, location pings | R1 |
 | **R3** | Cash ledger, cash limit gating, UTR deposits + admin verify, settlement mode, weekly payout generation with deduction, admin pay | R2 |
-| **R4** | SOS, support tickets for riders, account deletion/data export requests, gig-worker CSV export, legal pages (`/rider/terms`, `/rider/privacy` on the website — Play needs public URLs) | R1 |
+| **R4** ✅ | SOS, support tickets for riders, account deletion/data export requests, gig-worker CSV export, legal pages (`/rider/terms`, `/rider/privacy` on the website — Play needs public URLs). **Built 2026-09-25** (server, web, app, both contract harnesses; not deployed) — §10 "R4 — as built" | R1 |
 | **R5** | Rider app: auth, onboarding, home/duty with background location, offers, job flow with camera, cash, earnings, account/settings, help/SOS, i18n (en/hi/pa) | R1–R4 APIs |
 | **R6** | FCM ring + heads-up channel, call masking, Razorpay UPI deposit, admin web screens polish, Play Store: listing, data-safety form, background-location declaration video, internal → closed testing (Play requires 12 testers × 14 days for new personal accounts) | R5 |
 | **R7** | **H3 zones (§3a):** `DeliveryZoneCell`, cell columns, `latLngToCell` membership + `gridDisk` spillover ranking, the derive-from-circles migration behind `RIDER_ZONES_H3`, the admin cell editor, demand buckets on pings and jobs | R2 (schedulable any time after R4; **before** any heatmap or surge work) |
@@ -488,6 +504,56 @@ changes.
     six-cell zone (~31 km²) the right size for one rider pool?
 12. A map basemap for the admin cell editor: MapLibre against OSM tiles
     (usage policy applies), a paid tile key, or a committed static image?
+
+**Recorded in R4 — decisions taken and gaps found, to confirm, overturn or
+schedule.** The detail and the code that shows each is in §10 "R4 — as built".
+
+13. **SOS pages admins holding the `riders` scope, not `support`** (the R4
+    brief said `support`). Whoever runs the fleet desk holds `riders`; a
+    `support`-only admin is not paged. Confirm, or add `support` as a second
+    recipient scope.
+14. **A suspended rider mid-delivery keeps the delivery in front of them**
+    — the buyer's address and phone included — until an admin cancels,
+    reassigns or overrides it. Suspend takes them offline and stops them
+    going online; it does not touch a job they hold, and no job route checks
+    the rider's status. (Deactivate, by contrast, is refused while a delivery
+    is in flight.) Should suspend refuse, or release the job?
+15. **Vehicle, bank/UPI and zone changes after approval (§2.5) are not
+    built.** A support ticket is the only route.
+16. **A failed, cancelled or returned `DeliveryJob` can never get a second
+    rider.** One job per (order, kitchen, address) is unique, so creating it
+    again is a 409 ("a parcel keeps a single delivery job … a rider cannot be
+    sent for it again from here"). Nothing in the panel recovers it. Should an
+    ended job be re-openable?
+17. **Rejecting a payout does not free its period.** `RiderPayout` is unique
+    on rider + period and Generate skips a rejected one as
+    `already_generated`, so a rejected week cannot be re-cut for the same
+    dates. Needs a "free the period" action or a different key.
+18. **Delivery proof photos go through the public upload pipeline**
+    (`UploadsService.storeImage(…, 'delivery', …)`) and nothing purges
+    them. They show a kitchen and a buyer's home, they are served from
+    `/uploads/` without a login (an unguessable URL is the only guard), and
+    the admin delivery detail returns their URLs. §7's "proofs 180 days" is
+    **not enforced**, and the privacy text names no period for them. Move
+    them to a private directory with a retention job, or state the gap to
+    the rider.
+19. **No erasure tooling exists.** Deactivate deletes and anonymises
+    nothing; what statutory retention requires is a lawyer's procedure, not
+    a button. The privacy text says a person handles an erasure request and
+    that nothing erases a rider's rows by itself.
+20. **Aadhaar photographs are not masked server-side.** The rider is told to
+    cover the first 8 digits; the image is kept as taken and a whole number
+    that shows is kept as it shows. Counsel decides whether to collect the
+    image at all (D12 was written as if masking were guaranteed).
+21. **The gig-worker registry CSV's column set is a guess.** Nobody has held
+    the government portal's upload template
+    (`GIG_REGISTRY_COLUMNS_VERIFIED_AGAINST_PORTAL = false`).
+22. **An idempotent replay of deposit-verify, payout-pay or a cash
+    adjustment still writes a second audit row and re-notifies the rider**
+    (the stored result is returned, so no money moves twice). Pinned as a
+    known defect in the admin contract run.
+23. **Rider legal drafts, and the business details they print, need a
+    lawyer and the owner** — see `docs/LAUNCH-READINESS.md` §0.5.
 
 ---
 
@@ -706,8 +772,10 @@ blocks the order status change, same as `reconcileOrderStatus`.
 open cash block on *all* orders — COD block only filters offers — and a
 fix; going offline refused while holding a job), `POST /rider/location`
 (≤ 50 pings, drop points older than 10 min or with accuracy > 100 m,
-update `lastLat/lng/At` from the newest). A daily purge of pings older
-than 30 days runs on the dispatcher's interval (once per hour check).
+update `lastLat/lng/At` from the newest). Pings older than 30 days are
+purged by `RiderLocationRetentionService` on its own hourly timer (R4; this
+line said "on the dispatcher's interval", which meant never while
+`RIDER_DISPATCH_ENABLED` was off).
 
 **Seller + buyer** — `POST /seller/deliveries/:jobId/handover-photo`
 (seller owns vendor, job in `at_pickup | accepted`), `GET
@@ -719,7 +787,8 @@ riderFirstName, otp }` where otp is shown only before delivered.
 (proofs, offer history, pings for the job), `POST .../reassign {
 riderId? }` (withdraws live offer / removes rider, back to unassigned or
 direct-assigns), `POST .../cancel { reason }`, `POST .../override-deliver
-{ reason }`.
+{ reason, cashCollected? }` (required on a cash job a rider holds; `true` writes
+the `cod_collected` entry in the flip's transaction).
 
 **Tests:** unit — pay table (e.g. 5.34 km, 13 min wait = 2500 + 3.3×600
 rounded + 3×100 = 4780 paise), ranking, geofence, otp lockout; e2e — full
@@ -781,6 +850,226 @@ history response contains no pickup line.
 - Admin web screens (portal kit, CLAUDE.md "The portal kit"): Riders queue +
   detail with document viewer, Zones, Deliveries, Deposits, Rider payouts,
   SOS. Add `riders` to `AdminShell` nav with the scope map.
+
+### R4 — as built (2026-09-25)
+
+**Built: server, web and app, plus two contract harnesses. Not deployed.**
+One migration, `20260925100000_rider_safety_support` — additive
+(`RiderSosEvent` gains `acknowledgedAt`, `acknowledgedById` and one FK, its
+`lat`/`lng` become nullable; `SupportTicket` gains a nullable `category`),
+nothing backfilled. The deploy checklist and env vars are `docs/DEPLOY.md`
+"R4 ships with"; the routes are `docs/API.md`; how it is proved is
+`docs/TESTS.md` "The rider fleet"; the tester click paths are
+`docs/TESTING.md` "The rider fleet (R4)"; the app's half, with its rules, is
+`rider/README.md`. The brief above is what was asked for. This is what exists.
+
+**Server**
+
+- **`GET /rider/legal`** — the versions in force (`2026-09-25.1` for both at
+  the time of writing), `effectiveDate`, the two document URLs (absolute,
+  built from the server's `siteUrl` so a staging box never links production),
+  `supportPhone` (`null` until `rider.supportPhone` is set) and
+  `emergencyPhone` (`112` until `rider.emergencyPhone` is). Open to a rider in
+  any status. `POST /rider/me/consents` refuses a version that is not current
+  with a sentence saying what to do and **records nothing**; there is no
+  re-consent flow, so an older accepted version stays as recorded and only a
+  new acceptance is held to the current one. The constants live in
+  `server/src/rider/legal-versions.ts` and `client/lib/rider-legal/versions.ts`
+  and a spec holds the two equal; the app carries none (§10 rules below).
+- **`POST /rider/sos`** — a safety report is **never refused over an optional
+  field and never checks the rider's status**, so an applicant, a rejected
+  rider and a deactivated one can all raise it. An unusable position (`0,0`,
+  out of range, half a pair) or a `jobId` that is not the rider's is *dropped*,
+  not refused; with no position the newest ping from the last fifteen minutes
+  stands in, and if there is none the alert says so and stores `null`, never
+  `0,0`. Answers 201 with the numbers to dial (the rider's own emergency
+  contact, else `112`) and `duplicate`. A second press while the rider's
+  earlier alert is still `open` and under **ten minutes** old is the same
+  emergency (the position is refreshed, nobody is paged twice); an
+  acknowledged alert never absorbs a press. A repeat press at least fifteen
+  seconds after a first press that **reached nobody** re-runs the
+  notification. **Recipients are admins holding the `riders` scope** — the
+  brief said `support` (§8 item 13) — in their inbox and on email, SMS and
+  WhatsApp wherever they have the contact detail; a failing provider is logged
+  and never fails the alert; the rider's free text goes through as one plain
+  line. Throttled to five presses a minute **per verified rider**, on top of
+  the per-IP limit, never in place of it.
+- **The admin SOS queue** — `GET /admin/sos` (opens on `open`, counts that do
+  not move with the filter, open first then newest, paged), `POST
+  /admin/sos/:id/acknowledge` and `/resolve` (a note is required; one of two
+  simultaneous acknowledgements wins; a second is a 409 naming the first
+  admin). Scope `riders`.
+- **Support tickets** — the existing routes plus `category` (`payout ·
+  cash_deposit · order_problem · app_problem · safety_accident ·
+  account_documents · other`). It is optional and applies to riders only.
+- **`POST /rider/me/deletion-request`** (+ `/cancel`) — sets
+  `deletionRequestedAt`, takes the rider **offline**, withdraws offers they had
+  not answered and puts that job back on the queue. It is **refused, all
+  clauses at once and with the amounts in rupees**, while a cash balance is
+  owed (or is in credit), a delivery is in flight, a deposit awaits
+  verification or a payout is pending — the brief named only the first.
+  Idempotent (the first timestamp is kept). While it stands the server
+  **refuses to put the rider back on duty and to accept an offer**, and
+  dispatch skips them. It can be cancelled until an admin closes the account,
+  then it is a 409. Asking and cancelling share **six an hour** per rider; the
+  admins are told once a day per rider, however often it is asked; the
+  rider's own words are cleaned to one plain line first. It is a request, not
+  an act.
+- **`GET /rider/me/export`** — the rider's own data as `no-store` JSON: three an
+  hour per rider. It carries no storage key, buyer detail, pickup address,
+  delivery code, admin id or note, or other rider's row; the ping trail is a
+  count and a span, never the points; a proof is a fact (which delivery,
+  which stage, when), never the file; the Aadhaar is its last four digits. It
+  says inside the file what it does not contain and how to ask for it. Pinned by
+  `rider-export-privacy.spec.ts`.
+- **`POST /admin/riders/:id/deactivate`** — `approved | suspended →
+  deactivated`, `exitedAt` stamped (the registry's exit date), offline,
+  unanswered offers withdrawn, **every refresh token revoked**, reason required
+  and sent to the rider word for word, audited. Also accepted for a rider in
+  **any** status who has asked to leave (no exit date if they were never
+  approved). **Refused with a 409 naming the job while a delivery is in
+  flight**, and then nothing has changed. It **deletes and anonymises
+  nothing**. `POST /admin/riders/:id/gov-registered` stamps the date once,
+  audited, refuses a never-approved rider, and is allowed after deactivation
+  (their exit is what is being reported).
+- **`GET /admin/riders/export/gig-registry?from&to`** — a CSV attachment, header
+  row first: `event_type, event_date, rider_id, full_name, date_of_birth,
+  gender, phone, aadhaar_last4, vehicle_type, vehicle_number, zone,
+  reported_on`; one row per onboarding (`approvedAt`) and per exit
+  (`exitedAt`) in range, dates as whole IST days inclusive, spreadsheet
+  formulas neutralised, audited with the range and the row count and **never a
+  name, id or phone**. A hand-off file — the operator uploads it and then
+  presses "Mark as reported". **The column set is unverified** (§8 item 21).
+- **Location retention** — `RiderLocationRetentionService` deletes pings older
+  than 30 days (`PING_RETENTION_DAYS`), first ten minutes after boot and then
+  hourly, **whatever `RIDER_DISPATCH_ENABLED` says**. It is the only automatic
+  deletion in the fleet.
+- **Console round 2** — the queue and lists carry the server's own summary
+  counts; riders search by name, phone or id (a search spans every status);
+  `GET /admin/riders/:id` sums what the rider owes from the ledger; deposits
+  and payouts filter `pending | verified/paid | rejected | all`, and each row
+  says which rider it is for. **Payout generation** counts only **finished IST
+  days** (the end date must be before today — the same days the rider's own
+  Earnings screen counts), covers every rider who has ridden (approved,
+  suspended or deactivated — the brief said "approved"), skips a rider with a
+  payout for exactly that period or a pending/paid one that overlaps
+  (`already_generated`, `overlaps_existing`, each named in the response), and a
+  payout whose net is zero can be recorded without a reference. **Deliveries**:
+  four tabs that partition every job (`needs_hand`, `active`, `delivered`,
+  `cancelled` — `returned` counts as cancelled, a code-locked `at_drop` job as
+  needs-a-hand); create by **order number** (`orderNumber` *or* `orderId`,
+  never both; `vendorId` only when the order has several kitchens; live orders
+  only); reassign vets the target first and moves the job and its offer
+  together; **reading a live job's detail writes a `delivery.otp_view` audit
+  row** — the code is the buyer's proof. The three contact settings
+  (`rider.supportPhone`, `rider.emergencyPhone`, `rider.companyUpiId`) are on
+  `/admin/settings` (scope rules in `docs/DEPLOY.md`). The dashboard carries
+  riders under review, open SOS alerts and pending deposits.
+
+**Web**
+
+- **The Fleet group in the admin nav** — Riders, Rider deliveries, Zones, SOS
+  alerts, Rider deposits, Rider payouts. Deposits and payouts are scope
+  `finance`; the rest `riders`. Every screen needs the live API and says so in
+  mock mode.
+- **`/rider`, `/rider/terms`, `/rider/privacy`** — public, indexable, in both
+  sitemaps, on the ordinary shopper chrome (`/rider` is not a portal prefix; a
+  path under `/seller` would have lost the header and footer). Our own drafts, held as
+  data in `client/lib/rider-legal/`, **not** among the client's sixteen
+  reviewed policies. `LocationPrompt` is suppressed on them. Each prints
+  "Version X · Effective <date>" and, while `lib/legal.ts` still holds a
+  placeholder, the "not published yet" banner naming what is missing.
+  `rider-legal.spec.ts` keeps them from saying what the product does not do:
+  one retention period, 30 days, read off `PING_RETENTION_DAYS`; proofs kept "as
+  long as needed", no period; Aadhaar last four digits kept and the photo **not**
+  claimed masked; no earnings figure, approval time, insurance claim or store URL.
+
+**App** (`rider/`, detail in `rider/README.md`)
+
+- **Consent versions come from `GET /rider/legal`**; until it answers every
+  box is disabled and unchecked, a failed read is a Notice with Try again, and
+  a rider who accepted an older version starts unticked. No version constant and
+  no hardcoded document URL remain in the app.
+- **One `SosButton`** on the job screen and on Home while online — an inline
+  two-step, a quick position fix capped at 2 s, the send capped at 10 s, **Call
+  112 on screen while it sends**, and three outcomes: sent, already sent,
+  **"Your alert was NOT sent"** with Call 112 and Try again. A 429 reads as a
+  failed send. 112 is a constant in the app.
+- **Support tickets** with the seven categories, opened pre-chosen from Cash,
+  Earnings and the SOS follow-up.
+- **Your data** — a copy (JSON through the phone's own `Share` sheet: no file, no
+  new native module) and the deletion request with its two-step, the server's
+  refusal shown verbatim, "Requested on …" and Cancel request.
+- **A closed account** (`deactivated` or `exitedAt`) lands on its own screen, not
+  the "paused" copy. Home re-reads the rider on foreground and every 60 s so a
+  deactivation reaches an open app, stops the location service, and follows the
+  server's own "on duty" rule (online **and** approved **and** no deletion
+  request). The status screen also stops a foreground service the OS kept alive
+  across an app kill for a rider who is not on duty (`useStopStrayTracking`).
+  With a deletion request open Home disables Go online up front.
+- **The Aadhaar photo tile says "Cover the first 8 digits of your Aadhaar
+  number before you take the photo"**, in en, hi and pa.
+
+**What R4 closed of the R5c gap list** (`rider/README.md`, "Known gaps"): the SOS
+route (the button had nothing to call); the placeholder consent version
+`draft-2026-09-14` the app posted as a real acceptance; the missing support
+ticket screens; the "coming soon" download-my-data and delete-account panels;
+and the placeholder support number. What R5c left and R4 did not touch — no
+offline queue for transitions (on purpose), proof-photo state tracked locally,
+scaffold brand assets, the `@types/jest` pin — is still in that list.
+
+**Rules the two contract harnesses add** (`docs/TESTS.md`)
+
+- **A change to an `api` function needs a story step**, or `npm run contract` /
+  `contract:admin` fails: each derives every route and function its modules
+  can call and demands the story reach it.
+- **Shapes are typed against the app's own types** (`Check<RiderMe>`, the
+  client's `rider-{admin,fleet,money}` types): a type that moves stops the
+  checker compiling, a payload that moves fails it at run time. `optional` means
+  the key may be missing and `null` is a disagreement.
+- **A client validator is looser than the server's, never stricter.** The
+  rider run probes every phone form against the server; its `KNOWN_STRICTER`
+  registry is empty and a new case fails the run.
+- **A run leaves zero rows behind** — cleanup walks the foreign keys and a
+  row-count comparison fails the run on anything it did not know about.
+- **The app carries no legal-version literal**; a parity spec fails if one
+  appears, or if the server and client constants disagree.
+
+**Naming note — `/admin/zones` is the page, `/admin/riders/zones` is the API.**
+The plan text said `/admin/deliveries/zones` for the admin page (§3a, R7); that is
+corrected above. The web page is `/admin/zones` (a nested path would light "Rider deliveries" and "Zones"
+together, because the nav highlights by prefix); `GET/POST/PATCH
+/admin/riders/zones` is the API. Other Fleet pages share their name with their
+API prefix (`/admin/deliveries`, `/admin/rider-deposits`, `/admin/rider-payouts`,
+`/admin/sos`).
+
+**Known gaps after R4** — the owner-facing ones are §8 items 13–23. In addition:
+
+- **The deletion-requested view and count include already-deactivated
+  riders** — the request stamp survives deactivation.
+- **The delivery page lists proof photos and does not show them** ("Proof
+  photos are not viewable here yet"), although the API returns their URLs.
+- **A 429 on SOS reads as "NOT sent" in the app**, which is the safe direction
+  and can be wrong.
+- **A very large export may not open in the Share sheet** (`Share.share` rides
+  an Android intent); the fix is a file plus a sharing module, which the
+  native-module ledger does not have.
+- **The Hindi and Punjabi wording is a working translation** (`rider/README.md`
+  says so of the Aadhaar line; no doc records a review of the rest), and most of
+  the Support and Your data strings have no Punjabi at all — they fall back to
+  English.
+- **One `govRegisteredAt` covers both registry events.** The file has an
+  onboarding row and an exit row, but the stamp is a single date, pressed once
+  (a second press is a 409), and both rows print it as `reported_on`. Once
+  onboarding is recorded, an exit cannot be. The panel also offers "Mark
+  reported" only for an **approved** rider, so a suspended or deactivated
+  rider cannot be marked from the screen at all — although the server allows
+  it for anyone who was ever approved (its test names the exit as the reason).
+- **The legal wording changed after the version strings were set**; both are
+  still `2026-09-25.1`. Nothing is lost while no rider has accepted them — bump
+  both, in the same commit, before the first rider does.
+- **Play developer account, Firebase/FCM, call masking and a live UPI deposit
+  are R6**, not built.
 
 ### R5 — The rider app (`rider/`)
 
@@ -932,7 +1221,7 @@ underneath zones — **no pay, cash, app-screen or buyer-side change**.
 - Shadow mode: while `RIDER_ZONES_H3` is off, compute both zone answers per
   tick and `logger.warn` only on disagreement (job id, both zone names).
 
-**Admin web.** `/admin/deliveries/zones` — the portal kit, a cell editor over
+**Admin web.** `/admin/zones` — the portal kit, a cell editor over
 a map: a zone's cells tinted from `cellToBoundary`, unclaimed cells hollow, a
 "cells no zone covers" list, click to add/remove, `SaveBar` with
 `isDirty`, a 409 rendered as "that cell is already in ‹zone›". Tiles: MapLibre

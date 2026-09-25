@@ -1,18 +1,18 @@
 /**
- * Help (docs/RIDER-APP.md R5c): static FAQ + call support. **No ticket
- * list/create here** — `server/src/support` gates `/support/tickets`
- * (`@Controller('support/tickets')`) with no rider-facing category field
- * or role allowance as of this milestone (`SupportTicket` has no
- * `category` column, and the controller was never checked against a
- * `rider` role — see the build report). The R5c brief's own instruction
- * for exactly this case: "if riders aren't allowed yet, show FAQ + call
- * only and say so in the report."
+ * Help (docs/RIDER-APP.md R5c + R4): the FAQ, a ticket the rider can raise
+ * and follow, and a call to support **only when the platform has
+ * published a number** (`GET /rider/legal`'s `supportPhone`). A null number
+ * hides the call button and leaves the tickets — there is no placeholder
+ * number to dial.
  */
 import { useState } from "react";
-import { Linking, Pressable, StyleSheet, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
+import { router } from "expo-router";
 
 import { useT, type StringKey } from "@/i18n";
-import { SUPPORT_PHONE_DISPLAY, SUPPORT_PHONE_TEL } from "@/support/contact";
+import { useRiderLegal } from "@/legal/useRiderLegal";
+import { dialPhone } from "@/platform/links";
+import { newTicketHref } from "@/support/categories";
 import { Button } from "@/components/Button";
 import { Screen } from "@/components/Screen";
 import { Text } from "@/components/Text";
@@ -29,13 +29,15 @@ const FAQ_KEYS: { q: StringKey; a: StringKey }[] = [
 
 export default function HelpScreen() {
   const { t } = useT();
+  const { legal } = useRiderLegal();
+  const supportPhone = legal?.supportPhone ?? null;
   const [openIndex, setOpenIndex] = useState<number | null>(null);
 
   return (
     <Screen
       footer={
-        <Button variant="primary" onPress={() => void Linking.openURL(`tel:${SUPPORT_PHONE_TEL}`)} hint={SUPPORT_PHONE_DISPLAY}>
-          {t("account.callSupport")}
+        <Button variant="primary" onPress={() => router.push(newTicketHref())}>
+          {t("support.newTicket")}
         </Button>
       }
     >
@@ -46,6 +48,14 @@ export default function HelpScreen() {
         <Text variant="body" color="muted">
           {t("help.callSupportBody")}
         </Text>
+        <Button variant="secondary" onPress={() => router.push("/account/tickets")}>
+          {t("support.myTickets")}
+        </Button>
+        {supportPhone ? (
+          <Button variant="secondary" onPress={() => void dialPhone(supportPhone)} hint={supportPhone}>
+            {t("account.callSupport")}
+          </Button>
+        ) : null}
 
         <Text variant="cardTitle">{t("help.faqTitle")}</Text>
         <View style={styles.list}>

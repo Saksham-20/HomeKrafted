@@ -14,7 +14,8 @@
     "build": "expo export --platform android --source-maps --output-dir dist",
     "theme": "node scripts/generate-theme.mjs",
     "ring": "node scripts/generate-ring-tone.mjs",
-    "verify": "npm run typecheck && npm run lint && npm test"
+    "verify": "npm run typecheck && npm run lint && npm test",
+    "contract": "node scripts/contract-run.mjs"
   },
   "dependencies": {
     "@expo-google-fonts/fraunces": "^0.4.1",

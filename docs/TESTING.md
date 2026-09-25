@@ -1730,6 +1730,8 @@ and @eatwith_aditi's biryani clip (credited to her handle, not ours).
 | The seller's mode switch in the header is an **icon with no label** | It reads "Switch to selling" on hover and to a screen reader. The labelled version was 147px wide and pushed the cart icon off the right of the screen. The drawer below 1190px still spells it out. |
 | Signing in as a HomeKrafter shows the **portal instantly, with a grey pill where the kitchen name goes** for a beat | By design as of 2026-08-11. The name arrives from its own request; the pill is the honest "still loading". What you must **never** see in that beat: the "Sign in as a HomeKrafter" wall (that was a bug — it told a signed-in cook their sign-in had failed), the word "undefined", or a *different* kitchen's name. Report any of the three. The Continue button also stays busy until the portal paints — a second click should be impossible. |
 | The header nav shows only **three links** | By design as of 2026-08-13. It was six, and the row (capped at 1092px by the page container) could not also fit a usable search box — the field rendered as a small circle you had to click open. The nav now carries the three catalogues; **Occasions, Meal plans, Corporate & bulk and Snacks on WhatsApp are the four tiles directly under the hero** on the home page, and all six are in the hamburger drawer below 1190px. The search should be a **full, typable box at rest** — if it is a circle again, or if it changes size when you click it, that is a regression worth reporting. |
+| **A rider can't sign in on the real site** | The rider app signs in by phone OTP only and no SMS provider is connected, so a code reaches nobody. A tester's number goes on the server's `OTP_TEST_PHONES` for the length of the test (never permanently — it is an auth bypass) |
+| The rider pages say **"Some business details are not published yet"** | The registered address, phone number and grievance officer in `lib/legal.ts` are still blank. The banner is the site being honest about it |
 
 ---
 
@@ -1809,6 +1811,331 @@ Worth testing: mark an order packed for a kitchen with **no pickup address
 on file**. The order must still advance to `packed`, and the parcel must
 appear in the despatch queue saying the address is missing. A courier being
 unbookable must never block a kitchen from recording that it has cooked.
+
+## The rider fleet (R4, 2026-09-25)
+
+Homekrafted's own delivery riders: a separate Android app (`rider/`), a
+**Fleet** group in the admin panel, and three public pages. R4 is the safety,
+support and compliance half — SOS, support tickets, "your data" (a copy, and a
+deletion request), the government gig-worker file, the rider legal pages, and
+the admin screens for all of it. The plan and the honest gap list are
+`docs/RIDER-APP.md` ("R4 — as built"); how it is proved automatically is
+`docs/TESTS.md` ("The rider fleet"). **It is built and not deployed, and no
+rider can sign in on production** (no SMS provider — see "Deliberately off").
+
+**Before you start**
+
+- **The admin screens need the live API.** With `NEXT_PUBLIC_USE_MOCK=true`
+  every Fleet screen shows a notice ("This screen needs the live API"; the
+  deposits and payouts say "Rider deposits and payouts only exist on the live
+  API") instead of data — that is correct, not broken. The rider app has no mock
+  mode at all; it talks to a real server. Point it at yours with
+  `EXPO_PUBLIC_API_URL` (the full base, `/api/v1` included; an Android emulator
+  reaches a local API at `http://10.0.2.2:4000/api/v1`, never `localhost`), and for
+  offers to appear the server needs `RIDER_DISPATCH_ENABLED=true` — `rider/README.md`.
+- **Scopes.** The Fleet screens are the `riders` section; **Rider deposits,
+  Rider payouts and adjusting a rider's cash need `finance`**. A screen that says
+  it is "not part of your access" is telling you the scope, not failing — see
+  "Sub-admins (M47)".
+- **There are no demo riders.** Seed the launch zones once
+  (`cd server && npm run prisma:seed:rider-zones`), then make a rider by signing
+  up in the app (below); it appears in **Riders → Waiting** when submitted.
+- **A rider signs in by phone OTP only**, and no code is sent anywhere. On a
+  local API put a test number on the server's `OTP_TEST_PHONES` with
+  `OTP_TEST_CODE` set (see "Testing the one-time code"). Never leave a rider's
+  number there.
+
+### The three public pages — `/rider`, `/rider/terms`, `/rider/privacy`
+
+No login. They sit on the ordinary shopper header and footer.
+
+- **`/rider`** — "Ride with Homekrafted": what the work is, who can apply, how to
+  apply, and a line reading **"Coming to Google Play soon"** in words. There must
+  be **no store button or link**, no earnings figure, no "guaranteed", no
+  approval time and no claim that we provide insurance.
+- **`/rider/terms`** (Rider Agreement) and **`/rider/privacy`** (Rider Privacy
+  Policy): each shows **"Version 2026-09-25.1 · Effective 25 September 2026"**
+  under the title, a contents list whose links jump to the right section, and —
+  while the business details are still blank — a note reading **"Some business
+  details are not published yet"** that names them (registered office address,
+  phone number, grievance officer today). The same words appear in place of
+  those details in the text. **That banner is expected until `lib/legal.ts` is
+  filled in**; don't report it.
+- **A first-time visitor must not get the "where are you?" location box** on any
+  of the three (open one in a private window). It is a question about buying and
+  used to sit over a legal text.
+- The privacy policy says a location point is deleted automatically after **30
+  days**, names **no period** for photos or anything else, says only the **last 4
+  digits** of an Aadhaar number are kept, and says the **Aadhaar photograph is not
+  masked** — a whole number that shows is kept as it shows. Read it against what
+  the app and the panel do; a sentence that is untrue of the product is a bug.
+- `/sitemap.xml` lists the three URLs; the human **`/sitemap`** page has a "Ride
+  with Homekrafted" group linking to them; `robots.txt` does not block them.
+- Phone width: no sideways scroll, one `<h1>` each.
+- **Both documents are our drafts and a lawyer has not read them.** Report a
+  wrong fact, a dead link or a broken layout; don't report wording.
+
+### Admin → Fleet
+
+The sidebar has a **Fleet** group with six items: **Riders**, **Rider
+deliveries**, **Zones**, **SOS alerts**, **Rider deposits**, **Rider payouts**.
+The last two are hidden from an admin without `finance`. Riders, SOS alerts and
+Rider deposits carry a count badge (riders waiting for review, open alerts,
+deposits waiting), read from the dashboard and refreshed at most once a minute;
+an admin without the analytics section sees the group and no numbers.
+
+**Riders — `/admin/riders`.**
+
+- Opens on **Waiting** (applications under review). The filter row is Waiting ·
+  Approved · Suspended · Applying · Rejected · Deactivated · **Deletion
+  requested**; each carries the server's count. **Deletion requested spans every
+  status** — a rider who is approved and asked to leave must show up there.
+- Search by name, phone or id (two characters minimum, after a short pause). **A
+  search spans every status**, so a rider you know is found whichever filter you
+  were on.
+- A row shows the status pill, and a "Deletion requested" tag when the rider has
+  asked to leave.
+- **Gig-worker registry** card: pick From and To (both days included), press
+  **Download gig-worker registry (CSV)**. It downloads
+  `gig-worker-registry_<from>_to_<to>.csv`; a range that is missing, not real or backwards is refused with a
+  sentence and nothing downloads. The card says to **check the columns against
+  the government portal's upload template** — see "Known gaps". Open the CSV:
+  the **header row is first**, one row per rider approved in the range
+  (`onboard`) and one per rider who left in it (`exit`), a name that starts with
+  `=` is neutralised, the Aadhaar is its last four digits only. Each download is
+  audited with the range and a row count, and never a name.
+
+**A rider's page — `/admin/riders/<id>`.**
+
+- Sections down the side: **Decision**, **Application**, **Documents**, **Cash**,
+  **Gig-worker portal** (approved, suspended or deactivated riders),
+  **Bank details**, plus Consents. Every screen says what a button does *before*
+  the button.
+- **Documents: a photo is fetched only when you press Show photo.** Opening the
+  page must not view any document. Each **Show photo** is recorded in the audit
+  log; **Hide photo** drops it. The picture appears on the page — there is no
+  link to copy or open in a new tab. An **Aadhaar** photo carries a line telling
+  you to check that the first 8 digits are covered and to **reject** it if the
+  whole number shows. **Approve** a document, or **Reject** it with a reason the
+  rider receives word for word.
+- **Decision.** The offered buttons follow the status: a waiting rider can be
+  **Approved** (refused, naming what is missing, until every required document is
+  approved) or **Rejected** (reason required); an approved one can be
+  **Suspended** (reason required) or **Deactivated**; a suspended one
+  **Reinstated** or **Deactivated**. **Deactivate** ends the engagement: the rider
+  goes offline, unanswered offers are withdrawn, they are signed out everywhere and
+  are sent your reason as written. It is **refused, naming the delivery, while
+  they are carrying one** — and then nothing has changed. The sentence on the
+  screen says plainly that it **deletes and anonymises nothing**.
+- **A deletion request** shows a notice at the top, **"Deletion requested on
+  <date>"**, saying the rider was taken offline when they asked and pointing at
+  the **Cash** section to check what they owe. Deactivate is offered for a rider
+  in any status who has asked to leave (for one who was never approved it closes
+  the request and leaves "Left the platform" empty). Nothing here erases data.
+- **Cash.** Shows what the rider owes from the ledger ("Owes ₹…", "Owes nothing"
+  or "In credit ₹…"), pending deposits and pending payouts. **Cash limit** (0 to
+  20,000, **Save limit**). **Adjust**: choose *Add to* or *Reduce* what the rider
+  owes, an amount (digits, at most two decimals, no sign), and a note the rider is
+  sent as written; **Review adjustment** shows the exact figure in words, then
+  **Confirm adjustment**. Adjusting needs `finance`. The request carries one
+  idempotency key, minted when the confirm step opens and not per click, so a
+  retry after a timeout adds **one** ledger entry. (Known gap: a replayed key still
+  writes a second audit row and messages the rider again.)
+- **Bank details.** The account number is masked. **Reveal bank details** fetches
+  the full number; it stays on the page until you press **Hide account number**
+  or leave, and each reveal is audited. If the rider has no bank account on file it
+  says so.
+- **Gig-worker portal.** "Reported to the portal: Not yet", and — for an approved
+  rider — **Mark reported to the gig-worker portal** with a two-step (**Mark as
+  reported**) that stamps today and cannot be undone from the screen. A second press
+  is refused. "Left the platform" appears once a rider has been deactivated.
+
+**SOS alerts — `/admin/sos`.**
+
+- Opens on **Open**; filters Open · Acknowledged · Resolved · All, with counts
+  from the server that don't change when you switch filter. The Open view
+  refreshes every 30 seconds while the tab is showing and announces a new alert.
+- A row shows who (name, phone as a tap-to-call link), their vehicle and zone, the
+  delivery it was raised on (or none), and where: coordinates and an **external
+  map link** (no embedded map). An alert raised with no fix says so and shows no
+  map link, never `0, 0`.
+- **Acknowledge** (one press, records who); **Resolve…** asks "What happened, and
+  what was done?" — required — then **Resolve alert**. A second acknowledgement
+  by another admin is refused with a sentence naming the first.
+- With two windows open, acknowledge the same alert in both: exactly one wins.
+
+**Zones — `/admin/zones`.** (The page is `/admin/zones`; the API behind it is
+`/admin/riders/zones`.) A list of the launch zones with **Open / Closed**; create or
+edit one with Name, City, Centre latitude, Centre longitude and a Radius in whole
+kilometres (the server accepts 3 to 10; the form warns under "Check before saving"
+when a value looks wrong). Closing a zone stops new riders choosing it and new
+deliveries being tagged with it; riders who already have it keep it. A zone is a
+circle today.
+
+**Rider deliveries — `/admin/deliveries`.**
+
+- Four tabs that together hold **every** job exactly once: **Needs a hand**
+  (default — nobody holds it, it failed at the door, or its delivery code is
+  locked after five wrong tries), **Active**, **Delivered**, **Cancelled**
+  (cancelled or returned), plus **All**. A needs-a-hand row says why.
+- **Create a delivery from an order**: type the order number (like `HK2042`) —
+  not a database id. An order with parcels from more than one kitchen asks
+  **"Which kitchen's parcel?"**; a parcel that already has a delivery shows that
+  one. Only live orders can be dispatched: a cancelled, unpaid, delivered or
+  returned order is refused with a sentence, and nothing is created.
+- A delivery's page: **Rider and route** (pickup and drop details), **Delivery code** (hidden as ••••;
+  **Show code** reveals the four digits, for resolving a dispute), **Timeline**,
+  **Proof photos** and **Actions**. **Opening a live delivery is recorded in the
+  audit log** as the delivery code being viewed. **Assign a rider / Reassign**
+  vets the rider first and moves the job and its offer together; **Cancel
+  delivery** ("Yes, cancel this delivery", reason required) is final for that
+  parcel; **Mark as delivered** ("Yes, mark it delivered", reason required) is
+  the strongest button on the page — read its sentence. On a **cash-on-delivery**
+  job that a rider holds it also asks **"The rider collected ₹X in cash" / "No cash
+  was collected"**, with neither chosen and the confirm button waiting for one:
+  *collected* adds ₹X to that rider's cash balance in the same step (check the rider's
+  page and their Cash screen), *no cash* leaves it alone. A prepaid job, or a cash job
+  nobody holds, asks nothing.
+
+**Rider deposits — `/admin/rider-deposits`.** Opens on **Pending**, filters
+Pending · Verified · Rejected · All with server counts. Each row shows the rider
+(name and the end of their id), the amount and 12-digit UTR, the rider's balance
+now, and what verifying would leave them owing. **Verify deposit** takes it off
+what they owe (the sentence says to check the UTR against the company UPI
+statement first); **Reject deposit** needs a reason the rider is sent, and the
+amount stays owed. Two admins deciding the same row: the second is told it was
+already decided and the list re-reads. Needs `finance`.
+
+**Rider payouts — `/admin/rider-payouts`.** Opens on **Pending**.
+
+- **Generate payouts**: choose From (first day) and To (last day). The confirm
+  sentence says whole **IST days**, and that Generate skips a rider who already
+  has a payout for exactly that period or a pending or paid one that overlaps.
+  **A period must have ended: an end date of today or later is refused** ("This
+  period is not over yet… Choose an end date before today").
+- The result lists the payouts created (with sums) and **"N riders were skipped"**,
+  each with the reason: *already has a payout for exactly this period* or *already
+  has a pending or paid payout that overlaps these dates*. Run it twice for the same
+  dates: the second creates nothing and skips everyone. It covers every rider who
+  has ridden — approved, suspended or deactivated — not only approved ones.
+- **Record as paid…** asks for a bank or UPI transfer reference and says plainly
+  that it **sends no money** — it notes a transfer you made elsewhere. A payout
+  whose net is ₹0 (the whole amount went against cash owed) can be recorded with no
+  reference. **Reject payout** needs a reason the rider is sent and puts the cash
+  taken out of it back on their balance.
+- **Known gap:** a rejected payout **does not free its period** — generating those
+  exact dates again skips that rider.
+
+**Settings → Rider fleet — `/admin/settings`.** Three fields: **Support phone**
+(placeholder `+911800123456`), **Emergency phone** (placeholder `112`) and **Company
+UPI id** (placeholder `name@bank`). Blank means "not set". Try a bad value — a phone
+with letters, a UPI id with no `@` — and nothing is saved. Saving writes an audit row
+with before and after. Changing the emergency phone also needs the `riders` section and
+the UPI id also needs `finance`: without them the field is disabled with the reason.
+What "not set" does in the app: no support phone hides **Call support**; no emergency
+phone means SOS offers **112**; no UPI id hides the deposit's pay button and says "Ask
+support how to deposit".
+
+### The rider app — R4's half
+
+Android only, and mostly **only on a real device or an emulator** — see the end of
+this section. Sign in with a whitelisted number, choose a language, then:
+
+- **The consent step ("Before you start").** It says "Getting the latest documents…"
+  and **all four boxes are disabled and unticked until the documents have loaded**;
+  with the API stopped it says the documents couldn't be loaded and offers Try again
+  — never a form that looks ready. Each document line reads **"Version … · in force
+  from …"** and opens the page on the website. You can continue only with all four
+  ticked ("You'll need to agree to all four before you can continue"). In **Riders →
+  a rider → Consents** the admin sees the version and time each was accepted. A rider
+  who accepted an older version starts unticked for the current one.
+- **The identity step.** Type only the **last 4 digits** of the Aadhaar number. Above
+  each **Aadhaar photo** tile it says **"Cover the first 8 digits of your Aadhaar
+  number before you take the photo."** (also in Hindi and Punjabi), and the helper
+  line says the same rather than "we never store the full number".
+- **SOS — two places.** An **SOS** button is pinned to the top of the **job
+  screen**, and on **Home while you are online**; offline there is none. Press it: an
+  inline two-step ("Send an SOS?"), then **Send SOS**. While it sends, **Call 112 is
+  already on screen** with "don't wait — call 112". Outcomes to provoke:
+  - **Sent** — "Alert sent to Homekrafted", and **Call <number>** (the rider's own
+    emergency contact, else the emergency phone from Settings, else 112).
+  - **Already sent** — press again within ten minutes: "Alert already sent a moment
+    ago". In **Admin → SOS alerts** there is **one** row, and no second message went
+    out; acknowledge it in the panel and press again — now it is a new alert.
+  - **Not sent** — stop the API (or turn the phone's data off) and press: **"Your alert
+    was NOT sent"**, with Call 112 and Try again, and the dialler opens once by itself.
+    Pressing more than five times a minute also reads as not sent (429) — expected.
+  - After a send, **"Tell support what happened"** opens the ticket form on *Safety or
+    an accident*.
+  - With location off or no fix the alert still goes; the admin row says there was no
+    position.
+- **Support tickets** (Account → Help → **My support tickets**, **Raise a ticket**).
+  Choose what it is about — Payout or earnings · Cash or a deposit · A problem with an
+  order · The app isn't working · Safety or an accident · My account or documents ·
+  Something else — and write a message. The ticket appears in **Admin → Support**
+  marked with its category (there is no category filter yet); reply there and the thread shows the answer. Writing back to a
+  resolved ticket reopens it. Cash, Earnings and the SOS follow-up open the form with the
+  topic already chosen. Account → **Request a change** says a vehicle, bank/UPI or zone
+  change needs a ticket — **that is the only route** (known gap).
+- **Your data** (Account → **Your data**, `/account/data`).
+  - **Get a copy of my data** opens your phone's **share sheet** with the JSON. Ask more
+    than three times in an hour and it says you can only ask a few times an hour. If the
+    phone can't open the sheet for a very large copy it says so and offers a ticket.
+    The copy has your own data only — no buyer names, phone numbers or addresses, no
+    kitchen's address, no delivery code, no photographs and no location trail (only a
+    summary of it and the last position the app saw).
+  - **Delete my account** is a request, not an act. Two steps ("Ask us to delete your
+    account?" with an optional reason, then **Yes, request deletion**). If you owe cash,
+    are carrying a delivery, or have a deposit or payout waiting, the server's sentence
+    says exactly which — with the rupee amount — and **nothing changes** (you stay
+    online). Otherwise it reads **"Requested on <date>"**, you go **offline**, and
+    **Cancel request** is offered.
+  - **While a request is open**: Home says you're offline and **Go online is disabled**,
+    with "Open Your data to cancel the request". Going online from another route, or
+    accepting an offer, is refused with a sentence. Cancel it and you can go online
+    again.
+  - **Asking and cancelling share six an hour**; past that it says you've asked or
+    cancelled too many times and that nothing was changed.
+  - In **Admin → Riders → Deletion requested** the rider appears with the date; the
+    notice on their page explains what Deactivate does.
+- **A closed account.** Deactivate the rider in the panel. Sign in again — or leave the
+  app open on Home: within about a minute (or as soon as the app returns to the
+  foreground) it moves to **"Your rider account is closed"**, with the admin's reason as
+  written, a way to raise a ticket, **Call support** if a number is set, **Your data** and
+  Sign out. It is **not** the "paused" screen a suspended rider sees. Go-online and SOS
+  are gone, and the phone's location notification stops. Their next token refresh is
+  rejected and they are signed out. A closed rider can still **sign in** and can still
+  ask for their data.
+- **A suspended rider** sees the paused screen and is taken offline at the next re-read.
+
+**What needs a real device or emulator, not a browser:** the background-location
+notification and the foreground service stopping when a rider is deactivated or
+suspended, the camera and the Aadhaar tile line above it, the dialler opening for **Call
+112** and **Call support**, the share sheet, the app coming back to the foreground, and
+OTP sign-in. **What needs the live API** (nothing here works against mock data): every
+Fleet screen, every step above.
+
+**Known gaps — don't report these**
+
+- **A suspended rider keeps a delivery they were already carrying**, and can still see
+  the buyer's address and phone, until an admin cancels, reassigns or marks it delivered.
+- **A failed, cancelled or returned delivery can't be given to another rider** — creating
+  it again is refused.
+- **The delivery page lists proof photos but doesn't show them** ("Proof photos are not
+  viewable here yet").
+- **"Mark reported" is offered only for an approved rider**, and there is one stamp for
+  both the onboarding and the exit report.
+- **The registry file's columns are unverified** against the portal's template.
+- **Nothing deletes a rider's data** — deactivating and the deletion request stop at a
+  request; that needs a lawyer's procedure. Delivery proof photos are never purged, and
+  the privacy text says so by naming no period for them.
+- **Vehicle, bank/UPI and zone changes after approval** have no screen — a ticket only.
+- **Almost all of Support and Your data is English and Hindi only**; Punjabi shows
+  English there. The Hindi and Punjabi wording is a working translation.
+- **Replaying a keyed money action** (verify a deposit, record a payout, adjust cash)
+  returns the first result but still writes a second audit row and messages the rider
+  again.
+- **A rejected payout blocks re-cutting its exact period.**
 
 ## Checkout, the basket and where you are (2026-09-16)
 

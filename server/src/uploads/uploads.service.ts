@@ -35,8 +35,9 @@ export type UploadPurpose =
    * pickup/drop shot, the kitchen's handover shot, a failed-attempt door
    * shot (`DeliveryProof`). The **public** pipeline on purpose — unlike a
    * KYC document (`RiderDocumentsService`, which never touches this
-   * service), a proof photo is shown to the buyer, the kitchen and an
-   * admin in a dispute.
+   * service), a proof photo is served by nginx to anybody holding its URL.
+   * Only the admin delivery detail returns one today (`proofs[].url`); no
+   * buyer or kitchen response carries it.
    */
   | 'delivery';
 

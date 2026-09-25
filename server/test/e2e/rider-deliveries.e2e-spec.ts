@@ -13,6 +13,7 @@ import {
   errorOf,
   resetDatabase,
 } from './harness';
+import { RIDER_AGREEMENT_VERSION, RIDER_PRIVACY_VERSION } from '../../src/rider/legal-versions';
 
 const actorFromToken = (token: string): Actor => ({ userId: '', email: '', token });
 
@@ -96,7 +97,7 @@ describe('rider deliveries (R2)', () => {
       .api()
       .post(`${API_PREFIX}/rider/me/consents`)
       .set(auth(actor))
-      .send({ agreementVersion: '1.0', privacyVersion: '1.0', location: true, bgv: true })
+      .send({ agreementVersion: RIDER_AGREEMENT_VERSION, privacyVersion: RIDER_PRIVACY_VERSION, location: true, bgv: true })
       .expect(201);
     const submitRes = await h.api().post(`${API_PREFIX}/rider/me/submit`).set(auth(actor)).expect(200);
     const riderId: string = submitRes.body.id;

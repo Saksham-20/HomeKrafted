@@ -3,6 +3,20 @@ import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 
 /**
+ * Passed straight through to Prisma's interactive `$transaction`. Prisma's own
+ * defaults (`maxWait` 2 s to get a connection, `timeout` 5 s for the whole
+ * callback) suit a wallet debit and do not suit a batch: a caller that loops
+ * over a few hundred rows inside `work` asks for more, by name, and everyone
+ * else keeps the defaults by passing nothing.
+ */
+export interface IdempotencyRunOptions {
+  /** Milliseconds the callback may run before Prisma rolls the transaction back. */
+  timeout?: number;
+  /** Milliseconds to wait for a connection from the pool before giving up. */
+  maxWait?: number;
+}
+
+/**
  * Generic idempotency-key wrapper for money-mutating ops (`wallet.adjust`,
  * `orders.payWithWallet`, `orders.refund`, ...). A repeat call scoped to the
  * same `(userId, scope, key)` triple returns the first call's stored JSON
@@ -62,9 +76,10 @@ export class IdempotencyService {
     scope: string,
     key: string | undefined,
     work: (tx: Prisma.TransactionClient) => Promise<T>,
+    options?: IdempotencyRunOptions,
   ): Promise<T> {
     if (!key) {
-      return this.prisma.$transaction((tx) => work(tx));
+      return this.transact((tx) => work(tx), options);
     }
 
     const existing = await this.prisma.idempotencyKey.findUnique({
@@ -73,7 +88,7 @@ export class IdempotencyService {
     if (existing) return existing.responseBody as T;
 
     try {
-      return await this.prisma.$transaction(async (tx) => {
+      return await this.transact(async (tx) => {
         // Placeholder body — overwritten below once `work` resolves. Never
         // observable by another transaction mid-flight: Postgres MVCC means
         // concurrent readers see either nothing (pre-commit) or this fully
@@ -87,7 +102,7 @@ export class IdempotencyService {
           data: { responseBody: result as object },
         });
         return result;
-      });
+      }, options);
     } catch (err) {
       if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') {
         const winner = await this.prisma.idempotencyKey.findUnique({
@@ -102,5 +117,14 @@ export class IdempotencyService {
       }
       throw err;
     }
+  }
+
+  /**
+   * The one place `$transaction` is opened. **`options` is forwarded only when
+   * the caller supplied it**, so every existing caller reaches Prisma with
+   * exactly the arguments it always did — the defaults are Prisma's, not ours.
+   */
+  private transact<T>(fn: (tx: Prisma.TransactionClient) => Promise<T>, options: IdempotencyRunOptions | undefined): Promise<T> {
+    return options ? this.prisma.$transaction(fn, options) : this.prisma.$transaction(fn);
   }
 }

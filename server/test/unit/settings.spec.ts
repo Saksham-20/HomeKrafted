@@ -1,4 +1,5 @@
-import { BadRequestException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException } from '@nestjs/common';
+import type { AdminScope } from '@prisma/client';
 import { AdminSettingsService, DEFAULT_SETTINGS } from '../../src/admin/settings.service';
 import { AdminAuditLogService } from '../../src/admin/audit-log.service';
 import { PrismaService } from '../../src/prisma/prisma.service';
@@ -15,15 +16,22 @@ import { PrismaService } from '../../src/prisma/prisma.service';
  * answer has to survive the next person changing it back.
  */
 
-function serviceWith(rows: { key: string; value: string }[]) {
+/**
+ * `scopes` are the admin sections the *caller* holds. Reaching `update` at all
+ * already means `settings` (the controller's guard); the rest matter only to
+ * the two rider keys that need a second section.
+ */
+function serviceWith(rows: { key: string; value: string }[], scopes: AdminScope[] = ['settings']) {
   const upsert = jest.fn().mockImplementation((args) => args);
   const log = jest.fn().mockResolvedValue(undefined);
+  const findUser = jest.fn().mockResolvedValue({ adminScopes: scopes });
   const prisma = {
     platformSetting: { findMany: jest.fn().mockResolvedValue(rows), upsert },
+    user: { findUnique: findUser },
     $transaction: jest.fn().mockResolvedValue([]),
   } as unknown as PrismaService;
   const service = new AdminSettingsService(prisma, { log } as unknown as AdminAuditLogService);
-  return { service, prisma, upsert, log };
+  return { service, prisma, upsert, log, findUser };
 }
 
 describe('get', () => {
@@ -76,6 +84,9 @@ describe('get', () => {
       'foodOrdersOpen',
       'freeDeliveryThreshold',
       'menuLockTime',
+      'rider.companyUpiId',
+      'rider.emergencyPhone',
+      'rider.supportPhone',
       'servicedPincodePrefixes',
     ]);
   });
@@ -233,5 +244,163 @@ describe('foodOrdersOpen (food "coming soon", 2026-09-15)', () => {
       { key: 'commissionPct', value: '20' },
     ]);
     expect(await service.getPublic()).toEqual({ foodOrdersOpen: false, deliveryFee: 0, freeDeliveryThreshold: 999 });
+  });
+});
+
+/**
+ * The rider contact settings (R4 round 2). Until now nothing in the product
+ * wrote the rows `RiderSettingsService` reads, so a support number could only
+ * be set with a database session — and what an admin types here is what a
+ * rider's phone will dial in an emergency or pay a deposit to.
+ */
+describe('rider.* contact settings', () => {
+  it('are blank when nothing has been written — "not set", which the rider app handles', async () => {
+    const { service } = serviceWith([]);
+    const settings = await service.get();
+    expect(settings['rider.supportPhone']).toBe('');
+    expect(settings['rider.emergencyPhone']).toBe('');
+    expect(settings['rider.companyUpiId']).toBe('');
+  });
+
+  it('read back trimmed, from the very rows RiderSettingsService reads', async () => {
+    const { service } = serviceWith([
+      { key: 'rider.supportPhone', value: ' +911800123456 ' },
+      { key: 'rider.companyUpiId', value: 'hk@ybl' },
+    ]);
+    const settings = await service.get();
+    expect(settings['rider.supportPhone']).toBe('+911800123456');
+    expect(settings['rider.companyUpiId']).toBe('hk@ybl');
+    expect(settings['rider.emergencyPhone']).toBe('');
+  });
+
+  it('are written under their own key, normalised, and audited with before and after', async () => {
+    const { service, upsert, log } = serviceWith([{ key: 'rider.supportPhone', value: '+911800000000' }], ['settings', 'finance']);
+
+    await service.update('admin-1', { 'rider.supportPhone': '+91 1800-123-456', 'rider.companyUpiId': ' hk@ybl ' });
+
+    const written = Object.fromEntries(upsert.mock.calls.map((call) => [call[0].where.key, call[0].update.value]));
+    expect(written).toEqual({ 'rider.supportPhone': '+911800123456', 'rider.companyUpiId': 'hk@ybl' });
+
+    const entry = log.mock.calls[0][0];
+    expect(entry.action).toBe('platform_settings.update');
+    expect(entry.metadata.before['rider.supportPhone']).toBe('+911800000000');
+  });
+
+  it('a blank value is stored as blank, which is how a number is taken down', async () => {
+    const { service, upsert } = serviceWith([{ key: 'rider.supportPhone', value: '+911800123456' }]);
+    await service.update('admin-1', { 'rider.supportPhone': '   ' });
+    expect(upsert.mock.calls[0][0].update.value).toBe('');
+  });
+
+  it.each([
+    ['rider.supportPhone', '9876543210'],
+    ['rider.emergencyPhone', 'call me'],
+    ['rider.companyUpiId', 'not-a-vpa'],
+  ] as const)('refuses %s = %j with a sentence, and writes nothing', async (key, value) => {
+    const { service, prisma, log } = serviceWith([]);
+    await expect(service.update('admin-1', { [key]: value })).rejects.toBeInstanceOf(BadRequestException);
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+    expect(log).not.toHaveBeenCalled();
+  });
+
+  it('one bad value refuses the whole patch, so a good commission rate beside it is not half-applied', async () => {
+    const { service, prisma } = serviceWith([]);
+    await expect(service.update('admin-1', { commissionPct: 12, 'rider.supportPhone': 'nope' })).rejects.toBeInstanceOf(
+      BadRequestException,
+    );
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+
+  it('are private: the anonymous settings endpoint never carries them', async () => {
+    const { service } = serviceWith([{ key: 'rider.supportPhone', value: '+911800123456' }]);
+    expect(Object.keys(await service.getPublic())).not.toContain('rider.supportPhone');
+  });
+});
+
+/**
+ * R4 round 3. `PATCH /admin/settings` is one `settings`-scoped route, and two
+ * of the rider keys steer something a `settings` admin is not otherwise
+ * trusted with: `rider.companyUpiId` is where riders' cash deposits go
+ * (finance's), `rider.emergencyPhone` is what the SOS button dials (the rider
+ * desk's). A `settings`-only sub-admin typing their own UPI id would have
+ * redirected every deposit after it, with only an audit row to show for it.
+ */
+describe('rider.* settings that need a second section', () => {
+  const ROWS = [
+    { key: 'rider.companyUpiId', value: 'homekrafted@okhdfcbank' },
+    { key: 'rider.emergencyPhone', value: '+911722700000' },
+    { key: 'rider.supportPhone', value: '+911800123456' },
+  ];
+
+  it('refuses a settings-only admin changing the company UPI id — 403 naming finance — and writes and audits nothing', async () => {
+    const { service, prisma, log } = serviceWith(ROWS, ['settings']);
+    const attempt = service.update('admin-1', { 'rider.companyUpiId': 'mine@ybl' });
+    await expect(attempt).rejects.toBeInstanceOf(ForbiddenException);
+    await expect(attempt).rejects.toThrow(/finance/);
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+    expect(log).not.toHaveBeenCalled();
+  });
+
+  it('refuses a settings-only admin changing the emergency number — 403 naming riders — and writes nothing', async () => {
+    const { service, prisma } = serviceWith(ROWS, ['settings', 'finance']);
+    const attempt = service.update('admin-1', { 'rider.emergencyPhone': '+919999999999' });
+    await expect(attempt).rejects.toBeInstanceOf(ForbiddenException);
+    await expect(attempt).rejects.toThrow(/riders/);
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+
+  it('holding the other section is not enough: finance does not cover the emergency number, riders does not cover the UPI id', async () => {
+    const financeOnly = serviceWith(ROWS, ['settings', 'finance']);
+    await expect(financeOnly.service.update('admin-1', { 'rider.emergencyPhone': '+919999999999' })).rejects.toBeInstanceOf(ForbiddenException);
+    const ridersOnly = serviceWith(ROWS, ['settings', 'riders']);
+    await expect(ridersOnly.service.update('admin-1', { 'rider.companyUpiId': 'mine@ybl' })).rejects.toBeInstanceOf(ForbiddenException);
+  });
+
+  it('lets finance change the UPI id and riders change the emergency number, each written and audited', async () => {
+    const finance = serviceWith(ROWS, ['settings', 'finance']);
+    await finance.service.update('admin-1', { 'rider.companyUpiId': ' new@ybl ' });
+    expect(finance.upsert.mock.calls.map((call) => [call[0].where.key, call[0].update.value])).toEqual([['rider.companyUpiId', 'new@ybl']]);
+    expect(finance.log).toHaveBeenCalledTimes(1);
+
+    const riders = serviceWith(ROWS, ['settings', 'riders']);
+    await riders.service.update('admin-1', { 'rider.emergencyPhone': '+91 172 2711111' });
+    expect(riders.upsert.mock.calls.map((call) => [call[0].where.key, call[0].update.value])).toEqual([['rider.emergencyPhone', '+911722711111']]);
+  });
+
+  it('a value resent unchanged is not a change: a settings-only admin saving the commission with all three rider keys in the body is not locked out, and the caller’s sections are not even read', async () => {
+    const { service, upsert, findUser } = serviceWith(ROWS, ['settings']);
+    await service.update('admin-1', {
+      commissionPct: 15,
+      'rider.companyUpiId': ' homekrafted@okhdfcbank ', // same value, different spacing
+      'rider.emergencyPhone': '+91 172 2700000', // same number, typed the human way
+      'rider.supportPhone': '+911800123456',
+    });
+    expect(findUser).not.toHaveBeenCalled();
+    expect(upsert).toHaveBeenCalled();
+  });
+
+  it('the support phone stays a settings matter: a settings-only admin changes it, and the caller’s sections are not read', async () => {
+    const { service, upsert, findUser } = serviceWith(ROWS, ['settings']);
+    await service.update('admin-1', { 'rider.supportPhone': '+911800999999' });
+    expect(findUser).not.toHaveBeenCalled();
+    expect(upsert.mock.calls.map((call) => call[0].where.key)).toEqual(['rider.supportPhone']);
+  });
+
+  it('a bad value is still a 400 for an admin who lacks the section — validation comes first, so the sentence says what a good value looks like', async () => {
+    const { service } = serviceWith(ROWS, ['settings']);
+    await expect(service.update('admin-1', { 'rider.companyUpiId': 'not-a-vpa' })).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it('one refused key refuses the whole patch: a permitted commission change beside a forbidden UPI change is not half-applied', async () => {
+    const { service, prisma, upsert } = serviceWith(ROWS, ['settings']);
+    await expect(service.update('admin-1', { commissionPct: 12, 'rider.companyUpiId': 'mine@ybl' })).rejects.toBeInstanceOf(ForbiddenException);
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+    expect(upsert).not.toHaveBeenCalled();
+  });
+
+  it('reads the caller’s sections from the database for the admin who is asking — the same source the scope guard trusts, never the request', async () => {
+    const { service, findUser } = serviceWith(ROWS, ['settings', 'finance']);
+    await service.update('admin-42', { 'rider.companyUpiId': 'new@ybl' });
+    expect(findUser).toHaveBeenCalledWith({ where: { id: 'admin-42' }, select: { adminScopes: true } });
   });
 });

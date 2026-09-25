@@ -1,4 +1,5 @@
-import { DeliveryJob, DeliveryOffer, DeliveryProof, DeliveryZone, Rider, RiderLocationPing, Vendor, VendorProfile, Address, Seller, User } from '@prisma/client';
+import { DeliveryJob, DeliveryOffer, DeliveryProof, DeliveryZone, Rider, RiderLocationPing, Vendor, VendorProfile, Address, Seller, User, Order } from '@prisma/client';
+import { jobNeedsHand } from './delivery-groups';
 
 /**
  * The admin projection of a `DeliveryJob` — deliberately not
@@ -10,6 +11,7 @@ import { DeliveryJob, DeliveryOffer, DeliveryProof, DeliveryZone, Rider, RiderLo
  */
 
 type SummaryRow = DeliveryJob & {
+  order: Pick<Order, 'orderNumber'> | null;
   vendor: Pick<Vendor, 'name'>;
   address: Pick<Address, 'city'>;
   zone: Pick<DeliveryZone, 'name'> | null;
@@ -20,7 +22,13 @@ export function mapDeliverySummary(job: SummaryRow) {
   return {
     id: job.id,
     jobNumber: job.jobNumber,
+    // The number the buyer and the kitchen both call the order — what an
+    // operator recognises. `orderId` is a database id nobody has seen.
+    orderNumber: job.order?.orderNumber ?? null,
     status: job.status,
+    // Whether a person has to act (`delivery-groups.ts`) — the same rule the
+    // "needs a hand" tab filters on, so a row and its tab cannot disagree.
+    needsHand: jobNeedsHand(job),
     vendorName: job.vendor.name,
     dropCity: job.address.city,
     zoneName: job.zone?.name,
@@ -33,6 +41,7 @@ export function mapDeliverySummary(job: SummaryRow) {
 }
 
 type DetailRow = DeliveryJob & {
+  order: Pick<Order, 'orderNumber'> | null;
   vendor: Vendor & { profile: VendorProfile | null; seller: (Seller & { user: Pick<User, 'phone'> }) | null };
   address: Address;
   zone: Pick<DeliveryZone, 'name'> | null;
@@ -54,6 +63,7 @@ export function mapDeliveryDetail(
     jobNumber: job.jobNumber,
     status: job.status,
     orderId: job.orderId,
+    orderNumber: job.order?.orderNumber ?? null,
     vendor: { id: job.vendorId, name: job.vendor.name },
 
     pickup: {

@@ -703,7 +703,8 @@ model User {
   riderCashEntriesMade   RiderCashEntry[]
   riderDepositsDecided   RiderDeposit[]
   riderPayoutsDecided    RiderPayout[]
-  riderSosResolved       RiderSosEvent[]
+  riderSosResolved       RiderSosEvent[]  @relation("RiderSosResolvedBy")
+  riderSosAcknowledged   RiderSosEvent[]  @relation("RiderSosAcknowledgedBy")
 
   @@index([role])
 }
@@ -992,6 +993,13 @@ model SupportTicket {
   channel   SupportChannel
   status    SupportTicketStatus @default(open)
   orderRef  String?
+  /// What the ticket is about, for the desk to route on (R4). Nullable and
+  /// **written only for a rider** — the closed set is
+  /// `RIDER_SUPPORT_CATEGORIES` in `src/support/dto/create-support-ticket.dto.ts`,
+  /// checked at the DTO rather than by an enum here so adding a category
+  /// is a code change and not a migration. NULL on every ticket raised
+  /// before R4 and on every non-rider ticket; nothing is backfilled.
+  category  String?
   createdAt DateTime            @default(now())
   updatedAt DateTime            @updatedAt
   messages  SupportMessage[]
@@ -3848,9 +3856,10 @@ model DeliveryProof {
 }
 
 /// A GPS fix, batched from the app (`POST /rider/location`, ≤ 50 at a
-/// time). High-volume by design — R2's dispatcher purges pings older than
-/// 30 days on its hourly sweep, matching the retention promised in the
-/// rider privacy policy (§7).
+/// time). High-volume by design — `RiderLocationRetentionService` purges
+/// pings older than 30 days on its own hourly interval (independent of
+/// `RIDER_DISPATCH_ENABLED`), matching the retention stated in the rider
+/// privacy policy (§6).
 model RiderLocationPing {
   id      String       @id @default(cuid())
   riderId String
@@ -3957,8 +3966,15 @@ model RiderPayout {
 }
 
 /// Always one tap away from the job screen (§2.5). A `RiderSosEvent` row,
-/// never a bare log line — the admin `support`-scoped queue (R4) reads
-/// this table.
+/// never a bare log line — the admin `riders`-scoped queue (R4,
+/// `src/admin/riders/sos.*`) reads this table, and it is the source of
+/// truth for an SOS: a notification that failed to send changes nothing
+/// about it.
+///
+/// `lat`/`lng` are **nullable** (R4): a rider in trouble is not made to
+/// wait for a GPS fix, and an SOS with no position is stored as no
+/// position — never as `0,0`, which is a real place in the Gulf of Guinea
+/// and would put a marker there.
 model RiderSosEvent {
   id      String       @id @default(cuid())
   riderId String
@@ -3966,13 +3982,22 @@ model RiderSosEvent {
   jobId   String?
   job     DeliveryJob? @relation(fields: [jobId], references: [id])
 
-  lat    Float
-  lng    Float
+  lat    Float?
+  lng    Float?
   status SosStatus @default(open)
+  /// The admin's closing note (`POST /admin/sos/:id/resolve`), 1..1000
+  /// chars. NULL until resolved.
   note   String?
 
+  /// Two people touch an SOS — the admin who saw it and the one who closed
+  /// it, often different. Both relations are named because `User` cannot
+  /// tell two unnamed ones to the same model apart.
+  acknowledgedById String?
+  acknowledgedBy   User?     @relation("RiderSosAcknowledgedBy", fields: [acknowledgedById], references: [id])
+  acknowledgedAt   DateTime?
+
   resolvedById String?
-  resolvedBy   User?     @relation(fields: [resolvedById], references: [id])
+  resolvedBy   User?     @relation("RiderSosResolvedBy", fields: [resolvedById], references: [id])
   resolvedAt   DateTime?
 
   createdAt DateTime @default(now())

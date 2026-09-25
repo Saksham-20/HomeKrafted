@@ -5,7 +5,14 @@ const BODY = { lat: 30.74, lng: 76.79, jobId: "job1" };
 
 describe("triggerSos", () => {
   test("on success, dial is never called", async () => {
-    const response: SosResponse = { id: "sos1", status: "open" };
+    const response: SosResponse = {
+      id: "sos1",
+      status: "open",
+      createdAt: "2026-09-25T09:00:00.000Z",
+      emergencyContactPhone: "112",
+      supportPhone: null,
+      duplicate: false,
+    };
     const send = jest.fn(async () => response);
     const dial = jest.fn();
 

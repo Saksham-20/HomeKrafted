@@ -13,12 +13,20 @@ import {
   type SessionUser,
 } from "@/platform/session";
 
-/** `AuthService.PublicUser`, trimmed to what this app reads. Extra server fields are ignored, not rejected — a wider server payload must never break this app. */
+/**
+ * `AuthService.PublicUser`, trimmed to what this app reads. Extra server fields are ignored, not rejected — a wider server payload must never break this app.
+ *
+ * `email` and `phone` are `string | null` on the wire, not "absent": the
+ * server sends the column, and a rider who signed up by phone has `email:
+ * null` (found by `npm run contract`; the type used to say `email?: string`).
+ * `toSessionUser` turns the null into "no value" so nothing downstream ever
+ * has to tell the two apart.
+ */
 export interface PublicUser {
   id: string;
   name: string;
-  email?: string;
-  phone?: string;
+  email?: string | null;
+  phone?: string | null;
   role: string;
   createdAt: string;
 }
@@ -36,8 +44,8 @@ function toSessionUser(user: PublicUser): SessionUser {
   return {
     id: user.id,
     name: user.name,
-    phone: user.phone,
-    email: user.email,
+    phone: user.phone ?? undefined,
+    email: user.email ?? undefined,
     // Widened deliberately: the server's `UserRole` may grow, and an
     // unrecognised value should still round-trip rather than throw.
     role: user.role as SessionUser["role"],

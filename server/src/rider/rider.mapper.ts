@@ -87,6 +87,13 @@ export function mapOwnRider(
     approvedAt: rider.approvedAt?.toISOString() ?? undefined,
     isOnline: rider.isOnline,
 
+    // R4. Always present, `null` when unset — unlike the optional fields
+    // above these are read by a screen that branches on them ("your
+    // account closure is being processed" / "you are no longer riding"),
+    // and an explicit null is a clearer answer than a missing key.
+    deletionRequestedAt: rider.deletionRequestedAt?.toISOString() ?? null,
+    exitedAt: rider.exitedAt?.toISOString() ?? null,
+
     createdAt: rider.createdAt.toISOString(),
     updatedAt: rider.updatedAt.toISOString(),
   };
