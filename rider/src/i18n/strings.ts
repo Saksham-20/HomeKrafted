@@ -282,10 +282,18 @@ export const STRINGS = {
 
   // ---- onboarding: status -------------------------------------------
   "status.underReviewTitle": { en: "Under review", hi: "समीक्षा में", pa: "ਸਮੀਖਿਆ ਅਧੀਨ" },
+  // No approval-time promise: review is a person reading documents and nothing in the product commits
+  // to a duration (the recruitment page's rule, which `client/lib/rider-legal/recruitment.ts` states
+  // and its spec enforces; pinned here by `test/disclosureCopy.spec.ts`). It no longer says "we'll let
+  // you know" either: the server does send a message on approval (`admin/riders/riders.service.ts#approve`,
+  // through `deliver()`), but whether one reaches a phone depends on provider keys nobody has verified
+  // on production, so the app promises only the channel it can vouch for — THIS screen. What is TRUE:
+  // coming back to it shows the result — an approved rider is sent into the app, a rejected one sees
+  // the reason. hi/pa are UNREVIEWED by a native speaker (see the note above `disclosure.title`).
   "status.underReviewBody": {
-    en: "We're checking your details and documents. This usually takes a couple of days — we'll let you know.",
-    hi: "हम आपकी जानकारी और दस्तावेज़ों की जांच कर रहे हैं। इसमें आमतौर पर कुछ दिन लगते हैं — हम आपको बता देंगे।",
-    pa: "ਅਸੀਂ ਤੁਹਾਡੀ ਜਾਣਕਾਰੀ ਅਤੇ ਦਸਤਾਵੇਜ਼ਾਂ ਦੀ ਜਾਂਚ ਕਰ ਰਹੇ ਹਾਂ। ਇਸ ਵਿੱਚ ਆਮ ਤੌਰ 'ਤੇ ਕੁਝ ਦਿਨ ਲੱਗਦੇ ਹਨ — ਅਸੀਂ ਤੁਹਾਨੂੰ ਦੱਸਾਂਗੇ।",
+    en: "We're checking your details and documents. Come back to this screen to see the result.",
+    hi: "हम आपकी जानकारी और दस्तावेज़ों की जांच कर रहे हैं। नतीजा देखने के लिए इसी स्क्रीन पर वापस आएं।",
+    pa: "ਅਸੀਂ ਤੁਹਾਡੀ ਜਾਣਕਾਰੀ ਅਤੇ ਦਸਤਾਵੇਜ਼ਾਂ ਦੀ ਜਾਂਚ ਕਰ ਰਹੇ ਹਾਂ। ਨਤੀਜਾ ਦੇਖਣ ਲਈ ਇਸ ਸਕਰੀਨ 'ਤੇ ਵਾਪਸ ਆਓ।",
   },
   "status.rejectedTitle": { en: "A few things to fix", hi: "कुछ चीज़ें ठीक करनी हैं", pa: "ਕੁਝ ਚੀਜ਼ਾਂ ਠੀਕ ਕਰਨੀਆਂ ਹਨ" },
   "status.rejectedBody": {
@@ -375,6 +383,21 @@ export const STRINGS = {
   },
 
   // ---- background-location disclosure -----------------------------------
+  // Google Play's prominent-disclosure text (docs/RIDER-PLAY-LISTING.md §4.3). Every clause is
+  // something the product does, checked against the code on 2026-09-26:
+  //  - "offer you deliveries near where you are": dispatch ranks by the rider's latest position
+  //    (`server/src/rider/dispatch.ts`); "your latest position if you press SOS": `rider-sos.service.ts`;
+  //    "the route of one delivery": staff read a job's pings (`admin/riders/deliveries.service.ts`).
+  //  - "not shown to buyers or kitchens": `mapDeliveryForBuyer` / `mapDeliveryForSeller` return no position.
+  //  - "30 days": `PING_RETENTION_DAYS` (`server/src/rider/location-retention.service.ts`), pinned by
+  //    `test/disclosureCopy.spec.ts`, which reads the number from the server file.
+  // There is deliberately NO claim about buyers seeing an ETA (none exists) or about checking arrival
+  // (that is a one-off foreground read, not the background trail).
+  //
+  // HINDI AND PUNJABI ARE UNREVIEWED. They were written as faithful plain translations of exactly the
+  // English sentences, by the app agent, and have NOT been read by a native speaker. `disclosure.*` in
+  // `pa` is required by `test/i18n.spec.ts`; a person who reads both languages must check them before
+  // the listing is submitted. The same goes for `status.underReviewBody` and `data.copyBody` below.
   "disclosure.title": { en: "Using your location", hi: "आपकी लोकेशन का उपयोग", pa: "ਤੁਹਾਡੇ ਟਿਕਾਣੇ ਦੀ ਵਰਤੋਂ" },
   "disclosure.what": {
     en: "What we collect",
@@ -382,9 +405,9 @@ export const STRINGS = {
     pa: "ਅਸੀਂ ਕੀ ਇਕੱਠਾ ਕਰਦੇ ਹਾਂ",
   },
   "disclosure.whatBody": {
-    en: "Your precise location, including while the app is in the background or your screen is off.",
-    hi: "आपकी सटीक लोकेशन, जिसमें ऐप बैकग्राउंड में हो या स्क्रीन बंद हो तब भी शामिल है।",
-    pa: "ਤੁਹਾਡਾ ਸਹੀ ਟਿਕਾਣਾ, ਜਿਸ ਵਿੱਚ ਐਪ ਬੈਕਗ੍ਰਾਊਂਡ ਵਿੱਚ ਹੋਵੇ ਜਾਂ ਸਕਰੀਨ ਬੰਦ ਹੋਵੇ ਤਾਂ ਵੀ ਸ਼ਾਮਲ ਹੈ।",
+    en: "Your precise location, in the background — when the app is closed or your screen is off.",
+    hi: "आपकी सटीक लोकेशन, बैकग्राउंड में — जब ऐप बंद हो या आपकी स्क्रीन बंद हो।",
+    pa: "ਤੁਹਾਡਾ ਸਹੀ ਟਿਕਾਣਾ, ਬੈਕਗ੍ਰਾਊਂਡ ਵਿੱਚ — ਜਦੋਂ ਐਪ ਬੰਦ ਹੋਵੇ ਜਾਂ ਤੁਹਾਡੀ ਸਕਰੀਨ ਬੰਦ ਹੋਵੇ।",
   },
   "disclosure.when": { en: "When", hi: "कब", pa: "ਕਦੋਂ" },
   "disclosure.whenBody": {
@@ -392,11 +415,21 @@ export const STRINGS = {
     hi: "केवल तब जब आप ऑनलाइन हों, या डिलीवरी पर हों। ऑफ़लाइन होने पर कभी नहीं।",
     pa: "ਸਿਰਫ਼ ਉਦੋਂ ਜਦੋਂ ਤੁਸੀਂ ਆਨਲਾਈਨ ਹੋ, ਜਾਂ ਡਿਲੀਵਰੀ 'ਤੇ ਹੋ। ਆਫਲਾਈਨ ਹੋਣ 'ਤੇ ਕਦੇ ਨਹੀਂ।",
   },
-  "disclosure.why": { en: "Why", hi: "क्यों", pa: "ਕਿਉਂ" },
+  "disclosure.why": {
+    en: "What it's used for",
+    hi: "इसका उपयोग किसलिए होता है",
+    pa: "ਇਸਦੀ ਵਰਤੋਂ ਕਿਸ ਲਈ ਹੁੰਦੀ ਹੈ",
+  },
   "disclosure.whyBody": {
-    en: "So nearby orders can find you, arrival at a kitchen or a door can be checked, buyers can see your ETA, and we can help if something goes wrong.",
-    hi: "ताकि नज़दीकी ऑर्डर आप तक पहुंच सकें, किसी रसोई या दरवाज़े पर पहुंचना जांचा जा सके, खरीदार आपका ETA देख सकें, और कुछ गलत होने पर हम मदद कर सकें।",
-    pa: "ਤਾਂ ਜੋ ਨੇੜਲੇ ਆਰਡਰ ਤੁਹਾਨੂੰ ਲੱਭ ਸਕਣ, ਕਿਸੇ ਰਸੋਈ ਜਾਂ ਦਰਵਾਜ਼ੇ 'ਤੇ ਪਹੁੰਚਣਾ ਜਾਂਚਿਆ ਜਾ ਸਕੇ, ਖਰੀਦਦਾਰ ਤੁਹਾਡਾ ETA ਦੇਖ ਸਕਣ, ਅਤੇ ਕੁਝ ਗਲਤ ਹੋਣ 'ਤੇ ਅਸੀਂ ਮਦਦ ਕਰ ਸਕੀਏ।",
+    en: "To offer you deliveries near where you are; to send your latest position if you press SOS; and so our team can see the route of one delivery if something goes wrong.",
+    hi: "आपके नज़दीक की डिलीवरी आपको देने के लिए; SOS दबाने पर आपकी ताज़ा लोकेशन भेजने के लिए; और ताकि कुछ गलत होने पर हमारी टीम किसी एक डिलीवरी का रास्ता देख सके।",
+    pa: "ਤੁਹਾਨੂੰ ਤੁਹਾਡੇ ਨੇੜੇ ਦੀਆਂ ਡਿਲੀਵਰੀਆਂ ਦੇਣ ਲਈ; SOS ਦਬਾਉਣ 'ਤੇ ਤੁਹਾਡਾ ਤਾਜ਼ਾ ਟਿਕਾਣਾ ਭੇਜਣ ਲਈ; ਅਤੇ ਤਾਂ ਜੋ ਕੁਝ ਗਲਤ ਹੋਣ 'ਤੇ ਸਾਡੀ ਟੀਮ ਕਿਸੇ ਇੱਕ ਡਿਲੀਵਰੀ ਦਾ ਰਸਤਾ ਦੇਖ ਸਕੇ।",
+  },
+  "disclosure.who": { en: "Who sees it", hi: "इसे कौन देखता है", pa: "ਇਸਨੂੰ ਕੌਣ ਦੇਖਦਾ ਹੈ" },
+  "disclosure.whoBody": {
+    en: "Homekrafted staff who dispatch orders and handle safety alerts. It is not shown to buyers or kitchens. The location trail we save is deleted after 30 days.",
+    hi: "Homekrafted के वे कर्मचारी जो ऑर्डर भेजने का काम करते हैं और सुरक्षा अलर्ट संभालते हैं। यह खरीदारों या रसोई चलाने वालों को नहीं दिखाई जाती। हम जो लोकेशन ट्रेल सहेजते हैं, वह 30 दिन बाद मिटा दिया जाता है।",
+    pa: "Homekrafted ਦਾ ਉਹ ਸਟਾਫ਼ ਜੋ ਆਰਡਰ ਭੇਜਣ ਦਾ ਕੰਮ ਕਰਦਾ ਹੈ ਅਤੇ ਸੁਰੱਖਿਆ ਅਲਰਟ ਸੰਭਾਲਦਾ ਹੈ। ਇਹ ਖਰੀਦਦਾਰਾਂ ਜਾਂ ਰਸੋਈ ਚਲਾਉਣ ਵਾਲਿਆਂ ਨੂੰ ਨਹੀਂ ਦਿਖਾਈ ਜਾਂਦੀ। ਅਸੀਂ ਜੋ ਟਿਕਾਣੇ ਦਾ ਰਿਕਾਰਡ ਸੰਭਾਲਦੇ ਹਾਂ, ਉਹ 30 ਦਿਨਾਂ ਬਾਅਦ ਮਿਟਾ ਦਿੱਤਾ ਜਾਂਦਾ ਹੈ।",
   },
   "disclosure.stops": {
     en: "It stops the moment you go offline.",
@@ -822,17 +855,19 @@ export const STRINGS = {
   "data.loadError": { en: "We couldn't load your account details.", hi: "हम आपके खाते का विवरण लोड नहीं कर सके।" },
   "data.copyTitle": { en: "Get a copy of my data", hi: "मेरे डेटा की कॉपी पाएं" },
   // Written from what `GET /rider/me/export` actually carries
-  // (`server/src/rider/rider-export.mapper.ts`): profile, consents, document
-  // statuses, deliveries with AREA labels only, proof photos' time and position
-  // (never the photos), the last position the app saw plus a SUMMARY of the
-  // location trail, cash entries, deposits, payouts, SOS alerts with their
-  // positions and support tickets. The full trail and the KYC photographs are
-  // not in the file — the file itself says to ask support for them. Say only
-  // that; the pickup/delivery photos are not offered on request.
+  // (`server/src/rider/rider-export.mapper.ts`) and worded like the privacy policy's section 7
+  // (`client/lib/rider-legal/privacy.ts`): profile, consents, document statuses, deliveries with AREA
+  // labels only, WHEN each pickup and drop-off photo was taken (no place — the server records none
+  // with a proof photo; the photos themselves are not in the file), cash entries, deposits, payouts,
+  // SOS alerts with their positions, support tickets, the phones registered for notifications (app
+  // version and when last seen — never the token), the last position the app saw plus a SUMMARY of the
+  // location trail. The full trail and the KYC photographs are not in the file — the file itself says to
+  // ask support for them. Say only that; the pickup/drop-off photos are not offered on request.
+  // hi/pa are UNREVIEWED by a native speaker (see the note above `disclosure.title`).
   "data.copyBody": {
-    en: "We'll gather what we hold about you: your profile, consents and document statuses; your deliveries (areas only), cash entries, deposits and payouts; your SOS alerts with the positions they were sent from; your support tickets; the last position the app saw; a summary of your location trail; and when and where each pickup and delivery photo was taken. Then we'll open your phone's share sheet so you can save it or send it to yourself. The full location trail and your KYC photographs aren't in the copy — you can ask support for them. It also leaves out other people's details, like customers' names, phone numbers and addresses, and the pickup and delivery photos themselves.",
-    hi: "हमारे पास आपके बारे में जो कुछ है, हम उसे इकट्ठा करेंगे: आपकी प्रोफ़ाइल, सहमतियाँ और दस्तावेज़ों की स्थिति; आपकी डिलीवरी (सिर्फ़ इलाके), नकद की प्रविष्टियाँ, जमा और भुगतान; आपके SOS अलर्ट और वे जगहें जहाँ से वे भेजे गए; आपके सहायता टिकट; ऐप ने आख़िरी बार आपकी जो लोकेशन देखी; आपके लोकेशन ट्रेल का सारांश; और हर पिकअप व डिलीवरी फ़ोटो कब और कहाँ ली गई। फिर हम आपके फ़ोन की शेयर शीट खोलेंगे, ताकि आप उसे सेव कर सकें या खुद को भेज सकें। पूरा लोकेशन ट्रेल और आपके KYC फ़ोटो कॉपी में नहीं होते — इनके लिए आप सहायता से कह सकते हैं। दूसरों की जानकारी भी इसमें नहीं होती, जैसे ग्राहकों के नाम, फ़ोन नंबर और पते, और पिकअप व डिलीवरी की फ़ोटो।",
-    pa: "ਸਾਡੇ ਕੋਲ ਤੁਹਾਡੇ ਬਾਰੇ ਜੋ ਕੁਝ ਹੈ, ਅਸੀਂ ਉਹ ਇਕੱਠਾ ਕਰਾਂਗੇ: ਤੁਹਾਡੀ ਪ੍ਰੋਫਾਈਲ, ਸਹਿਮਤੀਆਂ ਅਤੇ ਦਸਤਾਵੇਜ਼ਾਂ ਦੀ ਸਥਿਤੀ; ਤੁਹਾਡੀਆਂ ਡਿਲੀਵਰੀਆਂ (ਸਿਰਫ਼ ਇਲਾਕੇ), ਨਕਦ ਦੀਆਂ ਐਂਟਰੀਆਂ, ਜਮ੍ਹਾਂ ਅਤੇ ਭੁਗਤਾਨ; ਤੁਹਾਡੇ SOS ਅਲਰਟ ਅਤੇ ਉਹ ਥਾਵਾਂ ਜਿੱਥੋਂ ਉਹ ਭੇਜੇ ਗਏ; ਤੁਹਾਡੀਆਂ ਸਹਾਇਤਾ ਟਿਕਟਾਂ; ਐਪ ਨੇ ਆਖਰੀ ਵਾਰ ਤੁਹਾਡਾ ਜੋ ਟਿਕਾਣਾ ਵੇਖਿਆ; ਤੁਹਾਡੇ ਟਿਕਾਣੇ ਦੇ ਰਿਕਾਰਡ ਦਾ ਸਾਰ; ਅਤੇ ਹਰ ਪਿਕਅੱਪ ਤੇ ਡਿਲੀਵਰੀ ਫੋਟੋ ਕਦੋਂ ਤੇ ਕਿੱਥੇ ਖਿੱਚੀ ਗਈ। ਫਿਰ ਅਸੀਂ ਤੁਹਾਡੇ ਫ਼ੋਨ ਦੀ ਸ਼ੇਅਰ ਸ਼ੀਟ ਖੋਲ੍ਹਾਂਗੇ, ਤਾਂ ਜੋ ਤੁਸੀਂ ਇਸਨੂੰ ਸੇਵ ਕਰ ਸਕੋ ਜਾਂ ਆਪਣੇ ਆਪ ਨੂੰ ਭੇਜ ਸਕੋ। ਪੂਰਾ ਟਿਕਾਣਾ ਰਿਕਾਰਡ ਅਤੇ ਤੁਹਾਡੀਆਂ KYC ਫੋਟੋਆਂ ਕਾਪੀ ਵਿੱਚ ਨਹੀਂ ਹੁੰਦੀਆਂ — ਇਨ੍ਹਾਂ ਲਈ ਤੁਸੀਂ ਸਹਾਇਤਾ ਨੂੰ ਕਹਿ ਸਕਦੇ ਹੋ। ਦੂਜਿਆਂ ਦੀ ਜਾਣਕਾਰੀ ਵੀ ਇਸ ਵਿੱਚ ਨਹੀਂ ਹੁੰਦੀ, ਜਿਵੇਂ ਗਾਹਕਾਂ ਦੇ ਨਾਮ, ਫ਼ੋਨ ਨੰਬਰ ਅਤੇ ਪਤੇ, ਅਤੇ ਪਿਕਅੱਪ ਤੇ ਡਿਲੀਵਰੀ ਦੀਆਂ ਫੋਟੋਆਂ।",
+    en: "We'll gather what we hold about you: your profile, consents and document statuses; your deliveries (areas only), cash entries, deposits and payouts; your SOS alerts with the positions they were sent from; your support tickets; the phones registered for notifications, with the app version each runs and when it was last seen; the last position the app saw; a summary of your location trail; and when each pickup and drop-off photo was taken. Then we'll open your phone's share sheet so you can save it or send it to yourself. The full location trail and your KYC photographs aren't in the copy — you can ask support for them. It also leaves out other people's details, like customers' names, phone numbers and addresses, the pickup and drop-off photos themselves, and the notification tokens for your phones, which work like a password.",
+    hi: "हमारे पास आपके बारे में जो कुछ है, हम उसे इकट्ठा करेंगे: आपकी प्रोफ़ाइल, सहमतियाँ और दस्तावेज़ों की स्थिति; आपकी डिलीवरी (सिर्फ़ इलाके), नकद की प्रविष्टियाँ, जमा और भुगतान; आपके SOS अलर्ट और वे जगहें जहाँ से वे भेजे गए; आपके सहायता टिकट; सूचनाओं के लिए रजिस्टर किए गए आपके फ़ोन, हर एक पर ऐप का कौन-सा वर्ज़न है और वह आख़िरी बार कब दिखा; ऐप ने आख़िरी बार आपकी जो लोकेशन देखी; आपके लोकेशन ट्रेल का सारांश; और हर पिकअप व डिलीवरी फ़ोटो कब ली गई। फिर हम आपके फ़ोन की शेयर शीट खोलेंगे, ताकि आप उसे सेव कर सकें या खुद को भेज सकें। पूरा लोकेशन ट्रेल और आपके KYC फ़ोटो कॉपी में नहीं होते — इनके लिए आप सहायता से कह सकते हैं। दूसरों की जानकारी भी इसमें नहीं होती, जैसे ग्राहकों के नाम, फ़ोन नंबर और पते; पिकअप व डिलीवरी की फ़ोटो भी नहीं होतीं, और आपके फ़ोन के सूचना टोकन भी नहीं, जो पासवर्ड की तरह काम करते हैं।",
+    pa: "ਸਾਡੇ ਕੋਲ ਤੁਹਾਡੇ ਬਾਰੇ ਜੋ ਕੁਝ ਹੈ, ਅਸੀਂ ਉਹ ਇਕੱਠਾ ਕਰਾਂਗੇ: ਤੁਹਾਡੀ ਪ੍ਰੋਫਾਈਲ, ਸਹਿਮਤੀਆਂ ਅਤੇ ਦਸਤਾਵੇਜ਼ਾਂ ਦੀ ਸਥਿਤੀ; ਤੁਹਾਡੀਆਂ ਡਿਲੀਵਰੀਆਂ (ਸਿਰਫ਼ ਇਲਾਕੇ), ਨਕਦ ਦੀਆਂ ਐਂਟਰੀਆਂ, ਜਮ੍ਹਾਂ ਅਤੇ ਭੁਗਤਾਨ; ਤੁਹਾਡੇ SOS ਅਲਰਟ ਅਤੇ ਉਹ ਥਾਵਾਂ ਜਿੱਥੋਂ ਉਹ ਭੇਜੇ ਗਏ; ਤੁਹਾਡੀਆਂ ਸਹਾਇਤਾ ਟਿਕਟਾਂ; ਸੂਚਨਾਵਾਂ ਲਈ ਰਜਿਸਟਰ ਕੀਤੇ ਤੁਹਾਡੇ ਫ਼ੋਨ, ਹਰ ਇੱਕ ਉੱਤੇ ਐਪ ਦਾ ਕਿਹੜਾ ਵਰਜ਼ਨ ਹੈ ਅਤੇ ਉਹ ਆਖਰੀ ਵਾਰ ਕਦੋਂ ਦਿਖਿਆ; ਐਪ ਨੇ ਆਖਰੀ ਵਾਰ ਤੁਹਾਡਾ ਜੋ ਟਿਕਾਣਾ ਵੇਖਿਆ; ਤੁਹਾਡੇ ਟਿਕਾਣੇ ਦੇ ਰਿਕਾਰਡ ਦਾ ਸਾਰ; ਅਤੇ ਹਰ ਪਿਕਅੱਪ ਤੇ ਡਿਲੀਵਰੀ ਫੋਟੋ ਕਦੋਂ ਖਿੱਚੀ ਗਈ। ਫਿਰ ਅਸੀਂ ਤੁਹਾਡੇ ਫ਼ੋਨ ਦੀ ਸ਼ੇਅਰ ਸ਼ੀਟ ਖੋਲ੍ਹਾਂਗੇ, ਤਾਂ ਜੋ ਤੁਸੀਂ ਇਸਨੂੰ ਸੇਵ ਕਰ ਸਕੋ ਜਾਂ ਆਪਣੇ ਆਪ ਨੂੰ ਭੇਜ ਸਕੋ। ਪੂਰਾ ਟਿਕਾਣਾ ਰਿਕਾਰਡ ਅਤੇ ਤੁਹਾਡੀਆਂ KYC ਫੋਟੋਆਂ ਕਾਪੀ ਵਿੱਚ ਨਹੀਂ ਹੁੰਦੀਆਂ — ਇਨ੍ਹਾਂ ਲਈ ਤੁਸੀਂ ਸਹਾਇਤਾ ਨੂੰ ਕਹਿ ਸਕਦੇ ਹੋ। ਦੂਜਿਆਂ ਦੀ ਜਾਣਕਾਰੀ ਵੀ ਇਸ ਵਿੱਚ ਨਹੀਂ ਹੁੰਦੀ, ਜਿਵੇਂ ਗਾਹਕਾਂ ਦੇ ਨਾਮ, ਫ਼ੋਨ ਨੰਬਰ ਅਤੇ ਪਤੇ; ਪਿਕਅੱਪ ਤੇ ਡਿਲੀਵਰੀ ਦੀਆਂ ਫੋਟੋਆਂ ਵੀ ਨਹੀਂ ਹੁੰਦੀਆਂ, ਅਤੇ ਤੁਹਾਡੇ ਫ਼ੋਨਾਂ ਦੇ ਸੂਚਨਾ ਟੋਕਨ ਵੀ ਨਹੀਂ, ਜੋ ਪਾਸਵਰਡ ਵਾਂਗ ਕੰਮ ਕਰਦੇ ਹਨ।",
   },
   "data.copyButton": { en: "Get a copy of my data", hi: "मेरे डेटा की कॉपी पाएं" },
   "data.copying": { en: "Preparing your copy…", hi: "आपकी कॉपी तैयार की जा रही है…" },

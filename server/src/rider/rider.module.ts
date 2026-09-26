@@ -30,6 +30,10 @@ import { SosNotifierService } from './sos-notifier.service';
 import { RiderAccountController } from './rider-account.controller';
 import { RiderDeletionService } from './rider-deletion.service';
 import { RiderExportService } from './rider-export.service';
+import { FcmClient } from './fcm.client';
+import { RiderPushService } from './rider-push.service';
+import { RiderDeviceController } from './rider-device.controller';
+import { RiderDeviceService } from './rider-device.service';
 
 /**
  * R1/R2 — the owner-scoped `/rider/*` API plus `/rider-enrolment`. The
@@ -81,6 +85,8 @@ import { RiderExportService } from './rider-export.service';
     RiderLegalController,
     RiderSosController,
     RiderAccountController,
+    // R6a — a rider's push registrations. `@Roles('rider')` at the class, no status check.
+    RiderDeviceController,
   ],
   providers: [
     RiderOnboardingService,
@@ -100,7 +106,16 @@ import { RiderExportService } from './rider-export.service';
     SosNotifierService,
     RiderDeletionService,
     RiderExportService,
+    // R6a — push for riders. `FcmClient` is a class provider on purpose: the e2e suite
+    // binds a fake at exactly this seam (`overrideProvider(FcmClient)`), and the real
+    // one is a logged stub until `FCM_SERVICE_ACCOUNT_FILE` names a service account.
+    FcmClient,
+    RiderPushService,
+    RiderDeviceService,
   ],
-  exports: [DeliveryJobsService, DeliveryOrderReconcileService],
+  // `RiderPushService` is exported for `AdminModule`'s `src/admin/riders/deliveries.*`,
+  // which tells a rider when an admin hands them a job or takes one away — the same
+  // one-way import shape as `DeliveryJobsService` above.
+  exports: [DeliveryJobsService, DeliveryOrderReconcileService, RiderPushService],
 })
 export class RiderModule {}

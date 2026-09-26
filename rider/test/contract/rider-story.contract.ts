@@ -33,6 +33,7 @@ import { expectEcho, refusal, step, waitFor } from "./support/story";
 import { logoutSession, persist, requestOtp, verifyOtp } from "@/api/auth";
 import { getCash, createDeposit, setSettlementMode } from "@/api/cash";
 import { cancelDeletion, getMyExport, requestDeletion } from "@/api/dataRights";
+import { registerDevice, unregisterDevice } from "@/api/device";
 import { uploadDocument } from "@/api/documents";
 import { setDuty } from "@/api/duty";
 import { getEarnings } from "@/api/earnings";
@@ -105,6 +106,17 @@ const S = {
 const utrOne = "402612345678";
 const utrTwo = "402687654321";
 const COD_TOTAL = 500;
+
+/**
+ * Push tokens (R6a) — syntactically valid (20 to 512 printable characters, no whitespace) and unique to this
+ * run. They are not real FCM tokens and no message is ever sent to them: the server in this run has no service
+ * account, so a push is a logged stub. What is checked is the registry, not the delivery.
+ */
+const DEVICE_TOKEN = `contract-fcm-${cfg.riderPhone}-${"A".repeat(60)}`;
+const DEVICE_TOKEN_2 = `contract-fcm-${cfg.riderPhone}-${"B".repeat(60)}`;
+const UNHELD_TOKEN = `contract-fcm-unheld-${cfg.riderPhone}-${"C".repeat(60)}`;
+/** A marker that must never come back inside an error sentence: the token is credential-shaped. */
+const TOKEN_MARKER = "secretmarker9f3a1c7e";
 
 /** The e164 form the server stores. */
 const e164 = (tenDigits: string): string => `+91${tenDigits}`;
@@ -1128,6 +1140,55 @@ describe("the rider app against the real server", () => {
   });
 
   // -------------------------------------------------------------------
+  // 10b. Push (R6a): the device registry
+  // -------------------------------------------------------------------
+  step(
+    "registering a device: PUT answers { registered: true }; the same token again keeps ONE row and refreshes it; unregistering a token the rider does not hold is { removed: false } and touches nothing; a bad body is refused with a sentence that never echoes the token",
+    async () => {
+      const first = await registerDevice({ token: DEVICE_TOKEN, platform: "android", appVersion: "0.1.0-contract" });
+      expectShape(first, shapes.registerDeviceResponse, "PUT /rider/me/device");
+
+      let rows = await S.db.riderDevice.findMany({ where: { riderId: S.riderId } });
+      expect(rows).toHaveLength(1);
+      expect(rows[0]).toEqual(expect.objectContaining({ token: DEVICE_TOKEN, platform: "android", appVersion: "0.1.0-contract" }));
+      const seenFirst = (rows[0].lastSeenAt as Date).getTime();
+
+      // The app sends the token again on every cold start once a day; it must land on the same row, not a second.
+      await new Promise((resolve) => setTimeout(resolve, 30));
+      expectShape(await registerDevice({ token: DEVICE_TOKEN, platform: "android", appVersion: "0.1.1-contract" }), shapes.registerDeviceResponse, "PUT /rider/me/device (again)");
+      rows = await S.db.riderDevice.findMany({ where: { riderId: S.riderId } });
+      expect(rows).toHaveLength(1);
+      expect(rows[0].appVersion).toBe("0.1.1-contract");
+      expect((rows[0].lastSeenAt as Date).getTime()).toBeGreaterThan(seenFirst);
+
+      // A token this rider does not hold — never registered by anybody — is not an error and removes nothing.
+      const unheld = await unregisterDevice(UNHELD_TOKEN);
+      expectShape(unheld, shapes.unregisterDeviceResponse, "POST /rider/me/device/unregister (unheld)");
+      expect(unheld.removed).toBe(false);
+      expect(await S.db.riderDevice.count({ where: { riderId: S.riderId } })).toBe(1);
+
+      // A bad body is a sentence the app can show, and it must not repeat what was typed: a token is credential-shaped.
+      const tooShort = apiError(await refusal("a token that is too short", () => registerDevice({ token: "short", platform: "android" })), "registerDevice");
+      expect(tooShort.status).toBe(400);
+      expect(tooShort.message.length).toBeGreaterThan(10);
+      const withSpace = apiError(
+        await refusal("a token with whitespace in it", () => registerDevice({ token: `has a space in it ${TOKEN_MARKER}`, platform: "android" })),
+        "registerDevice",
+      );
+      expect(withSpace.status).toBe(400);
+      expect(withSpace.message).not.toContain(TOKEN_MARKER);
+      const notAndroid = apiError(
+        await refusal("a platform the server does not take", () => registerDevice({ token: `${TOKEN_MARKER}-${"D".repeat(40)}`, platform: "ios" as never })),
+        "registerDevice",
+      );
+      expect(notAndroid.status).toBe(400);
+      expect(notAndroid.message).not.toContain(TOKEN_MARKER);
+      // ...and refused bodies registered nothing.
+      expect(await S.db.riderDevice.count({ where: { riderId: S.riderId } })).toBe(1);
+    },
+  );
+
+  // -------------------------------------------------------------------
   // 11. The session
   // -------------------------------------------------------------------
   step("an expired access token is refreshed once for many simultaneous requests, and the rotated pair is stored", async () => {
@@ -1160,6 +1221,9 @@ describe("the rider app against the real server", () => {
     expect((data.sosEvents as unknown[]).length).toBeGreaterThanOrEqual(2);
     expect(data.supportTickets as unknown[]).toHaveLength(SUPPORT_CATEGORIES.length);
     expect((data.documents as unknown[]).length).toBe(10);
+    // R6a: the registered phone is listed by what it is — never by its token.
+    expect(data.devices as unknown[]).toHaveLength(1);
+    expect(data.devices).toEqual([expect.objectContaining({ platform: "android", appVersion: "0.1.1-contract" })]);
 
     // Nothing that is another person's, or a secret, by key anywhere in the tree...
     assertNoKeys(
@@ -1167,11 +1231,15 @@ describe("the rider app against the real server", () => {
       ["storageKey", "deliveryOtp", "otp", "passwordHash", "refreshToken", "accessToken", "pickupAddressLine1", "addressLine1", "line1", "line2", "recipientName", "instructions"],
       "GET /rider/me/export",
     );
+    // The push token is credential-shaped: not under any name a field could take.
+    assertNoKeys(data, ["token", "fcmToken", "registrationToken", "deviceToken", "pushToken"], "GET /rider/me/export (devices)");
     // ...and by VALUE, in case a field is renamed: the buyer's street and phone, the kitchen's address, the delivery codes.
     const text = exportToText(data as never);
     expect(text).not.toContain("H.No. 42");
     expect(text).not.toContain("9123456789");
     expect(text).not.toContain("H.No. 7");
+    expect(text).not.toContain(DEVICE_TOKEN);
+    expect(text).not.toContain("AAAAAAAAAA");
     for (const jobId of [S.jobs.b, S.jobs.c]) {
       const otp = (await S.db.deliveryJob.findUniqueOrThrow({ where: { id: jobId } })).deliveryOtp as string;
       expect(text).not.toContain(`"${otp}"`);
@@ -1186,6 +1254,20 @@ describe("the rider app against the real server", () => {
       expect(fourth.message).toMatch(/too many requests/i);
       expect(fourth.message).not.toMatch(/throttler/i);
     }
+  });
+
+  step("unregistering a token the rider holds answers { removed: true } and removes exactly that row; doing it twice is { removed: false }", async () => {
+    expectShape(await registerDevice({ token: DEVICE_TOKEN_2, platform: "android" }), shapes.registerDeviceResponse, "PUT /rider/me/device (second phone)");
+    expect(await S.db.riderDevice.count({ where: { riderId: S.riderId } })).toBe(2);
+
+    const gone = await unregisterDevice(DEVICE_TOKEN_2);
+    expectShape(gone, shapes.unregisterDeviceResponse, "POST /rider/me/device/unregister");
+    expect(gone.removed).toBe(true);
+    const left = await S.db.riderDevice.findMany({ where: { riderId: S.riderId } });
+    expect(left.map((d: { token: string }) => d.token)).toEqual([DEVICE_TOKEN]);
+
+    expect((await unregisterDevice(DEVICE_TOKEN_2)).removed).toBe(false);
+    expect(await S.db.riderDevice.count({ where: { riderId: S.riderId } })).toBe(1);
   });
 
   // -------------------------------------------------------------------
@@ -1298,7 +1380,13 @@ describe("the rider app against the real server", () => {
     await getMe();
     expect(getAccessToken()).not.toBe(staleAccess);
 
+    // R6a: a deletion request (asked, refused, accepted, cancelled above) never dropped the rider's device...
+    expect(await S.db.riderDevice.count({ where: { riderId: S.riderId } })).toBe(1);
+
     await S.admin.ok("POST", `/admin/riders/${S.riderId}/deactivate`, { reason: "Contract test: ending the engagement." });
+
+    // ...and closing the engagement does: a deactivated rider is sent nothing.
+    expect(await S.db.riderDevice.count({ where: { riderId: S.riderId } })).toBe(0);
 
     const me = await getMe();
     expectShape(me, shapes.riderMe, "GET /rider/me (deactivated)");

@@ -417,10 +417,12 @@ export class AdminRidersService {
    * session cannot be renewed. An access token already issued lives out its
    * ≤15-minute TTL; every rider route that matters re-reads status.
    *
-   * **It deletes and anonymises nothing.** Statutory retention (KYC for the
-   * engagement plus the legal period, proofs for 180 days) needs a lawyer's
-   * answer, and this handler must not decide that by default — the runbook
-   * says so. `statusNote` keeps the reason.
+   * **It deletes and anonymises nothing** — bar one thing: their push
+   * registrations (`RiderDevice`) are removed, because a token is a way to
+   * reach a phone and nothing is left to reach it about. Statutory retention
+   * (KYC for the engagement plus the legal period, proofs for 180 days) needs
+   * a lawyer's answer, and this handler must not decide that by default — the
+   * runbook says so. `statusNote` keeps the reason.
    *
    * **A rider who asked to close their account can be deactivated from any
    * status** (`applied | under_review | rejected` as well). A request is open
@@ -500,6 +502,13 @@ export class AdminRidersService {
       }
 
       await tx.refreshToken.updateMany({ where: { userId: rider.userId, revokedAt: null }, data: { revokedAt: now } });
+
+      // R6a — the engagement is over, so nothing more is pushed to their phones. Inside the
+      // transaction, after the in-flight check: a deactivation that rolls back leaves the
+      // registrations exactly where they were. (A *deletion request* keeps them on purpose —
+      // `RiderDeletionService` — because taking the request back must not silently stop the
+      // notifications; dispatch already refuses to offer that rider anything meanwhile.)
+      await tx.riderDevice.deleteMany({ where: { riderId: id } });
     });
 
     await this.auditLog.log({

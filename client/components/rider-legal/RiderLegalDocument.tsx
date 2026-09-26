@@ -8,7 +8,7 @@ import {
   formatEffectiveDate,
   riderLegalSectionId,
   riderLegalSections,
-  type RiderLegalDoc,
+  type RiderPage,
 } from "@/lib/rider-legal";
 import type { PolicyBlock } from "@/lib/policies/types";
 import { RiderText } from "./RiderText";
@@ -16,7 +16,9 @@ import styles from "./RiderLegalDocument.module.css";
 
 /**
  * One rider legal document (`lib/rider-legal/`) in the same shell the
- * client's policy pages use.
+ * client's policy pages use — or the one page in that frame that is not a
+ * document, `/rider/delete-account`, which has no version to print because
+ * nobody accepts it (`RiderPage`'s `version` is optional for exactly that).
  *
  * **Why this is not `PolicyDocument` / `LegalPage`.** Both are right for the
  * client's sixteen reviewed documents and wrong for ours in one visible way:
@@ -32,8 +34,14 @@ import styles from "./RiderLegalDocument.module.css";
  * "draft": that marker lives in the source of each document file, where a
  * reviewer will see it, and is not shown to a rider.
  */
-export function RiderLegalDocument({ doc }: { doc: RiderLegalDoc }) {
-  const missing = missingDetails();
+export function RiderLegalDocument({ doc }: { doc: RiderPage }) {
+  // The "some details are not published yet" banner is about the officer
+  // block's name, phone and address. A page without one (the account-deletion
+  // page uses only the support mailbox) has nothing for it to explain, and on a
+  // page a Play reviewer opens it would read as unfinished — the same rule as
+  // `LegalPage`'s `showsBusinessDetails`.
+  const showsBusinessDetails = doc.blocks.some((block) => block.kind === "officer");
+  const missing = showsBusinessDetails ? missingDetails() : [];
   const sections = riderLegalSections(doc);
 
   return (
@@ -44,9 +52,11 @@ export function RiderLegalDocument({ doc }: { doc: RiderLegalDoc }) {
           <p className={legal.intro}>
             <RiderText text={doc.lead} />
           </p>
-          <p className={legal.updated}>
-            Version {doc.version} · Effective {formatEffectiveDate(doc.effectiveDate)}
-          </p>
+          {doc.version && doc.effectiveDate && (
+            <p className={legal.updated}>
+              Version {doc.version} · Effective {formatEffectiveDate(doc.effectiveDate)}
+            </p>
+          )}
         </header>
 
         {missing.length > 0 && (

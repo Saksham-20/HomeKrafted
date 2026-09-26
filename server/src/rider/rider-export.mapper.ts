@@ -12,7 +12,10 @@
  *  - a delivery OTP (the buyer's proof, read out to a rider, never handed
  *    back by an API),
  *  - anybody else's identity at all (an admin who decided something is a
- *    timestamp, not a name).
+ *    timestamp, not a name),
+ *  - a push registration token (R6a — whoever holds one can send to the
+ *    rider's phone, so the export says *that* a device is registered and never
+ *    the credential that makes it work).
  *
  * **What is deliberately present, and why (R4 round 3).** The rider's own
  * **location**: where the app last saw them, the position on each SOS alert
@@ -200,6 +203,20 @@ export interface ExportTicket {
   createdAt: Date;
 }
 
+/**
+ * A phone registered for push: which kind, which app build, when it registered
+ * and when it was last heard from. **Never the registration token** — it is a
+ * credential-shaped identifier (whoever holds it can send to that phone), and it
+ * is not read here, not selected by the service and not a key in the output
+ * (`rider-export-privacy.spec.ts` checks all three).
+ */
+export interface ExportDevice {
+  platform: string;
+  appVersion: string | null;
+  registeredAt: Date;
+  lastSeenAt: Date;
+}
+
 export interface RiderExportInput {
   generatedAt: Date;
   rider: ExportRider;
@@ -218,6 +235,7 @@ export interface RiderExportInput {
   payouts: ExportPayout[];
   sosEvents: ExportSos[];
   supportTickets: ExportTicket[];
+  devices: ExportDevice[];
 }
 
 /**
@@ -230,6 +248,7 @@ const NOT_INCLUDED = [
   'The photographs taken at pickup and at the door. They show a kitchen and a buyer’s home, so they are those people’s information as well as yours. The proofs section lists when each was taken.',
   'Your location history. Every position the app sent from your device while you were online is kept for a limited time and then deleted; the location section above says how many points we hold and from when to when. They are not listed here because they can run to many thousands. Ask Homekrafted support if you want them.',
   'Anything about the buyers you delivered to, the kitchens you collected from, or other riders: their names, contact details and addresses. Only the areas of your deliveries are shown.',
+  'The notification tokens for your devices. They are what lets us send to a device, so they are treated like a password and are not copied into this file; the devices section above lists which devices are registered, which app version each runs, and when each was last seen.',
 ];
 
 const iso = (d: Date | null): string | null => (d ? d.toISOString() : null);
@@ -400,6 +419,15 @@ export function mapRiderExport(input: RiderExportInput) {
       category: ticket.category,
       status: ticket.status,
       createdAt: ticket.createdAt.toISOString(),
+    })),
+
+    // Which devices are registered for push and when each was last heard from — the fact of the
+    // registration, never the token that makes it work (see `ExportDevice`).
+    devices: input.devices.map((device) => ({
+      platform: device.platform,
+      appVersion: device.appVersion,
+      registeredAt: device.registeredAt.toISOString(),
+      lastSeenAt: device.lastSeenAt.toISOString(),
     })),
 
     notIncluded: NOT_INCLUDED,

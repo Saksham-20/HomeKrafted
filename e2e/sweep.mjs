@@ -98,6 +98,7 @@ const ROUTES = [
   ['/rider', 'anon'],
   ['/rider/terms', 'anon'],
   ['/rider/privacy', 'anon'],
+  ['/rider/delete-account', 'anon'],
   ['/corporate', 'anon'],
   ['/contact', 'anon'],
   ['/support', 'anon'],

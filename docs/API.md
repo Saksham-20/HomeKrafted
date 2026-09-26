@@ -2152,6 +2152,8 @@ Response is a plain `AuthResult` — `{ accessToken, refreshToken, user }`
 | `POST` | `/rider/me/consents` | `{ agreementVersion?, privacyVersion?, location?, bgv? }` — four independent, timestamped consents; sending a version *is* accepting it. `201`. **Since R4 a version must be the current one** (`GET /rider/legal`): any other string is a `400` with one sentence naming the document ("The Rider Agreement has changed since this screen was loaded, so your acceptance was not recorded. Reopen the rider agreement and accept it again — your app may also be out of date, so update it if the problem continues.") and **nothing** is recorded — the valid half of the same request included. A version the request leaves out is not checked. See **Legal documents** in the R4 section. |
 | `POST` | `/rider/me/submit` | `applied\|rejected -> under_review`. `400` when incomplete — see **The missing-items refusal** below. `409` once already submitted/decided. |
 | `GET` | `/rider/zones` | Active `DeliveryZone`s only. |
+| `PUT` | `/rider/me/device` | R6a. `{ token, platform: "android", appVersion? }` — `token` 20–512 printable characters, no whitespace; `appVersion` ≤ 32. `200 { registered: true }`, exactly that one key, **the token is never echoed**. An upsert by token: a token held by **another** rider moves to the caller (no `409` that would reveal whose it was); a rider holds at most **5** (the sixth evicts the oldest `lastSeenAt`); a repeat refreshes `lastSeenAt` and `appVersion`. `400` with one sentence per field on a bad body, never echoing the token. No `RiderStatus` check — sending is decided by dispatch eligibility. |
+| `POST` | `/rider/me/device/unregister` | R6a. `{ token }` → `200 { removed: boolean }`. Removes only a row **the caller** holds; someone else's or an unknown token is `{ removed: false }`. A malformed token is a `400`. A `POST` because some clients drop a `DELETE` body. |
 | `POST` | `/rider/documents/:kind` | Multipart, field `file`. `kind` is one of `RiderDocumentKind` minus `police_verification` (never self-uploaded). Re-encoded exactly like a public upload (`sniffImage` + `processImage` — EXIF strip, WebP), written to `RIDER_KYC_DIR` — **never** the public upload store. **The response is `{ kind, status, uploadedAt }` — no URL, ever.** A re-upload replaces the row and resets it to `pending`. |
 
 ### The missing-items refusal
@@ -2212,6 +2214,25 @@ compliance actions in the R4 section below.
 | `GET` | `/admin/riders/zones/grid` | R7. `{ cells: [{ cell, center: {lat,lng}, boundary: {lat,lng}[], zoneId \| null }] }` — the tricity's candidate cells, every held cell and each zone's circle + 3 km, in a stable order. `cell` is an opaque 15-character hex key; `boundary` is the outline (the web never computes a hexagon); `zoneId` is whichever zone holds it, open or closed. ~150 tiles, ~45 KB. |
 | `GET` | `/admin/riders/zones/coverage` | R7. `{ cellsDecide, activeZones, cellsHeld, kitchensOutside, kitchensOutsideTotal, unzonedOpenJobs }`. `cellsDecide` is the `RIDER_ZONES_H3` flag; `cellsHeld` counts cells of **open** zones; `kitchensOutside` is ≤ 50 `{ vendorId, name, location }` by name (a kitchen with a listed, available product whose pickup cell no open zone holds — **`location` is the coarse area label, never the pickup address or a coordinate**) and `kitchensOutsideTotal` the real count; `unzonedOpenJobs` counts jobs with no zone that are not delivered, failed, cancelled or returned. |
 | `PUT` | `/admin/riders/zones/:id/cells` | R7. `{ cells: string[] }` — a **full replacement** (the array is the whole set; duplicates ignored; order irrelevant), all-or-nothing in one transaction under a row lock. `404` no such zone. `400` (a sentence, no ids echoed) for a cell that is not one of the map's, not res 7, more than 40 km from the zone's centre, or more than 250 cells. **`409` naming the zone(s) that hold a requested cell** — `Some of those cells already belong to "A" and "B". Take them out of those zones first.` — and nothing changes (a race on the unique constraint is the same 409). Audit `rider_zone.cells_set` `{ before, after, added, removed }` — counts only. Declared **before** the `:id` routes. |
+
+### Push to a rider's phone (R6a) — FCM HTTP v1, direct, preferences do not apply
+
+Not an HTTP route: what `RiderPushService` sends to each of a rider's registered devices after a commit. Off
+without `FCM_SERVICE_ACCOUNT_FILE` (a logged `[PUSH STUB …]`; the 5-second poll carries on). All three are FCM
+`notification` + `data` with `android.priority: HIGH`, `notification.channel_id: "offers"`, every `data` value a
+string, and **nothing on the lock screen but a job number, an id or a time** (no address, name, phone, amount or
+code — a structural spec fails the build otherwise).
+
+| Type | Title | Body | `data` | `ttl` / tag |
+|---|---|---|---|---|
+| `offer` | `New delivery offer` | `Open Homekrafted Rider to accept — you have {N} seconds.` (`1 second` at N = 1) | `{ type, offerId, expiresAt }` (ISO-8601 UTC) | seconds left on the offer, at least 1 · tag = offer id |
+| `job_assigned` | `A delivery was assigned to you` | `{jobNumber} — open the app for the pickup details.` | `{ type, jobId }` | `600s` · tag = job id |
+| `job_cancelled` | `Delivery cancelled` | `{jobNumber} was cancelled. Open the app.` | `{ type, jobId }` | `600s` · tag = job id (a cancel replaces the "assigned" notice) |
+
+Triggers: `DispatchService.offerNext` (after the offer commits); the admin `reassign` (to the new rider); the admin
+`cancel` of a job a rider holds (`accepted`/`at_pickup`/`picked_up`/`at_drop` — none for an unheld one). **Not
+pushed:** an admin reassigning a job *away* from a rider, and a ringing offer withdrawn by an admin action. A row is
+deleted only on an FCM answer that names the token.
 
 ### Private KYC storage — not the public upload pipeline
 
@@ -2918,7 +2939,8 @@ admin surfaces, nothing is masked — it is the rider's own data.
                  "adjustments", "net", "status", "reference", "paidAt", "createdAt" } ],
   "sosEvents": [ { "id", "status", "lat", "lng", "createdAt" } ],
   "supportTickets": [ { "id", "subject", "category", "status", "createdAt" } ],
-  "notIncluded": [ "…four plain sentences…" ]
+  "devices": [ { "platform", "appVersion", "registeredAt", "lastSeenAt" } ],
+  "notIncluded": [ "…five plain sentences…" ]
 }
 ```
 
@@ -2932,14 +2954,14 @@ ever sees belongs to somebody else. `jobs[]` carries **area labels only**
 `deliveryCodeAttempts` is a count, never the code.
 
 **What the file deliberately leaves out, and says so inside itself**
-(`notIncluded`, four plain sentences a regulator handed the file can read):
+(`notIncluded`, five plain sentences a regulator handed the file can read — the fifth is the **notification tokens** of the rider's phones, which work like a password; `devices` lists the phones without them):
 
 - the **KYC photographs** (identity and licence) — held securely, not copied
   in; the `documents` section lists which are held and what became of each;
   available from support on request;
 - the **pickup and door photographs** — they show a kitchen and a buyer's
   home, so they are those people's information as well as the rider's;
-  `proofs` lists when each was taken and where, never the file or its URL;
+  `proofs` lists when each was taken, never the file or its URL (its `lat`/`lng` exist and are **always `null`** — the server records no position with a proof photo, and the privacy draft no longer says it does);
 - the **location trail** itself — every position the app sent while online,
   kept for a limited time; `location` says how many points are held and from
   when to when, but they are not listed because they can run to tens of
@@ -3071,6 +3093,7 @@ header (seconds).
 |---|---|---|
 | `POST /rider/sos` | 5 per minute per rider | `THROTTLE_SOS_LIMIT` |
 | `GET /rider/me/export` | 3 per hour per rider | `THROTTLE_RIDER_EXPORT_LIMIT` |
+| `PUT /rider/me/device` and `POST /rider/me/device/unregister` | 30 per hour per rider, **one budget shared by both routes** | `THROTTLE_RIDER_DEVICE_LIMIT` |
 | `POST /rider/me/deletion-request` and `.../cancel` | 6 per hour per rider, **one budget shared by both routes** (asking and cancelling in a loop was a way to page every admin — the once-a-day notice is the second lock; an idempotent repeat costs a call too) | `THROTTLE_RIDER_DELETION_LIMIT` |
 
 The windows (one minute, one hour) are not env-tunable.

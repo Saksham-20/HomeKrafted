@@ -1,5 +1,54 @@
 # Changelog
 
+## 2026-09-26 — Rider fleet: R6a, push for riders, and the words made true
+
+Push notifications for riders (server sender, device registry, three triggers, the app's channel and
+registration), and — because a Play Store review of the app found the app's own words and permission flow
+disagreeing with the product — the honest-words pass it forced, a public account-deletion page, and the Play Store
+paperwork as a document (`docs/RIDER-PLAY-LISTING.md`, 57 sourced claims). **Committed, not deployed.** One
+additive migration, `20260926180000_rider_devices` (`RiderDevice`; nothing backfilled); it needs the owner's
+go-ahead and a backup **in the turn it ships** and runs before the API restarts. Plan: `docs/RIDER-APP.md` §10
+"R6a — as built". **R6b is open:** call masking (vendor not chosen), the Razorpay UPI deposit (another session has
+uncommitted edits in `payments/`), the Firebase project and a real-device proof, the Play submission.
+
+**Push.** FCM HTTP v1 over `fetch` signed with `jose` (no `firebase-admin`), env-gated by `FCM_SERVICE_ACCOUNT_FILE`
+(unset = a logged stub; broken = one ERROR at boot, then the stub). `PUT /rider/me/device` and
+`POST /rider/me/device/unregister` (a token moves between riders, five per rider, 30 calls an hour). Three triggers
+after the commit, all `void` and swallowing failure: an **offer**, an admin **assignment**, an admin **cancel** of a
+held job. A hybrid notification + data message on the `offers` channel with `ttl` = the seconds left on the offer;
+**nothing on the lock screen but a job number, an id or a time** (a structural scan enforces it). A device row is
+deleted only on an FCM answer that names the token — a bare 404 looks like a wrong project id. The token is never
+returned, exported, audited or logged in full. App: the `offers` channel, registration once approved and permitted,
+a 24-hour de-dupe, rotation, unregister-before-sign-out, an untrusted-payload router, foreground behaviour, and
+`app.config.js` adding `google-services.json` only when the EAS file secret is set. **Android raw-resource names
+allow only `a-z 0-9 _`**: the plugin refuses `offer-ring.wav`, so the channel's ring is a second, byte-identical
+`offer_ring.wav`. Polling is never removed.
+
+**The words made true** (what the Play review found): "buyers can see your ETA" removed from the disclosure and all
+four OS strings (no buyer surface shows an ETA or a position); **no location prompt can precede the disclosure on
+any path** (the request functions refuse until an acceptance is recorded; a structural spec bans any other caller);
+the notification permission asked once after the first Go online; the under-review "a couple of days" promise and the
+data-export copy's "where each photo was taken" removed; a privacy link on the login screen; `SYSTEM_ALERT_WINDOW`
+blocked (`WRITE_EXTERNAL_STORAGE` deliberately not — the camera needs it on Android 9 and below). The privacy draft
+no longer claims location is recorded with proof photos (the server records none), used "to show buyers the status",
+or withdrawable with a button that does not exist; it now discloses the push token and Firebase; **both legal versions
+bumped to `2026-09-26.1`**. New public page **`/rider/delete-account`**, with no invented timeline, retention period or
+identity check. **Nothing erases anything yet** — that promise (privacy §7, agreement §12, the in-app button) still
+has no runbook behind it.
+
+**Checked.** Verified on a clean checkout of HEAD plus this commit: server unit 126 suites / 1,382 tests; the full server e2e 63 suites / 1,034 tests; client
+jest 114 suites / 1,879 tests; rider jest 51 suites / 743 tests; the admin contract harness 127 tests; the rider contract harness 85 tests (now with the device story);
+drift check clean; server, client and rider typecheck and lint clean; `next build`. About 180 mutation checks across
+the four packages, each caught (one e2e survivor — a removed rider-row lock — got a deterministic test). **Not
+exercised: real FCM, a real phone, an emulator, Android's dialogs, the AAB's merged manifest, the axe run on
+`/rider/delete-account`.** `rider/README.md` "Push (R6a)" says so plainly.
+
+**Open.** An admin reassigning a held job *away* from a rider sends no push; push text is English only; the Hindi and
+Punjabi written in this pass is unreviewed; `/rider/privacy` and `/rider/delete-account` are 404 on production until
+the web deploys; **Play blockers only the owner can clear** — reviewer access without SMS (three options, an owner
+decision), a real store icon (the file is Expo scaffold art), the developer account and name, the Firebase project,
+signing keys, the lawyer's review of the drafts, a working SMS provider.
+
 ## 2026-09-26 — Rider fleet: R7, zones become H3 hexagons (switched off)
 
 A zone is still a named thing a rider picks and a payout reports against; its

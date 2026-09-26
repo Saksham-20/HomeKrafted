@@ -36,6 +36,38 @@ export function reportError(err: unknown, context: ErrorContext): void {
   }
 }
 
+/**
+ * A line that is worth having and is not a fault (R6a: "push is unavailable
+ * in this build" — a build with no `google-services.json` is a supported
+ * state, and the 5-second poll carries on). A separate function rather than
+ * `reportError` with a flag, so a sink that pages somebody on errors never
+ * pages on this.
+ */
+export interface InfoContext {
+  where: string;
+  extra?: Record<string, unknown>;
+}
+
+export type InfoReporter = (message: string, context: InfoContext) => void;
+
+const logInfoToConsole: InfoReporter = (message, context) => {
+  console.info(`[${context.where}]`, message);
+};
+
+let infoReporter: InfoReporter = logInfoToConsole;
+
+export function setInfoReporter(fn: InfoReporter): void {
+  infoReporter = fn;
+}
+
+export function reportInfo(message: string, context: InfoContext): void {
+  try {
+    infoReporter(message, context);
+  } catch {
+    // A diagnostic must never become the fault.
+  }
+}
+
 /** Pulls the server's reference off an `ApiError` without importing it (no cycle). */
 export function referenceOf(err: unknown): string | undefined {
   const ref = (err as { reference?: unknown } | null)?.reference;

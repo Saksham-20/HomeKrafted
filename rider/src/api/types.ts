@@ -676,3 +676,40 @@ export interface RiderDataExport {
   generatedAt: string;
   [section: string]: unknown;
 }
+
+// ============================================================================
+// R6a contract — push for riders (docs/RIDER-APP.md §10, R6a)
+//
+// Two routes, both `@Roles('rider')` at the class and answering for ANY
+// `RiderStatus` (registering before approval is harmless: what a rider is sent
+// is decided by dispatch eligibility, not by holding a token). Built to the
+// shapes the server agent was handed while it was being built alongside this;
+// the contract story (`test/contract/rider-story.contract.ts`) is what checks
+// them against the real server.
+// ============================================================================
+
+/**
+ * `PUT /rider/me/device` — one row per registered FCM token. Upsert by token:
+ * a token another rider already held moves to the caller (never a 409 that
+ * says whose it was), and a rider holds at most five (the sixth registration
+ * evicts the least recently seen). `platform` is a closed set of one.
+ *
+ * The token is a credential-shaped identifier: 20 to 512 printable characters
+ * with no whitespace, never returned by any API, never written to a log in
+ * full (`registerDevice` sends it and nothing echoes it back).
+ */
+export interface RegisterDeviceRequest {
+  token: string;
+  platform: "android";
+  /** At most 32 characters. Omitted rather than sent blank. */
+  appVersion?: string;
+}
+
+export interface RegisterDeviceResponse {
+  registered: true;
+}
+
+/** `POST /rider/me/device/unregister` — `removed: false` for a token the caller does not hold (someone else's, or unknown): never an error. */
+export interface UnregisterDeviceResponse {
+  removed: boolean;
+}

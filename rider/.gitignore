@@ -13,3 +13,8 @@ node_modules/
 
 # @generated expo-cli
 expo-env.d.ts
+
+# Firebase's client config for the push build (R6a). Supplied per build — an EAS file secret named
+# GOOGLE_SERVICES_JSON, or a local copy pointed at by that variable — never committed. See
+# app.config.js and README.md "Push".
+google-services.json

@@ -20,6 +20,7 @@ import { I18nProvider } from "@/i18n";
 import { hydrateSession, setPersistErrorHandler } from "@/platform/session";
 import { registerNavigator } from "@/platform/navigation";
 import { reportError } from "@/platform/reporter";
+import { installNotificationHandler } from "@/push/foreground";
 
 /**
  * One client for the whole app (offers polling, active-job/zone reads in
@@ -56,6 +57,14 @@ const queryClient = new QueryClient({
  * than racing it.
  */
 void SplashScreen.preventAutoHideAsync().catch(() => undefined);
+
+/**
+ * R6a: what the system does with a push that arrives while the app is open — an offer shows
+ * and plays nothing (the offer modal already rings), a job push shows a banner. Module scope,
+ * like the splash call above, so it is in place before any notification can arrive; the rule is
+ * `src/push/handlers.ts`.
+ */
+installNotificationHandler();
 
 export default function RootLayout() {
   const pathname = usePathname();

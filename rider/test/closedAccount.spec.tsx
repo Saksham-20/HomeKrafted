@@ -41,6 +41,8 @@ jest.mock("@/api/offers", () => ({ acceptOffer: jest.fn(), declineOffer: jest.fn
 jest.mock("@/components/OfferModal", () => ({ OfferModal: () => null }));
 jest.mock("@/offers/useOfferPolling", () => ({ useCurrentOffer: () => ({ data: null, refetch: jest.fn() }) }));
 jest.mock("@/location/queueStore", () => ({ flushQueue: jest.fn(async () => undefined) }));
+// Home now imports the once-only notification ask (pulls in expo-notifications). Nothing here goes online.
+jest.mock("@/push/askOnce", () => ({ askForNotificationsOnce: jest.fn(async () => ({ asked: false, reason: "already_asked" })) }));
 jest.mock("@/duty/useDuty", () => ({
   useDuty: jest.fn((initial: boolean) => ({ isOnline: initial, busy: false, goOnline: jest.fn(), goOffline: jest.fn() })),
 }));

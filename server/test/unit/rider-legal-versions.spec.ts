@@ -13,9 +13,9 @@ import {
  */
 describe('rider legal versions', () => {
   it('pins the published version strings and effective date', () => {
-    expect(RIDER_AGREEMENT_VERSION).toBe('2026-09-25.1');
-    expect(RIDER_PRIVACY_VERSION).toBe('2026-09-25.1');
-    expect(RIDER_LEGAL_EFFECTIVE_DATE).toBe('2026-09-25');
+    expect(RIDER_AGREEMENT_VERSION).toBe('2026-09-26.1');
+    expect(RIDER_PRIVACY_VERSION).toBe('2026-09-26.1');
+    expect(RIDER_LEGAL_EFFECTIVE_DATE).toBe('2026-09-26');
   });
 
   it('keeps each version inside the consents DTO’s 20-character cap, or nobody could ever accept it', () => {
@@ -37,10 +37,10 @@ describe('staleConsentSentence', () => {
 
   it('is null when what was sent is the current version', () => {
     expect(
-      staleConsentSentence({ agreementVersion: '2026-09-25.1', privacyVersion: '2026-09-25.1' }),
+      staleConsentSentence({ agreementVersion: '2026-09-26.1', privacyVersion: '2026-09-26.1' }),
     ).toBeNull();
-    expect(staleConsentSentence({ agreementVersion: '2026-09-25.1' })).toBeNull();
-    expect(staleConsentSentence({ privacyVersion: '2026-09-25.1' })).toBeNull();
+    expect(staleConsentSentence({ agreementVersion: '2026-09-26.1' })).toBeNull();
+    expect(staleConsentSentence({ privacyVersion: '2026-09-26.1' })).toBeNull();
   });
 
   it('refuses the pre-R4 draft string the rider app shipped with', () => {
@@ -51,7 +51,7 @@ describe('staleConsentSentence', () => {
   });
 
   it('names only the document that is stale', () => {
-    const sentence = staleConsentSentence({ agreementVersion: '2026-09-25.1', privacyVersion: '1.0' });
+    const sentence = staleConsentSentence({ agreementVersion: '2026-09-26.1', privacyVersion: '1.0' });
     expect(sentence).toContain('Privacy Policy');
     expect(sentence).not.toContain('Rider Agreement');
   });
@@ -77,9 +77,9 @@ describe('buildRiderLegal', () => {
   it('builds absolute document URLs from the site origin and carries the versions', () => {
     const legal = buildRiderLegal({ siteUrl: 'https://homekrafted.in', supportPhone: null, emergencyPhone: '112' });
     expect(legal).toEqual({
-      agreementVersion: '2026-09-25.1',
-      privacyVersion: '2026-09-25.1',
-      effectiveDate: '2026-09-25',
+      agreementVersion: '2026-09-26.1',
+      privacyVersion: '2026-09-26.1',
+      effectiveDate: '2026-09-26',
       agreementUrl: 'https://homekrafted.in/rider/terms',
       privacyUrl: 'https://homekrafted.in/rider/privacy',
       supportPhone: null,

@@ -33,10 +33,12 @@ import type {
   RiderDataExport,
   RiderLegal,
   RiderMe,
+  RegisterDeviceResponse,
   RiderZone,
   SettlementModeResponse,
   SosResponse,
   SupportTicket,
+  UnregisterDeviceResponse,
   UploadedDocument,
   UploadedJobProof,
 } from "@/api/types";
@@ -377,6 +379,25 @@ export const deletionRequestResponse: Check<DeletionRequestResponse> = t.object(
 /** `CancelDeletionResponse`. */
 export const cancelDeletionResponse: Check<CancelDeletionResponse> = t.object({ cancelled: t.literal(true) });
 
+/** `RegisterDeviceResponse` — `PUT /rider/me/device`. */
+export const registerDeviceResponse: Check<RegisterDeviceResponse> = t.object({ registered: t.literal(true) });
+
+/** `UnregisterDeviceResponse` — `POST /rider/me/device/unregister`. */
+export const unregisterDeviceResponse: Check<UnregisterDeviceResponse> = t.object({ removed: t.boolean });
+
+/**
+ * One row of the export's `devices` section (R6a): the platform, the app version the phone reported
+ * (missing or `null` when it did not), when it was registered and when it was last seen — and nothing else. The
+ * push token is left out on purpose (`notIncluded` says so); `story` asserts by key AND by value that
+ * it never appears.
+ */
+export const exportedDevice = t.object({
+  platform: t.literal("android"),
+  appVersion: optionalNullable(t.string),
+  registeredAt: t.isoDateTime,
+  lastSeenAt: t.isoDateTime,
+});
+
 /**
  * `RiderDataExport` is `{ generatedAt, [section]: unknown }` in the app
  * because it only pretty-prints the object. The R4 contract nonetheless
@@ -394,6 +415,7 @@ export const dataExport: Check<RiderDataExport> = t.object({
   deposits: t.arrayOf(t.object({})),
   payouts: t.arrayOf(t.object({})),
   sosEvents: t.arrayOf(t.object({ id: t.nonEmptyString, status: t.string, createdAt: t.isoDateTime })),
+  devices: t.arrayOf(exportedDevice),
   supportTickets: t.arrayOf(
     t.object({ id: t.nonEmptyString, subject: t.string, category: optionalNullable(t.string), status: t.string, createdAt: t.isoDateTime }),
   ),

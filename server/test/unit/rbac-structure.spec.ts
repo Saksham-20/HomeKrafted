@@ -286,6 +286,20 @@ const R4_RIDER_ROUTES: { file: string; handler: string; route: string }[] = [
   { file: 'rider/rider-account.controller.ts', handler: 'export', route: 'GET /rider/me/export' },
 ];
 
+/**
+ * R6a — a rider's push registrations. `RiderDeviceController` is a new controller under
+ * `src/rider`, so the folder scan above already fails the build if it loses its class-level
+ * `@Roles('rider')`. What that scan cannot see is a route that moves, is renamed, grows a
+ * narrower gate, or gains a status check — and for these two each is a real harm: a device
+ * route that answered "you are not approved yet" would make the app's first-run registration
+ * a loud failure for somebody who has done nothing wrong, and registering before approval is
+ * deliberately harmless (dispatch eligibility, not this route, decides who is sent anything).
+ */
+const R6_RIDER_ROUTES: { file: string; handler: string; route: string; verb: 'Put' | 'Post'; path: string }[] = [
+  { file: 'rider/rider-device.controller.ts', handler: 'register', route: 'PUT /rider/me/device', verb: 'Put', path: 'device' },
+  { file: 'rider/rider-device.controller.ts', handler: 'unregister', route: 'POST /rider/me/device/unregister', verb: 'Post', path: 'device/unregister' },
+];
+
 const R4_ADMIN_CLASS_SCOPES: { file: string; scope: string; route: string }[] = [
   { file: 'admin/riders/sos.controller.ts', scope: 'riders', route: '/admin/sos' },
   { file: 'admin/riders/gig-registry.controller.ts', scope: 'riders', route: '/admin/riders/export/gig-registry' },
@@ -325,6 +339,40 @@ describe('rbac structure — R4 rider routes are role-gated, and gated only by r
     for (const source of [code, service]) {
       expect(source).not.toMatch(/\.status\s*[!=]==?\s*['"]approved['"]/);
       expect(source).not.toMatch(/ConflictException\(\s*['"`]Only an approved rider/);
+    }
+  });
+});
+
+describe('rbac structure — R6a rider device routes are role-gated, and gated only by role', () => {
+  it.each(R6_RIDER_ROUTES)("$route lives in a controller with @Roles('rider') on the class", ({ file }) => {
+    expect(hasClassLevelRoles(readFileSync(join(SRC_ROOT, file), 'utf8'), 'rider')).toBe(true);
+  });
+
+  it.each(R6_RIDER_ROUTES)('$route still exists under its registered handler name, verb and path', ({ file, handler, verb, path }) => {
+    const block = decoratorsAbove(readFileSync(join(SRC_ROOT, file), 'utf8'), handler);
+    expect(block).not.toBeNull();
+    expect(block).toContain(`@${verb}('${path}')`);
+  });
+
+  it.each(R6_RIDER_ROUTES)('$route carries no method-level role or scope override', ({ file, handler }) => {
+    const block = decoratorsAbove(readFileSync(join(SRC_ROOT, file), 'utf8'), handler) ?? '';
+    expect(block).not.toMatch(/@Roles\(/);
+    expect(block).not.toMatch(/@RequireAdminScope\(/);
+  });
+
+  it.each(R6_RIDER_ROUTES)('$route carries the per-rider limit (on top of the per-IP one)', ({ file, handler }) => {
+    const block = decoratorsAbove(readFileSync(join(SRC_ROOT, file), 'utf8'), handler) ?? '';
+    expect(block).toMatch(/@UserThrottle\(/);
+    // A bare @Throttle would replace the per-IP bucket with one keyed on something unverified.
+    expect(block).not.toMatch(/@Throttle\(/);
+  });
+
+  it('neither the controller nor the service checks a rider’s status — registering before approval is harmless, and the first-run call must not fail', () => {
+    for (const file of ['rider/rider-device.controller.ts', 'rider/rider-device.service.ts']) {
+      const code = stripComments(readFileSync(join(SRC_ROOT, file), 'utf8'));
+      expect(code).not.toMatch(/\.status\s*[!=]==?\s*['"]/);
+      expect(code).not.toMatch(/\bRiderStatus\b/);
+      expect(code).not.toMatch(/ConflictException\(\s*['"`]Only an approved rider/);
     }
   });
 });

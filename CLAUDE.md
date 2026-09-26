@@ -448,8 +448,8 @@ Monorepo. **All the web paths named elsewhere in this file (`app/`, `lib/`,
   (`--hk-terracotta`) is for prices/remove in the marketplace.
 - **Every new surface owes a contrast pass, and two things measure it.**
   `e2e/tests/a11y.spec.ts` runs axe's `color-contrast` plus the structural
-  WCAG rules over `e2e/tests/public-routes.ts` — **thirteen routes** since
-  R4 added the three `/rider*` pages (this line said eight when the list
+  WCAG rules over `e2e/tests/public-routes.ts` — **fourteen routes** since
+  R4 added the three `/rider*` pages and R6a a fourth (`/rider/delete-account`) (this line said eight when the list
   held ten), a fast CI gate, not "every public route" (the claim this file
   carried until M26, and why 114 contrast failures accumulated on the
   other eighty).
@@ -754,7 +754,8 @@ Plan, decisions and per-milestone briefs: **`docs/RIDER-APP.md`**.
 | R4 | SOS, rider support, DPDP deletion + export, gig-worker registry, `/rider*` legal pages, the admin fleet screens | server, web and app wiring built — **uncommitted, not deployed** |
 | R5a–c | the rider app | committed (`7bfb4eb`); its R4 wiring is not |
 | R7 | H3 zones — cell editor, cell-aware dispatch behind `RIDER_ZONES_H3` (off) | server + admin web built, committed 2026-09-26, **not deployed** |
-| R6 · W1 | FCM, call masking, live UPI deposit, Play listing · website quick delivery | not built |
+| R6a | push for riders (FCM sender, device registry, three triggers, the app's channel), the honest-words pass a Play review forced, `/rider/delete-account`, `docs/RIDER-PLAY-LISTING.md` | built, committed 2026-09-26, **not deployed**; real FCM and a real phone never exercised |
+| R6b · W1 | call masking, live UPI deposit, the Firebase project + device proof, Play submission · website quick delivery | not built |
 
 R4's one migration, `20260925100000_rider_safety_support`, is additive
 (`RiderSosEvent.lat/lng` nullable, `acknowledgedById/At`,
@@ -823,6 +824,35 @@ cannot sign in on production: **no SMS provider is wired to the OTP**
   `picked_up`/`at_drop`) — the **third** surface for `VendorProfile.pickup*`.
   One function, `rider-jobs.mapper.ts#mapActiveJobForRider`;
   `rider-address-privacy.spec.ts` fails the build on a read anywhere else.
+
+**R6a — rules that are easy to undo**
+
+- **A lock screen is a public surface.** A push carries a job number, an id or a time — never an address, a name, a
+  phone, an amount or a code (`rider-push.ts` is pure and a structural spec fails the build if it reads
+  `pickup*`/`drop*`/`phone`/`address`/`vendor`/`recipient`/`deliveryOtp`/`codAmount`/`totalPay`). English only.
+- **A push is `void`, after the commit, and swallows every failure.** It must never slow the dispatch tick or fail an
+  assignment or a cancel; the 5-second poll is the fallback and is **never removed**. `FcmClient` is the seam tests
+  replace; no `FCM_SERVICE_ACCOUNT_FILE` is a logged stub (a supported state), a broken one is one ERROR at boot.
+- **A device row is deleted only on an FCM answer that names the token** (`UNREGISTERED`, or a 400 whose field violation
+  is `message.token`). A bare 404 is also what a wrong project id looks like; treating it as a dead token wipes every
+  registration on a misconfigured box.
+- **A push token is a credential-shaped identifier:** never returned, exported, audited or logged in full.
+  `deactivate` removes a rider's devices; a deletion *request* keeps them.
+- **Rider push ignores `NotificationPreference`** (`docs/NOTIFICATIONS.md` §3, decision D22 — an operational alert, not a
+  category). **Never add a rider push that carries PII "because it is useful".**
+- **Android freezes a notification channel's sound and importance once it exists** — change either by creating
+  `offers_v2`, never by editing `offers`. **Android raw-resource names allow only `a-z 0-9 _`**, so the channel's ring is
+  `offer_ring.wav`, not `offer-ring.wav`. `google-services.json` enters the build only through the `GOOGLE_SERVICES_JSON`
+  EAS file secret (`app.config.js`); a hardcoded path that is absent breaks `expo prebuild` for everyone.
+- **No location runtime prompt may precede the disclosure, on any path** — `requestForegroundPermission` /
+  `requestBackgroundPermission` refuse until an acceptance is recorded and a structural spec bans any other caller. The
+  disclosure says only what the product does (**never "buyers can see your ETA"** — no buyer surface shows a position).
+- **The words follow the product, not the other way round.** A Play review found the privacy draft claiming location
+  "recorded with proof photos" (`DeliveryProof.lat/lng` exist and are never written), location used "to show buyers the
+  status", and a consent-withdrawal control that does not exist. Both legal versions are `2026-09-26.1`. **Nothing erases
+  anything yet** (`deactivate` deletes nothing; no runbook backs privacy §7 or agreement §12), and `/rider/delete-account`
+  deliberately promises no timeline, retention period or identity check. Reviewer access for Play without SMS is an owner
+  decision (`docs/RIDER-PLAY-LISTING.md` §7); do not leave `OTP_TEST_*` on for a rider number.
 
 **R4 — rules that are easy to undo**
 
@@ -3174,7 +3204,9 @@ export reads nothing of anyone else's), `rider-legal-parity.spec.ts` (the
 consent version the server checks and the page prints is one string),
 `rider-throttle-ip-floor.spec.ts` (the safety routes keep the per-IP limit),
 `location-retention.spec.ts` (the purge owns its timer and reads no dispatch
-flag), `h3-import-boundary.spec.ts` (`h3-js` has one import site),
+flag), `h3-import-boundary.spec.ts` (`h3-js` has one import site), `rider-push.spec.ts`
+(a lock-screen push reads no address, name, phone or amount) and rider/'s
+`locationPromptGuard.spec.ts` (nothing else may reach an OS location prompt),
 `lib/admin-riders/kyc-privacy.spec.ts` and rider/'s
 `testReferences.spec.ts` (a comment that cites a test cites one that
 exists). They scan source text,

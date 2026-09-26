@@ -175,6 +175,22 @@ export interface AppConfig {
      */
     zonesH3: boolean;
   };
+  push: {
+    /**
+     * R6a — where the Firebase service-account JSON lives, for FCM HTTP v1.
+     * A **path**, never the key itself: the private key must not sit in an env
+     * var (it would show up in `pm2 env`, a crash dump or a support paste), and
+     * the file belongs **outside the git clone** for the same reason
+     * `RIDER_KYC_DIR` does — a deploy fast-forwards the clone.
+     *
+     * Empty = push is a logged stub (`FcmClient`): every send is one
+     * `[PUSH STUB …]` line and the 5-second offer poll carries on as the whole
+     * channel. Set but unreadable, not JSON, or missing a field = one loud
+     * ERROR at boot and the same stub — a broken secret must be noticed, and
+     * must never stop the API or the dispatcher from running.
+     */
+    fcmServiceAccountFile: string;
+  };
 }
 
 /** Comma-separated env value → trimmed, non-empty entries. */
@@ -318,5 +334,8 @@ export default (): AppConfig => ({
     // R7: off by default — circles decide until the cells have been derived,
     // reviewed and watched in the shadow log (`.env.example`, docs/DEPLOY.md).
     zonesH3: (process.env.RIDER_ZONES_H3 ?? '').trim() === 'true',
+  },
+  push: {
+    fcmServiceAccountFile: (process.env.FCM_SERVICE_ACCOUNT_FILE ?? '').trim(),
   },
 });

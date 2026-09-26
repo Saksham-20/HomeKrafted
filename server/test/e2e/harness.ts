@@ -1,5 +1,5 @@
 import { INestApplication, ValidationPipe } from '@nestjs/common';
-import { Test } from '@nestjs/testing';
+import { Test, TestingModuleBuilder } from '@nestjs/testing';
 import { PrismaClient, ProductKind, ProductModerationStatus, UserRole } from '@prisma/client';
 import request from 'supertest';
 import { AppModule } from '../../src/app.module';
@@ -41,8 +41,18 @@ export interface Harness {
 
 export const API_PREFIX = '/api/v1';
 
-export async function createHarness(): Promise<Harness> {
-  const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
+export interface HarnessOptions {
+  /**
+   * Swap a provider at the module seam before the app is built — `builder.overrideProvider(X).useValue(fake)`.
+   * The real graph is still what runs: only the named provider is replaced (R6a binds a fake `FcmClient`
+   * here so a push can be observed, and a failing transport simulated, without ever reaching Google).
+   */
+  configure?: (builder: TestingModuleBuilder) => TestingModuleBuilder;
+}
+
+export async function createHarness(options: HarnessOptions = {}): Promise<Harness> {
+  const builder = Test.createTestingModule({ imports: [AppModule] });
+  const moduleRef = await (options.configure ? options.configure(builder) : builder).compile();
 
   const app = moduleRef.createNestApplication();
   app.setGlobalPrefix('api/v1', { exclude: ['health', 'health/db'] });

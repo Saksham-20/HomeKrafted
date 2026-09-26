@@ -15,8 +15,8 @@
  * the R2 contract caps how long a queue may grow while genuinely offline
  * (a tunnel, a dead zone), and an unbounded `AsyncStorage` array is a slow
  * leak. Dropping the OLDEST first — not refusing new pings — keeps the
- * queue biased toward what dispatch and a buyer's ETA actually care
- * about: where the rider is *now*.
+ * queue biased toward what dispatch actually cares about: where the
+ * rider is *now*.
  */
 
 export interface LocationPing {

@@ -18,6 +18,7 @@ import { rankCandidates, DispatchCandidate, LOCATION_STALE_SECONDS } from './dis
 import { RiderSettingsService, RiderDispatchSettings } from './rider-settings.service';
 import { JOB_WITH_RELATIONS_INCLUDE, JobWithRelations } from './rider-jobs.types';
 import { mapActiveJobForRider, mapOfferForRider } from './rider-jobs.mapper';
+import { RiderPushService } from './rider-push.service';
 
 /** D6: one offer at a time, nearest eligible rider — checked every 5s while the module is enabled. */
 const TICK_INTERVAL_MS = 5000;
@@ -65,6 +66,7 @@ export class DispatchService implements OnModuleInit, OnModuleDestroy {
     private readonly config: ConfigService<AppConfig, true>,
     private readonly settingsService: RiderSettingsService,
     private readonly delivery: NotificationsDeliveryService,
+    private readonly riderPush: RiderPushService,
   ) {}
 
   isEnabled(): boolean {
@@ -249,15 +251,22 @@ export class DispatchService implements OnModuleInit, OnModuleDestroy {
     const topRiderId = ranked[0] as string;
     const expiresAt = new Date(now.getTime() + settings.offerTimeoutSec * 1000);
 
-    return this.prisma.$transaction(async (tx) => {
+    const offer = await this.prisma.$transaction(async (tx) => {
       const guard = await tx.deliveryJob.updateMany({
         where: { id: job.id, status: 'unassigned' },
         data: { status: 'offered', offeredAt: now },
       });
-      if (guard.count !== 1) return false; // moved between our read and here
-      await tx.deliveryOffer.create({ data: { jobId: job.id, riderId: topRiderId, expiresAt } });
-      return true;
+      if (guard.count !== 1) return null; // moved between our read and here
+      return tx.deliveryOffer.create({ data: { jobId: job.id, riderId: topRiderId, expiresAt } });
     });
+    if (!offer) return false;
+
+    // R6a — ring the phone. Only after the commit (a push about an offer that then rolled back
+    // would send a rider to accept nothing), and `void`: it swallows its own failures and must
+    // never slow or fail this tick. The 5-second poll is the fallback for a push that never
+    // arrives (D7). Ranking, eligibility and the offer's own timeout are untouched.
+    void this.riderPush.notifyOffer(offer.id);
+    return true;
   }
 
   private isZoneEligible(rider: Rider, job: DeliveryJob, zones: DeliveryZone[]): boolean {

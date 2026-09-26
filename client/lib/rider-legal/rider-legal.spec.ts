@@ -3,14 +3,18 @@ import { join } from "node:path";
 import robots from "@/app/robots";
 import sitemap from "@/app/sitemap";
 import { stripComments } from "@/lib/testing/strip-comments";
+import { LEGAL_ENTITY } from "@/lib/legal";
 import { POLICY_DOCS, FOOTER_COLUMNS, SITEMAP_GROUPS, type PolicyBlock } from "@/lib/policies";
 import {
   RIDER_AGREEMENT,
   RIDER_AGREEMENT_VERSION,
+  RIDER_DELETE_ACCOUNT,
+  RIDER_DELETE_ACCOUNT_PATH,
   RIDER_HOME_PATH,
   RIDER_LEGAL_DOCS,
   RIDER_LEGAL_EFFECTIVE_DATE,
   RIDER_PRIVACY,
+  RIDER_PRIVACY_PATH,
   RIDER_PRIVACY_VERSION,
   RIDER_PUBLIC_PATHS,
   RIDER_SITEMAP_GROUP,
@@ -19,8 +23,9 @@ import {
   riderLegalSectionId,
   riderLegalSections,
   type RiderLegalDoc,
+  type RiderPage,
 } from "./index";
-import { splitRiderText } from "./tokens";
+import { RIDER_LINK_TOKENS, isRiderLinkToken, splitRiderText } from "./tokens";
 
 /*
   The rider legal documents are OUR drafts, and these are the checks that keep
@@ -59,7 +64,7 @@ function textOf(blocks: readonly PolicyBlock[]): string[] {
   });
 }
 
-const allText = (doc: RiderLegalDoc): string[] => [doc.title, doc.lead, doc.description, ...textOf(doc.blocks)];
+const allText = (doc: RiderPage): string[] => [doc.title, doc.lead, doc.description, ...textOf(doc.blocks)];
 
 /** The recruitment page's words, flattened. */
 function recruitmentText(): string[] {
@@ -338,7 +343,7 @@ describe("what the documents say about how the product behaves", () => {
   });
 
   it("the privacy policy keeps delivery proof photos, and everything else, for as long as they are needed — no period, no automatic deletion", () => {
-    expect(privacy).toMatch(/Delivery proof photos, and the location recorded with them: for as long as we need them/);
+    expect(privacy).toMatch(/Delivery proof photos: for as long as we need them/);
     expect(privacy).toMatch(/and the location an SOS alert carried: for as long as we need it/);
     expect(privacy).not.toMatch(/\b180\b/);
   });
@@ -445,13 +450,14 @@ describe("what the privacy policy says the downloadable copy holds (section 7)",
     consents: [/your consents/],
     documents: [/the status of each document you uploaded/],
     jobs: [/your deliveries \(with the areas only, never a buyer’s or a kitchen’s address\)/],
-    proofs: [/when and where each pickup and drop-off photo was taken/],
+    proofs: [/when each pickup and drop-off photo was taken/],
     location: [/the last position the app saw/, /a summary of your location trail: how many points we hold, and from when to when/],
     cashEntries: [/your cash entries/],
     deposits: [/\bdeposits\b/],
     payouts: [/\bpayouts\b/],
     sosEvents: [/your SOS alerts with the position the app had when you sent each one/],
     supportTickets: [/your support tickets/],
+    devices: [/the phones registered for notifications \(with the app version each runs and when each was last seen\)/],
   };
 
   it("names every section the export carries, and the export carries no section the policy has not been checked against", () => {
@@ -470,6 +476,7 @@ describe("what the privacy policy says the downloadable copy holds (section 7)",
       "payouts",
       "sosEvents",
       "supportTickets",
+      "devices",
       "notIncluded",
     ]);
     const unmapped = sections.filter((name) => !(name in SECTION_PHRASES));
@@ -499,6 +506,10 @@ describe("what the privacy policy says the downloadable copy holds (section 7)",
     {
       opens: /^Anything about the buyers you delivered to/,
       admitted: /names, contact details and addresses of the buyers and kitchens you delivered for/,
+    },
+    {
+      opens: /^The notification tokens for your devices/,
+      admitted: /notification tokens for your phones are left out too, because a token works like a password/,
     },
   ];
 
@@ -548,6 +559,537 @@ describe("what the privacy policy says the downloadable copy holds (section 7)",
 
   it("says where the copy comes from in the rights list, and that the paragraphs after it describe it", () => {
     expect(section7Text).toMatch(/You can download a copy of your data in the app, which the next two paragraphs describe, or ask us for it;/);
+  });
+});
+
+/**
+ * Source with the *text* of every string and template literal emptied, so a
+ * scan sees identifiers and not the prose in a message ("open the app for the
+ * pickup details" is not a read of `pickupDetails`). What a template
+ * interpolates is code, so `${job.pickupAddress}` is kept: blanking the whole
+ * literal would hide exactly the leak this exists to find.
+ */
+function blankStrings(source: string): string {
+  let out = "";
+  let i = 0;
+  const skipQuoted = (quote: string): void => {
+    i += 1;
+    while (i < source.length && source[i] !== quote) i += source[i] === "\\" ? 2 : 1;
+    i += 1;
+    out += '""';
+  };
+  const template = (): void => {
+    i += 1;
+    out += '""';
+    while (i < source.length && source[i] !== "`") {
+      if (source[i] === "\\") i += 2;
+      else if (source[i] === "$" && source[i + 1] === "{") {
+        const inner = balanced(source, i + 1);
+        out += ` (${blankStrings(inner)}) `;
+        i += inner.length + 3;
+      } else i += 1;
+    }
+    i += 1;
+  };
+  while (i < source.length) {
+    const ch = source[i];
+    if (ch === "'" || ch === '"') skipQuoted(ch);
+    else if (ch === "`") template();
+    else {
+      out += ch;
+      i += 1;
+    }
+  }
+  return out;
+}
+
+/** The text between the balanced brackets that open at `openIndex` (which must point at the opener). */
+function balanced(source: string, openIndex: number): string {
+  const open = source[openIndex];
+  const close = open === "(" ? ")" : open === "{" ? "}" : "]";
+  let depth = 0;
+  for (let i = openIndex; i < source.length; i += 1) {
+    if (source[i] === open) depth += 1;
+    else if (source[i] === close) {
+      depth -= 1;
+      if (depth === 0) return source.slice(openIndex + 1, i);
+    }
+  }
+  throw new Error(`unbalanced ${open} at ${openIndex}`);
+}
+
+/** Every argument list of `needle(` in a source, e.g. each `deliveryProof.create(…)`. */
+function callArguments(source: string, needle: string): string[] {
+  const found: string[] = [];
+  let from = 0;
+  for (;;) {
+    const at = source.indexOf(`${needle}(`, from);
+    if (at < 0) return found;
+    found.push(balanced(source, at + needle.length));
+    from = at + needle.length;
+  }
+}
+
+/** The body of `export function name(...) {…}` — these mappers declare no return type, so the first `{` after the parameters is the body. */
+function functionBody(source: string, name: string): string {
+  const at = source.indexOf(`function ${name}(`);
+  if (at < 0) throw new Error(`no function ${name}`);
+  const paramsOpen = source.indexOf("(", at);
+  const afterParams = paramsOpen + balanced(source, paramsOpen).length + 2;
+  return balanced(source, source.indexOf("{", afterParams));
+}
+
+/** The blocks between the heading numbered `n` and the next heading, as text. */
+function sectionText(doc: RiderPage, n: number): string {
+  const start = doc.blocks.findIndex((block) => block.kind === "h2" && block.text.startsWith(`${n}. `));
+  if (start < 0) throw new Error(`no section ${n}`);
+  const rest = doc.blocks.slice(start + 1);
+  const next = rest.findIndex((block) => block.kind === "h2");
+  return textOf(next < 0 ? rest : rest.slice(0, next)).join("\n");
+}
+
+describe("what the privacy policy no longer says — location recorded with a photo, and location used for order status", () => {
+  const privacy = allText(RIDER_PRIVACY).join("\n");
+
+  /**
+   * Each of these was in the draft and was not true: the server records no
+   * position with a delivery photo, and buyers see no position at all. They are
+   * asserted on the exact words removed, so putting a sentence back fails here
+   * and not in a Play review.
+   */
+  it.each([
+    ["the location recorded with a proof photo", /the location recorded with them/i],
+    ["\"when and where\" a photo was taken", /when and where/i],
+    ["\"where you arrived\" (the record keeps a time, not a place)", /where you arrived/i],
+    ["showing buyers the status of their order as a use of location", /show buyers the status of their order/i],
+    ["nearby orders as the whole of what location is for", /to offer you nearby orders/i],
+  ])("does not say %s", (_what, phrase) => {
+    expect(privacy).not.toMatch(phrase);
+  });
+
+  it("does not claim a position is recorded with a delivery photo, in either word order", () => {
+    // "the location recorded with them" and "photos … and the location" — the two shapes the old claim took.
+    for (const text of allText(RIDER_PRIVACY)) {
+      expect(text).not.toMatch(/\b(location|position|place)\b[^.;]*\b(recorded|taken|stored|kept|saved) with (them|it|the photos?)\b/i);
+      expect(text).not.toMatch(/\b(photos?|photographs?)\b[^.;:,]*\b(with|and) (the |their )?(location|position|place)\b/i);
+    }
+  });
+
+  it("the code agrees: no delivery proof is created with a position, so the policy may not say one is kept", () => {
+    const service = blankStrings(stripComments(read("../server/src/rider/rider-jobs.service.ts")));
+    const creates = callArguments(service, "deliveryProof.create");
+    // pickupPhoto, dropPhoto and failedPhoto. A fourth means somebody added a path: read it.
+    expect(creates.length).toBeGreaterThanOrEqual(3);
+    for (const call of creates) {
+      // `lat: …` and the camelCase forms (`dropLat`, `arrivalLng`) — a substring match on "lat" alone would trip on "relation".
+      expect(call).not.toMatch(/\b(lat|lng|latitude|longitude)\b/i);
+      expect(call).not.toMatch(/[a-z](Lat|Lng)\b/);
+    }
+  });
+
+  it("the export names when a proof photo was taken and no longer where — its section is checked against the mapper's own field", () => {
+    const paragraphs = textOf(RIDER_PRIVACY.blocks);
+    const contents = paragraphs.find((text) => text.startsWith("The copy you can download in the app holds")) ?? "";
+    expect(contents).toMatch(/when each pickup and drop-off photo was taken/);
+    expect(contents).not.toMatch(/where/i);
+  });
+});
+
+describe("what the privacy policy says location is used for, and who sees it (sections 2 and 5)", () => {
+  const section2 = sectionText(RIDER_PRIVACY, 2);
+  const section5 = sectionText(RIDER_PRIVACY, 5);
+  const locationBullet = section2.split("\n").find((line) => line.startsWith("Your precise location")) ?? "";
+
+  it("lists the four uses the code makes of it, in the words of the code", () => {
+    expect(locationBullet).toMatch(/to decide which deliveries to offer you, based on how near you are to the pickup and which delivery area you are in/);
+    expect(locationBullet).toMatch(/to check that you are at the kitchen or at the drop-off address when you tap Arrived/);
+    expect(locationBullet).toMatch(/to attach your position to an SOS alert/);
+    expect(locationBullet).toMatch(/a member of our team can see the route of a delivery if something goes wrong/);
+  });
+
+  it("keeps the two promises the older tests pin: only while online or on a delivery, and it stops when you go offline", () => {
+    expect(locationBullet).toMatch(/only while you are online or on a delivery/);
+    expect(locationBullet).toMatch(/it stops when you go offline/);
+  });
+
+  it("says buyers and kitchens do not see the location, and names the staff who do", () => {
+    expect(locationBullet).toMatch(/Buyers and kitchens do not see your location\./);
+    expect(section5).toMatch(/Homekrafted staff who dispatch orders and handle safety alerts can see your location: the route of a delivery, and the position that comes with an SOS alert\. Buyers and kitchens cannot see it\./);
+  });
+
+  it("the code agrees on each use: dispatch ranks by distance and area, an SOS takes the sent or newest fresh position, a staff read is one delivery's pings", () => {
+    const dispatch = blankStrings(stripComments(read("../server/src/rider/dispatch.ts")));
+    expect(dispatch).toMatch(/distanceKm\(pickup/);
+    expect(dispatch).toMatch(/\binZone\b/);
+    const sos = blankStrings(stripComments(read("../server/src/rider/sos.ts")));
+    expect(sos).toMatch(/return sent \?\? freshPing \?\? null/);
+    const deliveries = blankStrings(stripComments(read("../server/src/admin/riders/deliveries.service.ts")));
+    expect(deliveries).toMatch(/riderLocationPing\.findMany\(\{ where: \{ jobId: id \}/);
+    const jobs = blankStrings(stripComments(read("../server/src/rider/rider-jobs.service.ts")));
+    expect(jobs).toMatch(/distanceMetres\(\{ lat: dto\.lat, lng: dto\.lng \}, \{ lat: job\.pickupLat/);
+    expect(jobs).toMatch(/distanceMetres\(\{ lat: dto\.lat, lng: dto\.lng \}, \{ lat: job\.dropLat/);
+  });
+
+  it("the code agrees that no buyer or kitchen surface carries a position", () => {
+    const mapper = blankStrings(stripComments(read("../server/src/rider/rider-jobs.mapper.ts")));
+    for (const name of ["mapDeliveryForBuyer", "mapDeliveryForSeller"]) {
+      const body = functionBody(mapper, name);
+      // Found the right function, so "no hit" is an answer and not an empty scan.
+      expect({ name, found: /\bstatus: job\.status\b/.test(body) }).toEqual({ name, found: true });
+      // No word boundary before the match: `riderLat` and `lastLng` are the shapes a leak would take.
+      expect({ name, hit: /lat|lng|location|ping|position/i.test(body) }).toEqual({ name, hit: false });
+    }
+  });
+
+  it("the SOS record says what the position is: the one the app sends, else the newest recent one", () => {
+    expect(sectionText(RIDER_PRIVACY, 2)).toMatch(/with your position: the one the app sends with the alert or, if it has none, your most recent position if that is recent/);
+    // The old sentence promised the position "the app had at that moment" — not what the server stores.
+    expect(sectionText(RIDER_PRIVACY, 2)).not.toMatch(/the location the app had at that moment/);
+  });
+});
+
+describe("what the privacy policy says about the notification token (R6a)", () => {
+  const section2 = sectionText(RIDER_PRIVACY, 2);
+  const section3 = sectionText(RIDER_PRIVACY, 3);
+  const section5 = sectionText(RIDER_PRIVACY, 5);
+  const section6 = sectionText(RIDER_PRIVACY, 6);
+  const tokenBullet = section2.split("\n").find((line) => line.startsWith("If you allow notifications")) ?? "";
+
+  it("says what it is, that it needs the permission, what it is used for and that Google's Firebase Cloud Messaging delivers it", () => {
+    expect(tokenBullet).toMatch(/a notification token for each phone you use the app on, with the app version and when the phone was last seen/);
+    expect(tokenBullet).toMatch(/we use it only to send you delivery offers, and alerts when a delivery is assigned to you or cancelled/);
+    expect(tokenBullet).toMatch(/Google’s Firebase Cloud Messaging delivers these notifications/);
+    expect(tokenBullet).toMatch(/The token is not shown to anyone\./);
+    expect(section3).toMatch(/to send you notifications about delivery offers, and about deliveries assigned to you or cancelled/);
+  });
+
+  it("names Google among the people who see the data, and says what Firebase itself collects", () => {
+    expect(section5).toMatch(/Google, whose Firebase Cloud Messaging service delivers our notifications to your phone/);
+    expect(section5).toMatch(/creates its own identifier for the app on your phone and collects the app version and technical details about the phone/);
+  });
+
+  it("says when the token is removed — on sign-out, when the engagement ends, or when Google says it is dead — and that a failed sign-out leaves it", () => {
+    expect(section6).toMatch(/The notification token for each of your phones: until you sign out of the app on that phone, until your engagement with us ends, or until Google tells us the token no longer works\./);
+    expect(section6).toMatch(/If your phone cannot reach us when you sign out, the token stays until one of the other two happens\./);
+    // A retention period is printed only where a job deletes on that schedule: no period for the token.
+    expect(section6.match(/\b\d+[- ]days?\b/gi)).toEqual(["30 days"]);
+  });
+
+  it("the notification text is checked against the builders: no address, name, phone, amount or delivery code can reach it", () => {
+    const builders = blankStrings(stripComments(read("../server/src/rider/rider-push.ts")));
+    // The scan saw the three builders and what they interpolate, so "clean" is an answer and not an empty scan.
+    expect(builders).toMatch(/function buildOfferPush[\s\S]*function buildAssignedPush[\s\S]*function buildCancelledPush/);
+    expect(builders).toMatch(/\bjobNumber\b/);
+    expect(builders).not.toMatch(/pickup|drop|phone|address|vendor|recipient|buyer|kitchen|deliveryOtp|codAmount|totalPay|fullName/i);
+  });
+
+  it("the code agrees on removal: sign-out hands the token back, deactivation deletes the rider's devices, a dead token is deleted", () => {
+    const signOut = stripComments(read("../rider/src/push/signOut.ts"));
+    expect(signOut).toMatch(/unregisterDevice\(/);
+    const riders = blankStrings(stripComments(read("../server/src/admin/riders/riders.service.ts")));
+    expect(riders).toMatch(/riderDevice\.deleteMany\(\{ where: \{ riderId: id \} \}\)/);
+    const push = blankStrings(stripComments(read("../server/src/rider/rider-push.service.ts")));
+    expect(push).toMatch(/isDeadRegistration\(result\)/);
+    expect(push).toMatch(/riderDevice\.deleteMany\(/);
+  });
+
+  it("the code agrees that no route returns the token and the export never reads it", () => {
+    const device = blankStrings(stripComments(read("../server/src/rider/rider-device.service.ts")));
+    expect(device.match(/return \{[^}]*\}/g)).toEqual(["return { registered: true }", "return { removed: result.count > 0 }"]);
+    for (const [file, anchor] of [
+      ["rider-export.service.ts", /riderDevice\.findMany/],
+      ["rider-export.mapper.ts", /ExportDevice/],
+    ] as const) {
+      const source = blankStrings(stripComments(read(`../server/src/rider/${file}`)));
+      expect({ file, scanned: anchor.test(source) }).toEqual({ file, scanned: true });
+      expect({ file, readsToken: /\btoken\b/i.test(source) }).toEqual({ file, readsToken: false });
+    }
+  });
+
+  it("the app registers only with the notification permission granted, and never asks for it there", () => {
+    const register = stripComments(read("../rider/src/push/register.ts"));
+    expect(register).toMatch(/permission !== "granted"\) return \{ status: "skipped", reason: "no_permission" \}/);
+    expect(register).not.toMatch(/requestPermissionsAsync|requestNotificationPermission/);
+  });
+});
+
+describe("what the privacy policy says about withdrawing a consent, and about protecting data (sections 4 and 9)", () => {
+  const section4 = sectionText(RIDER_PRIVACY, 4);
+  const section9 = sectionText(RIDER_PRIVACY, 9);
+
+  it("says honestly that the app has no button for it, that support or email is the way, and that going offline stops location at once", () => {
+    expect(section4).toMatch(/You can withdraw a consent at any time\. The app has no button for it: ask through support in the app, or write to \{\{supportEmail\}\}\./);
+    expect(section4).toMatch(/Going offline in the app stops your location being collected straight away, unless you are in the middle of a delivery\./);
+  });
+
+  it("the code agrees: the app stops the location service on going offline, the server drops a ping from a rider who is not online, and a rider cannot go offline mid-delivery", () => {
+    const duty = stripComments(read("../rider/src/duty/useDuty.ts"));
+    expect(duty).toMatch(/stopBackgroundLocation\(\)/);
+    const server = blankStrings(stripComments(read("../server/src/rider/rider-duty.service.ts")));
+    expect(server).toMatch(/!rider\.isOnline/);
+    expect(server).toMatch(/accepted: 0/);
+    expect(server).toMatch(/if \(activeJob\)/);
+  });
+
+  it("says nothing about encryption at rest — only the encrypted connection, which is all anything here can vouch for", () => {
+    expect(section9).toMatch(/Data travels between your phone and our servers over encrypted connections\./);
+    for (const text of allText(RIDER_PRIVACY)) {
+      expect(text).not.toMatch(/\bat rest\b|encrypted (database|storage|disk|on our)|stored encrypted|encrypt(ed|ion) (of|for) (your )?(data|documents)|AES/i);
+    }
+  });
+});
+
+describe("the account-deletion page (R6a) — the page Google Play asks for", () => {
+  const page = RIDER_DELETE_ACCOUNT;
+  const text = allText(page);
+  const joined = text.join("\n");
+  const strings = read("../rider/src/i18n/strings.ts");
+
+  it("exists at /rider/delete-account, builds its own metadata, is indexable and is a page, not a third document", () => {
+    expect(page.path).toBe("/rider/delete-account");
+    expect(page.path).toBe(RIDER_DELETE_ACCOUNT_PATH);
+    expect(page.slug).toBe("delete-account");
+    expect(pageExists(page.path)).toBe(true);
+    expect(RIDER_LEGAL_DOCS.map((doc) => doc.path)).not.toContain(page.path);
+    expect(RIDER_PRIVACY_PATH).toBe(RIDER_PRIVACY.path);
+    const source = stripComments(read("app/rider/delete-account/page.tsx"));
+    expect(source).toMatch(/pageMetadata\s*\(/);
+    expect(source).toContain("path: RIDER_DELETE_ACCOUNT.path");
+    expect(source).not.toMatch(/noindex/);
+    expect(source).toMatch(/<RiderLegalDocument doc=\{RIDER_DELETE_ACCOUNT\} \/>/);
+  });
+
+  it("names the app at the top: the title and the opening paragraph say Homekrafted Rider", () => {
+    expect(page.title).toBe("Delete your Homekrafted Rider account");
+    expect(page.lead).toMatch(/Homekrafted Rider app/);
+    expect(page.lead).toMatch(/\{\{legalName\}\} operates/);
+  });
+
+  it("has a search description of at most 160 characters and a numbered set of sections", () => {
+    expect(page.description.length).toBeGreaterThan(0);
+    expect(page.description.length).toBeLessThanOrEqual(160);
+    const headings = page.blocks.flatMap((block) => (block.kind === "h2" ? [block.text] : []));
+    expect(headings).toEqual([
+      "1. Ask in the app",
+      "2. Ask without the app",
+      "3. Before you ask",
+      "4. What happens after you ask",
+      "5. What we keep",
+      "6. Questions and complaints",
+    ]);
+    expect(riderLegalSections(page).map((section) => section.id)).toEqual(headings.map((_h, index) => `section-${index + 1}`));
+  });
+
+  it("prints no version and no effective date: nobody accepts this page", () => {
+    expect(page.version).toBeUndefined();
+    expect(page.effectiveDate).toBeUndefined();
+    const renderer = stripComments(read("components/rider-legal/RiderLegalDocument.tsx"));
+    expect(renderer).toMatch(/doc\.version && doc\.effectiveDate/);
+    for (const doc of RIDER_LEGAL_DOCS) expect({ slug: doc.slug, version: doc.version }).toEqual({ slug: doc.slug, version: expect.any(String) });
+  });
+
+  it("carries the draft marker in its source, and none of its words in what a rider reads", () => {
+    for (const file of ["agreement.ts", "privacy.ts", "delete-account.ts"]) {
+      expect({ file, marked: /Draft — requires legal review/.test(read(`lib/rider-legal/${file}`)) }).toEqual({ file, marked: true });
+    }
+    expect(joined).not.toMatch(/requires legal review|draft/i);
+  });
+
+  it("gives the in-app path in the app's own words — every label is a string the app defines", () => {
+    // Account tab → Your data → Delete my account → (reason, optional) → Yes, request deletion.
+    expect(strings).toMatch(/"tabs\.account": \{ en: "Account"/);
+    expect(strings).toMatch(/"data\.title": \{ en: "Your data"/);
+    expect(strings).toMatch(/"data\.deleteTitle": \{ en: "Delete my account"/);
+    expect(strings).toMatch(/"data\.deleteButton": \{ en: "Delete my account"/);
+    expect(strings).toMatch(/"data\.confirmRequest": \{ en: "Yes, request deletion"/);
+    expect(strings).toMatch(/"data\.reasonLabel": \{ en: "Why are you leaving\? \(optional\)"/);
+    expect(strings).toMatch(/"data\.copyButton": \{ en: "Get a copy of my data"/);
+    const steps = joined;
+    expect(steps).toMatch(/open the Account tab, then Your data;/);
+    expect(steps).toMatch(/press Delete my account;/);
+    expect(steps).toMatch(/say why you are leaving \(this is optional\), and press Yes, request deletion\./);
+    expect(steps).toMatch(/get a copy of your data before you ask/);
+    // The screen the path leads to is where the app renders the request, in the route the strings' Account tab opens.
+    expect(existsSync(join(CLIENT_ROOT, "..", "rider", "app", "(app)", "account", "data.tsx"))).toBe(true);
+  });
+
+  it("says what follows in the app's own words: offline at once, a member of the team completes it, some records are kept, and the rider can cancel", () => {
+    expect(strings).toMatch(/you'll go offline straight away and won't get new orders\. An admin then completes the request\. Some records we are required to keep will be retained\./);
+    expect(strings).toMatch(/You can cancel the request here until an admin completes it\./);
+    expect(joined).toMatch(/You go offline straight away\. You are not offered new deliveries and cannot go online while the request is open\./);
+    expect(joined).toMatch(/A member of our team completes the request\./);
+    expect(joined).toMatch(/Some records have to be kept for as long as the law requires\. We will tell you which ones, and why\./);
+    expect(joined).toMatch(/Until we have completed it, you can cancel the request in the app, in the same place, and ride again\./);
+  });
+
+  it("says how to ask without the app: write to the support address, by token, and give the phone number the account uses", () => {
+    expect(sectionText(page, 2)).toMatch(/write to \{\{supportEmail\}\}\. Say that you want your Homekrafted Rider account deleted, and give the phone number the account uses, so that we can find it\./);
+  });
+
+  it("states the prerequisites as the server states them — each clause's key words are in the server's sentence and on the page", () => {
+    const refusal = read("../server/src/rider/deletion-request.ts");
+    const section3 = sectionText(page, 3);
+    const clauses: Array<[string, string]> = [
+      ["a delivery in progress", "finish it, or ask support to reassign it"],
+      ["cash you owe", "deposit it, or let it come out of your next payout"],
+      ["an account in credit", "ask support to settle it"],
+      ["a deposit being checked", "still being checked"],
+      ["a payout waiting", "still waiting to be paid to you"],
+    ];
+    for (const [what, phrase] of clauses) {
+      expect({ what, server: refusal.includes(phrase), page: section3.includes(phrase) }).toEqual({ what, server: true, page: true });
+    }
+    expect(refusal).toMatch(/You have a delivery in progress/);
+    expect(section3).toMatch(/you have a delivery in progress:/);
+    expect(refusal).toMatch(/You still owe Homekrafted/);
+    expect(section3).toMatch(/you owe Homekrafted cash that you collected:/);
+    expect(section3).toMatch(/We do not act on a request while any of these is open\. The app tells you which one it is when you ask, and you can ask again once it is settled:/);
+    expect(refusal).toMatch(/Then ask again\./);
+    // The four the agreement's section 12 already names.
+    expect(joined).toMatch(/a delivery in progress/);
+    expect(joined).toMatch(/cash deposit/);
+    expect(joined).toMatch(/payout/);
+  });
+
+  it("names the 30-day trail as the only period, tied to the constant the server deletes at, and promises no timeline", () => {
+    const days = /export const PING_RETENTION_DAYS\s*=\s*(\d+)/.exec(stripComments(read("../server/src/rider/location-retention.service.ts")))?.[1];
+    expect(days).toBe("30");
+    const periods = text.flatMap((line) => [...line.matchAll(/\b\d+[- ]days?\b/gi)].map((match) => ({ period: match[0].toLowerCase(), line })));
+    expect(periods.map((entry) => entry.period)).toEqual([`${days} days`]);
+    expect(periods[0].line).toMatch(/^The trail of location points the app records while you are online or on a delivery is deleted automatically after 30 days, whether or not you ask us to delete your account\.$/);
+    // Nothing about how fast a request is handled — that is an open owner decision.
+    // The trail sentence is the one duration; it is checked exactly above, so it is left out of the sweep for others.
+    for (const line of text.filter((entry) => !entry.startsWith("The trail of location points"))) {
+      expect(line).not.toMatch(/\b(within|in|takes?|under|just|after)\s+(a|an|one|two|three|four|five|six|seven|ten|\d+)\s+(business |working )?(minute|hour|day|week|month)s?\b/i);
+      expect(line).not.toMatch(/\b(promptly|quickly|shortly|soon|as soon as|without delay|at once|instant|instantly|immediate|immediately|overnight|same[- ]day|working days?|business days?)\b/i);
+    }
+  });
+
+  it("promises no approval, earnings, identity check, erasure timetable or guarantee — those are open decisions", () => {
+    for (const line of text) {
+      expect(line).not.toMatch(/approv/i);
+      expect(line).not.toMatch(/\b(earn|earning|salary|income|bonus)\b/i);
+      expect(line).not.toMatch(/guarantee/i);
+      expect(line).not.toMatch(/\b(verify|verified|verification|identity|proof of identity|id proof|otp|one-time)\b/i);
+      expect(line).not.toMatch(/\b(permanently|irreversibl\w+|immediately erased|wiped|purged|destroyed)\b/i);
+    }
+  });
+
+  it("never carries a fill-in tag, states no currency amount, hardcodes no email address and contains only numerals something backs", () => {
+    for (const line of text) {
+      expect(line).not.toMatch(/\[INSERT/i);
+      expect(line).not.toMatch(/TO BE FILLED/i);
+      expect(line).not.toMatch(/\blorem\b/i);
+      expect(line).not.toMatch(CURRENCY);
+      const body = line.replace(/^\d+\.\s/, "");
+      for (const match of body.matchAll(/\d+/g)) expect({ numeral: match[0], line: body.slice(0, 60) }).toEqual({ numeral: "30", line: body.slice(0, 60) });
+      for (const part of splitRiderText(line)) {
+        if (part.type === "text") expect(part.value).not.toContain("{{");
+        expect(part.type).not.toBe("email");
+      }
+    }
+  });
+
+  it("every {{token}} it uses resolves: the company tokens to a real value, the link tokens to a page that exists", () => {
+    const used = new Set<string>();
+    for (const line of text) for (const part of splitRiderText(line)) if (part.type === "token") used.add(part.name);
+    expect([...used].sort()).toEqual(["grievanceEmail", "legalName", "privacyLink", "supportEmail"]);
+    for (const name of used) {
+      if (isRiderLinkToken(name as never)) {
+        const link = RIDER_LINK_TOKENS[name as keyof typeof RIDER_LINK_TOKENS];
+        expect({ name, exists: pageExists(link.href) }).toEqual({ name, exists: true });
+      } else {
+        const value = LEGAL_ENTITY[name as "supportEmail" | "grievanceEmail" | "legalName"];
+        // A placeholder would print "not published yet" on a page Play's reviewer opens.
+        expect({ name, value: typeof value === "string" && value.trim() !== "" && value !== "TO BE FILLED" }).toEqual({ name, value: true });
+      }
+    }
+  });
+
+  it("points at the privacy policy for what is kept, and says no more about it than the privacy draft does", () => {
+    expect(sectionText(page, 5)).toMatch(/Some records cannot be erased on request because the law requires us to keep them\. The \{\{privacyLink\}\} says what we collect about riders and how long we keep it\./);
+    expect(sectionText(RIDER_PRIVACY, 7)).toMatch(/Some records cannot be erased on request because the law requires us to keep them\. We will tell you which ones, and why\./);
+  });
+
+  it("is registered everywhere the two documents are: the crawler and human sitemaps, public-routes (the axe gate), and not robots' disallow list", () => {
+    expect(RIDER_PUBLIC_PATHS).toContain(page.path);
+    expect(RIDER_SITEMAP_GROUP.links).toContainEqual({ label: page.title, href: page.path });
+    const publicRoutes = read("../e2e/tests/public-routes.ts");
+    const listed = [...stripComments(publicRoutes).matchAll(/^\s*'(\/[^']*)',?$/gm)].map((match) => match[1]);
+    expect(listed).toContain("/rider/delete-account");
+    // Every rider route the sitemap lists is one the axe gate walks.
+    for (const path of RIDER_PUBLIC_PATHS) expect({ path, gated: listed.includes(path) }).toEqual({ path, gated: true });
+  });
+
+  it("is a page in the rider documents' own frame — the renderer, its tokens and the same chrome — and the banner about unpublished business details is only for pages that print them", () => {
+    const renderer = stripComments(read("components/rider-legal/RiderLegalDocument.tsx"));
+    expect(renderer).toMatch(/const showsBusinessDetails = doc\.blocks\.some\(\(block\) => block\.kind === "officer"\)/);
+    expect(renderer).toMatch(/const missing = showsBusinessDetails \? missingDetails\(\) : \[\]/);
+    // The two documents have an officer block, so their banner is unchanged.
+    for (const doc of RIDER_LEGAL_DOCS) expect(doc.blocks.some((block) => block.kind === "officer")).toBe(true);
+    expect(page.blocks.some((block) => block.kind === "officer")).toBe(false);
+  });
+});
+
+describe("the link tokens (R6a)", () => {
+  it("{{deleteAccountLink}} and {{privacyLink}} are their own tokens between runs of text", () => {
+    expect(splitRiderText("on our “{{deleteAccountLink}}” page, and")).toEqual([
+      { type: "text", value: "on our “" },
+      { type: "token", name: "deleteAccountLink" },
+      { type: "text", value: "” page, and" },
+    ]);
+    expect(splitRiderText("The {{privacyLink}} says")).toEqual([
+      { type: "text", value: "The " },
+      { type: "token", name: "privacyLink" },
+      { type: "text", value: " says" },
+    ]);
+  });
+
+  it("a link token beside the client's tokens does not swallow them", () => {
+    expect(splitRiderText("{{privacyLink}} or {{supportEmail}} or {{legalName}}")).toEqual([
+      { type: "token", name: "privacyLink" },
+      { type: "text", value: " or " },
+      { type: "token", name: "supportEmail" },
+      { type: "text", value: " or " },
+      { type: "token", name: "legalName" },
+    ]);
+  });
+
+  it("an unknown token is still left visible, next to a known one", () => {
+    expect(splitRiderText("{{deleteAccountLink}} {{oops}}")).toEqual([
+      { type: "token", name: "deleteAccountLink" },
+      { type: "text", value: " {{oops}}" },
+    ]);
+  });
+
+  it("each points at a route that exists, and reads as that page's own title, so the sentence and its page cannot drift", () => {
+    expect(RIDER_LINK_TOKENS.deleteAccountLink).toEqual({ href: RIDER_DELETE_ACCOUNT.path, text: RIDER_DELETE_ACCOUNT.title });
+    expect(RIDER_LINK_TOKENS.privacyLink).toEqual({ href: RIDER_PRIVACY.path, text: RIDER_PRIVACY.title });
+    for (const link of Object.values(RIDER_LINK_TOKENS)) expect(pageExists(link.href)).toBe(true);
+  });
+
+  it("only the two names are link tokens", () => {
+    expect(isRiderLinkToken("deleteAccountLink")).toBe(true);
+    expect(isRiderLinkToken("privacyLink")).toBe(true);
+    expect(isRiderLinkToken("supportEmail")).toBe(false);
+    expect(isRiderLinkToken("legalName")).toBe(false);
+    expect(isRiderLinkToken("toString" as never)).toBe(false);
+  });
+
+  it("the privacy policy links to the deletion page from its data-rights section, once, and nowhere else", () => {
+    const uses = allText(RIDER_PRIVACY).filter((line) => line.includes("{{deleteAccountLink}}"));
+    expect(uses).toHaveLength(1);
+    expect(uses[0]).toMatch(/^ask us to erase your data\. You can ask us to close your account in the app, or without the app on our “\{\{deleteAccountLink\}\}” page, and a member of our team handles the request\./);
+    expect(sectionText(RIDER_PRIVACY, 7)).toContain("{{deleteAccountLink}}");
+    expect(allText(RIDER_AGREEMENT).join("\n")).not.toContain("{{deleteAccountLink}}");
+  });
+
+  it("the renderer turns a link token into a next/link to its route, and everything else as before", () => {
+    const source = stripComments(read("components/rider-legal/RiderText.tsx"));
+    expect(source).toMatch(/import Link from "next\/link"/);
+    expect(source).toMatch(/isRiderLinkToken\(part\.name\)/);
+    expect(source).toMatch(/<Link key=\{index\} href=\{link\.href\}>/);
+    expect(source).toMatch(/href=\{`mailto:\$\{value\}`\}/);
   });
 });
 
@@ -608,7 +1150,7 @@ describe("the rider documents are not the client's, and stay out of its registry
     expect(source).not.toMatch(/rider-legal/);
   });
 
-  it("neither document is one of the client's sixteen, the footer's links or the client sitemap groups", () => {
+  it("neither document, nor the account-deletion page, is one of the client's sixteen, the footer's links or the client sitemap groups", () => {
     expect(POLICY_DOCS).toHaveLength(16);
     const hrefs = [...FOOTER_COLUMNS, ...SITEMAP_GROUPS].flatMap((column) => column.links.map((link) => link.href));
     for (const path of RIDER_PUBLIC_PATHS) {
@@ -618,7 +1160,7 @@ describe("the rider documents are not the client's, and stay out of its registry
   });
 
   it("lib/rider-legal imports nothing from lib/policies but its types, builders and token splitter", () => {
-    for (const file of ["types.ts", "tokens.ts", "agreement.ts", "privacy.ts", "recruitment.ts", "index.ts", "versions.ts"]) {
+    for (const file of ["types.ts", "tokens.ts", "agreement.ts", "privacy.ts", "recruitment.ts", "delete-account.ts", "index.ts", "versions.ts"]) {
       const source = stripComments(read(`lib/rider-legal/${file}`));
       for (const match of source.matchAll(/from\s*["']@\/lib\/policies(?:\/([^"']+))?["']/g)) {
         expect({ file, from: match[1] }).toEqual({ file, from: expect.stringMatching(/^(types|tokens)$/) });
@@ -628,7 +1170,7 @@ describe("the rider documents are not the client's, and stay out of its registry
 });
 
 describe("public reachability", () => {
-  it("robots.txt disallows none of the three rider routes", () => {
+  it("robots.txt disallows none of the four rider routes", () => {
     const rules = robots().rules;
     const disallowed = (Array.isArray(rules) ? rules[0] : rules).disallow as string[];
     for (const path of RIDER_PUBLIC_PATHS) {
@@ -656,8 +1198,8 @@ describe("public reachability", () => {
     }
   });
 
-  it("the crawler sitemap lists all three routes as absolute URLs", async () => {
-    // Mock mode keeps the catalogue reads off the network; the three rider
+  it("the crawler sitemap lists all four routes as absolute URLs", async () => {
+    // Mock mode keeps the catalogue reads off the network; the four rider
     // entries are static, so they are present either way — but a failing
     // fetch inside the try would otherwise slow this spec for no reason.
     const previous = process.env.NEXT_PUBLIC_USE_MOCK;
@@ -667,7 +1209,7 @@ describe("public reachability", () => {
       for (const path of RIDER_PUBLIC_PATHS) {
         expect(urls.filter((url) => url.endsWith(path) && /^https?:\/\//.test(url))).toHaveLength(1);
       }
-      expect(RIDER_PUBLIC_PATHS).toEqual(["/rider", "/rider/terms", "/rider/privacy"]);
+      expect(RIDER_PUBLIC_PATHS).toEqual(["/rider", "/rider/terms", "/rider/privacy", "/rider/delete-account"]);
     } finally {
       if (previous === undefined) delete process.env.NEXT_PUBLIC_USE_MOCK;
       else process.env.NEXT_PUBLIC_USE_MOCK = previous;
@@ -686,6 +1228,7 @@ describe("public reachability", () => {
       ["app/rider/page.tsx", "RIDER_HOME_PATH"],
       ["app/rider/terms/page.tsx", "RIDER_AGREEMENT.path"],
       ["app/rider/privacy/page.tsx", "RIDER_PRIVACY.path"],
+      ["app/rider/delete-account/page.tsx", "RIDER_DELETE_ACCOUNT.path"],
     ];
     for (const [file, pathExpr] of expected) {
       const source = stripComments(read(file));

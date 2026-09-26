@@ -14,8 +14,8 @@
       "bundleIdentifier": "in.homekrafted.rider",
       "supportsTablet": false,
       "infoPlist": {
-        "NSLocationWhenInUseUsageDescription": "Homekrafted Rider uses your location while you are on duty so nearby orders can find you and so buyers can see your ETA.",
-        "NSLocationAlwaysAndWhenInUseUsageDescription": "Homekrafted Rider uses your location while you are online — including when the app is in the background mid-delivery — so orders can find you and buyers can see your ETA. It stops the moment you go offline."
+        "NSLocationWhenInUseUsageDescription": "Homekrafted Rider uses your location while you are online or on a delivery, to offer you deliveries near you and to send your position if you press SOS.",
+        "NSLocationAlwaysAndWhenInUseUsageDescription": "Homekrafted Rider uses your location in the background — when the app is closed or your screen is off — while you are online or on a delivery: to offer you deliveries near you, to send your latest position if you press SOS, and so our team can see the route of a delivery if something goes wrong. It stops the moment you go offline."
       }
     },
     "android": {
@@ -33,7 +33,8 @@
       "blockedPermissions": [
         "READ_MEDIA_IMAGES",
         "READ_EXTERNAL_STORAGE",
-        "RECORD_AUDIO"
+        "RECORD_AUDIO",
+        "SYSTEM_ALERT_WINDOW"
       ],
       "adaptiveIcon": {
         "foregroundImage": "./assets/android-icon-foreground.png",
@@ -50,8 +51,8 @@
       [
         "expo-location",
         {
-          "locationAlwaysAndWhenInUsePermission": "Homekrafted Rider uses your location while you are online — including in the background mid-delivery — so orders can find you and buyers can see your ETA. It stops the moment you go offline.",
-          "locationWhenInUsePermission": "Homekrafted Rider uses your location while you are online so nearby orders can find you.",
+          "locationAlwaysAndWhenInUsePermission": "Homekrafted Rider uses your location in the background — when the app is closed or your screen is off — while you are online or on a delivery: to offer you deliveries near you, to send your latest position if you press SOS, and so our team can see the route of a delivery if something goes wrong. It stops the moment you go offline.",
+          "locationWhenInUsePermission": "Homekrafted Rider uses your location while you are online or on a delivery, to offer you deliveries near you and to send your position if you press SOS.",
           "isAndroidBackgroundLocationEnabled": true,
           "isAndroidForegroundServiceEnabled": true
         }
@@ -80,7 +81,13 @@
           "enableBackgroundPlayback": false
         }
       ],
-      "expo-notifications",
+      [
+        "expo-notifications",
+        {
+          "sounds": ["./assets/audio/offer_ring.wav"],
+          "color": "#234233"
+        }
+      ],
       "expo-asset",
       "expo-web-browser"
     ],

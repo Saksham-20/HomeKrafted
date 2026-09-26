@@ -31,6 +31,7 @@ jest.mock("@/location/service", () => ({
   getForegroundPermission: jest.fn(async () => "granted"),
   requestForegroundPermission: jest.fn(async () => "granted"),
   getBackgroundPermission: jest.fn(async () => "granted"),
+  isLocationPromptBlocked: jest.fn(async () => false),
   getCurrentFix: jest.fn(async () => ({ lat: 30.7419, lng: 76.7906 })),
   isBackgroundLocationActive: jest.fn(async () => false),
   startBackgroundLocation: jest.fn(async () => undefined),

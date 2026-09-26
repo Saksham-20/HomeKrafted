@@ -44,10 +44,12 @@ export const PUBLIC_ROUTES = [
   // all of them.
   '/terms',
   '/sitemap',
-  // The rider recruitment page and the two rider documents (R4). Public,
-  // under the ordinary consumer chrome, and unreviewed drafts — so they are
-  // exactly the pages that owe the contrast gate before anybody links them.
+  // The rider recruitment page and the two rider documents (R4), and the
+  // account-deletion page Google Play requires (R6a). Public, under the
+  // ordinary consumer chrome, and unreviewed drafts — so they are exactly the
+  // pages that owe the contrast gate before anybody links them.
   '/rider',
   '/rider/terms',
   '/rider/privacy',
+  '/rider/delete-account',
 ] as const;

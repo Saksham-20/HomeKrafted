@@ -7,6 +7,7 @@ import { DeliveryOrderReconcileService } from '../../rider/delivery-order-reconc
 import { isDispatchableOrder, isEndedJob, notDispatchableSentence } from '../../rider/dispatch-guards';
 import { escapeLike } from '../../common/like-escape';
 import { recomputeDeliveredCount } from '../../rider/rider-stats';
+import { RiderPushService } from '../../rider/rider-push.service';
 import { CreateDeliveryDto } from './dto/create-delivery.dto';
 import { ReassignDeliveryDto } from './dto/reassign-delivery.dto';
 import { OverrideDeliverDto } from './dto/override-deliver.dto';
@@ -40,6 +41,15 @@ const RIDER_CLOSING_SENTENCE =
 const REASSIGNABLE_STATUSES: DeliveryJobStatus[] = ['unassigned', 'offered', 'accepted', 'at_pickup'];
 
 /**
+ * Statuses in which a rider is *carrying* the job — the ones an admin's cancel
+ * takes away from somebody, and so the only ones worth a `job_cancelled` push. An
+ * `offered` job has an offer, not a holder (its rider's app drops the ringing offer
+ * on its next 5-second poll), and a `failed` one has already been closed by the
+ * rider themselves.
+ */
+const HELD_JOB_STATUSES: DeliveryJobStatus[] = ['accepted', 'at_pickup', 'picked_up', 'at_drop'];
+
+/**
  * `/admin/deliveries` — the despatch queue's dashboard. `create` is the
  * manual-dispatch door (scope `orders` — see the controller's own
  * comment on why it differs from the rest of this file's `riders`
@@ -52,6 +62,7 @@ export class AdminDeliveriesService {
     private readonly auditLog: AdminAuditLogService,
     private readonly deliveryJobs: DeliveryJobsService,
     private readonly reconcile: DeliveryOrderReconcileService,
+    private readonly riderPush: RiderPushService,
   ) {}
 
   /**
@@ -287,6 +298,13 @@ export class AdminDeliveriesService {
       });
     });
 
+    // R6a — tell the rider the job is theirs. With `RIDER_DISPATCH_ENABLED` off a manual
+    // assignment is the *only* way work reaches a rider, and their app would otherwise learn
+    // of it on its next poll of a screen it may not be looking at. After the commit and
+    // `void`: it swallows its own failures, and a hand-back to the queue (no rider) pushes
+    // nobody. Sent before the audit row so a failed audit write cannot silence it.
+    if (dto.riderId) void this.riderPush.notifyAssigned(id, dto.riderId);
+
     await this.auditLog.log({
       actorId: adminId,
       action: 'delivery.reassign',
@@ -312,6 +330,11 @@ export class AdminDeliveriesService {
       data: { status: 'cancelled', cancelReason: reason },
     });
     if (result.count !== 1) throw new ConflictException('This delivery has already moved on.');
+
+    // R6a — a rider who is carrying it is told it is off. A job nobody holds (unassigned, or only
+    // offered) has nobody to tell. `job.status` is what the guarded update above just matched, so
+    // this is the state the rider was actually in. After the commit and `void`, as above.
+    if (job.riderId && HELD_JOB_STATUSES.includes(job.status)) void this.riderPush.notifyCancelled(id, job.riderId);
 
     await this.auditLog.log({ actorId: adminId, action: 'delivery.cancel', targetType: 'DeliveryJob', targetId: id, metadata: { reason } });
     return this.detail(adminId, id);

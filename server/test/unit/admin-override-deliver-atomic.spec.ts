@@ -62,7 +62,7 @@ function build(opts: { failCashInsert?: boolean; flipCount?: number; codAmount?:
   };
   const auditLog = { log: jest.fn().mockResolvedValue(undefined) };
   const reconcile = { reconcile: jest.fn().mockResolvedValue(undefined) };
-  const service = new AdminDeliveriesService(prisma as never, auditLog as never, {} as never, reconcile as never);
+  const service = new AdminDeliveriesService(prisma as never, auditLog as never, {} as never, reconcile as never, {} as never);
   jest.spyOn(service, 'detail').mockResolvedValue({} as never);
   return { service, committed, prisma, auditLog, reconcile, directFlip, directInsert };
 }

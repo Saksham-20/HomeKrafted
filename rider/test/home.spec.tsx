@@ -33,7 +33,17 @@ import { getActiveJob } from "@/api/jobs";
 import { acceptOffer } from "@/api/offers";
 import { getMe, getZones } from "@/api/rider";
 import { sendSos } from "@/api/sos";
-import { getQuickFix, isBackgroundLocationActive, startBackgroundLocation, stopBackgroundLocation } from "@/location/service";
+import {
+  getBackgroundPermission,
+  getForegroundPermission,
+  getQuickFix,
+  isBackgroundLocationActive,
+  isLocationPromptBlocked,
+  requestForegroundPermission,
+  startBackgroundLocation,
+  stopBackgroundLocation,
+} from "@/location/service";
+import { askForNotificationsOnce } from "@/push/askOnce";
 import { RIDER_ME_REFRESH_MS } from "@/onboarding/useKeepRiderMeFresh";
 import { useDuty } from "@/duty/useDuty";
 import { setDuty } from "@/api/duty";
@@ -65,12 +75,16 @@ jest.mock("@/location/service", () => ({
   getForegroundPermission: jest.fn(async () => "granted"),
   requestForegroundPermission: jest.fn(async () => "granted"),
   getBackgroundPermission: jest.fn(async () => "granted"),
+  isLocationPromptBlocked: jest.fn(async () => false),
   getCurrentFix: jest.fn(async () => ({ lat: 30.7419, lng: 76.7906 })),
   isBackgroundLocationActive: jest.fn(async () => true),
   startBackgroundLocation: jest.fn(async () => undefined),
   stopBackgroundLocation: jest.fn(async () => undefined),
 }));
 jest.mock("@/location/queueStore", () => ({ flushQueue: jest.fn(async () => undefined) }));
+// The once-only notification ask (pulls in expo-notifications). Home calls it after a successful
+// Go online; the "notification ask" describe at the end of this file drives it.
+jest.mock("@/push/askOnce", () => ({ askForNotificationsOnce: jest.fn(async () => ({ asked: false, reason: "already_asked" })) }));
 jest.mock("@/duty/useDuty", () => ({ useDuty: jest.fn() }));
 jest.mock("@/offers/useOfferPolling", () => ({
   useCurrentOffer: () => ({ data: mockOffer, refetch: jest.fn() }),
@@ -740,5 +754,162 @@ describe("keeping the rider fresh while Home is on screen", () => {
     } finally {
       appState.restore();
     }
+  });
+});
+
+describe("the notification ask after going online", () => {
+  // `askForNotificationsOnce` is mocked at the top of this file; its own rules (once ever, only while
+  // undetermined, never throws) are pinned in `test/notificationAsk.spec.ts`. What is pinned HERE is
+  // when Home calls it, and that going online does not depend on it.
+  const askMock = askForNotificationsOnce as jest.Mock;
+
+  test("a successful Go online asks, once — after the rider has been re-read, so going online is already done", async () => {
+    getMeMock.mockResolvedValue(makeRiderMe());
+    goOnlineMock.mockResolvedValue({ ok: true });
+    const { tree } = await renderScreen(React.createElement(HomeScreen));
+
+    await press(tree, "Go online");
+
+    expect(askMock).toHaveBeenCalledTimes(1);
+    expect(getMeMock).toHaveBeenCalledTimes(2);
+  });
+
+  test.each([
+    ["the server refuses (a 409)", { ok: false, reason: "server", status: 409, message: "You have asked us to close your account." }],
+    ["there is no signal", { ok: false, reason: "server", status: 0, message: "You appear to be offline." }],
+    ["a location permission is denied for good", { ok: false, reason: "permission_denied", message: "Turn it on in Settings." }],
+    ["there is no GPS fix", { ok: false, reason: "no_fix", message: "We couldn't get a GPS fix just now." }],
+  ] as const)("nothing is asked when %s — the rider did not go online", async (_name, outcome) => {
+    getMeMock.mockResolvedValue(makeRiderMe());
+    goOnlineMock.mockResolvedValue(outcome);
+    const { tree } = await renderScreen(React.createElement(HomeScreen));
+
+    await press(tree, "Go online");
+
+    expect(askMock).not.toHaveBeenCalled();
+  });
+
+  test("needs_disclosure opens the disclosure and asks nothing — the notification question waits for a shift that has actually started", async () => {
+    getMeMock.mockResolvedValue(makeRiderMe());
+    goOnlineMock.mockResolvedValue({ ok: false, reason: "needs_disclosure" });
+    const { tree } = await renderScreen(React.createElement(HomeScreen));
+
+    await press(tree, "Go online");
+
+    expect(mockPush).toHaveBeenCalledWith("/disclosure");
+    expect(askMock).not.toHaveBeenCalled();
+  });
+
+  test("going offline never asks", async () => {
+    getMeMock.mockResolvedValue(makeRiderMe({ isOnline: true }));
+    goOfflineMock.mockResolvedValue({ ok: true });
+    const { tree } = await renderScreen(React.createElement(HomeScreen));
+
+    await press(tree, "Go offline");
+
+    expect(askMock).not.toHaveBeenCalled();
+  });
+
+  test("an ask that REJECTS changes nothing: the rider was re-read, and no error is shown", async () => {
+    getMeMock.mockResolvedValue(makeRiderMe());
+    goOnlineMock.mockResolvedValue({ ok: true });
+    askMock.mockRejectedValueOnce(new Error("native module unavailable"));
+    const { tree } = await renderScreen(React.createElement(HomeScreen));
+
+    await press(tree, "Go online");
+
+    expect(askMock).toHaveBeenCalledTimes(1);
+    expect(getMeMock).toHaveBeenCalledTimes(2);
+    expect(allText(tree)).not.toContain("native module unavailable");
+    expect(allText(tree)).not.toContain("Something went wrong");
+  });
+
+  test("an ask that THROWS before it returns a promise changes nothing either — the press does not fail", async () => {
+    getMeMock.mockResolvedValue(makeRiderMe());
+    goOnlineMock.mockResolvedValue({ ok: true });
+    askMock.mockImplementationOnce(() => {
+      throw new Error("refactored into a sync function");
+    });
+    const { tree } = await renderScreen(React.createElement(HomeScreen));
+
+    await expect(press(tree, "Go online")).resolves.toBeUndefined();
+
+    expect(getMeMock).toHaveBeenCalledTimes(2);
+    expect(allText(tree)).not.toContain("refactored into a sync function");
+  });
+
+  test("a DENIED answer is not Home's business: it neither blocks going online nor is shown", async () => {
+    getMeMock.mockResolvedValue(makeRiderMe());
+    goOnlineMock.mockResolvedValue({ ok: true });
+    askMock.mockResolvedValueOnce({ asked: true, result: "denied" });
+    const { tree } = await renderScreen(React.createElement(HomeScreen));
+
+    await press(tree, "Go online");
+
+    expect(getMeMock).toHaveBeenCalledTimes(2);
+    expect(findControl(tree, "Try again")).toBeUndefined();
+  });
+});
+
+describe("Go online with a location permission missing (the real useDuty)", () => {
+  beforeEach(() => {
+    dutyMock.mockImplementation(realUseDuty);
+  });
+
+  test("a fresh install is sent to the disclosure, and neither Home nor the hook asks for a location permission first", async () => {
+    (getForegroundPermission as jest.Mock).mockResolvedValueOnce("undetermined");
+    (getBackgroundPermission as jest.Mock).mockResolvedValueOnce("undetermined");
+    getMeMock.mockResolvedValue(makeRiderMe());
+    const { tree } = await renderScreen(React.createElement(HomeScreen));
+
+    await press(tree, "Go online");
+
+    expect(mockPush).toHaveBeenCalledTimes(1);
+    expect(mockPush).toHaveBeenCalledWith("/disclosure");
+    expect(requestForegroundPermission).not.toHaveBeenCalled();
+    expect(setDutyMock).not.toHaveBeenCalled();
+    expect(startLocationMock).not.toHaveBeenCalled();
+    expect(askForNotificationsOnce).not.toHaveBeenCalled();
+    expect(findControl(tree, "Go online")).toBeDefined();
+  });
+
+  test("background missing with foreground held: the disclosure again, and still nothing is asked from here", async () => {
+    (getBackgroundPermission as jest.Mock).mockResolvedValueOnce("denied");
+    getMeMock.mockResolvedValue(makeRiderMe());
+    const { tree } = await renderScreen(React.createElement(HomeScreen));
+
+    await press(tree, "Go online");
+
+    expect(mockPush).toHaveBeenCalledWith("/disclosure");
+    expect(requestForegroundPermission).not.toHaveBeenCalled();
+  });
+
+  test("a permission the OS will not ask for again shows the 'turn it on in Settings' sentence on Home — not the disclosure", async () => {
+    (getForegroundPermission as jest.Mock).mockResolvedValueOnce("denied");
+    (isLocationPromptBlocked as jest.Mock).mockResolvedValueOnce(true);
+    getMeMock.mockResolvedValue(makeRiderMe());
+    const { tree } = await renderScreen(React.createElement(HomeScreen));
+
+    await press(tree, "Go online");
+
+    expect(allText(tree)).toContain("Turn it on in Settings");
+    expect(mockPush).not.toHaveBeenCalled();
+    expect(askForNotificationsOnce).not.toHaveBeenCalled();
+  });
+
+  test("with every permission held it goes online, and only then is the notification question asked", async () => {
+    setDutyMock.mockResolvedValue({ isOnline: true });
+    locationActiveMock.mockResolvedValue(false);
+    getMeMock.mockResolvedValue(makeRiderMe());
+    const { tree } = await renderScreen(React.createElement(HomeScreen));
+
+    await press(tree, "Go online");
+
+    expect(mockPush).not.toHaveBeenCalled();
+    expect(setDutyMock).toHaveBeenCalledWith({ online: true, lat: 30.7419, lng: 76.7906 });
+    expect(askForNotificationsOnce).toHaveBeenCalledTimes(1);
+    expect((setDutyMock as jest.Mock).mock.invocationCallOrder[0]).toBeLessThan(
+      (askForNotificationsOnce as jest.Mock).mock.invocationCallOrder[0],
+    );
   });
 });

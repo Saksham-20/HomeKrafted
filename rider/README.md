@@ -25,6 +25,11 @@ copy through the OS share sheet, and a deletion *request*); and a plain
 "your rider account is closed" screen for a deactivated rider. See "R4:
 safety, support, compliance" below.
 
+**R6a adds push** (docs/RIDER-APP.md D7, R6): this phone's FCM token is
+registered with the server, the `offers` Android channel rings, and a tap opens
+the right screen — a fast path on top of the 5-second poll, which stays. Off
+(and harmless) in any build made without a Firebase file. See "Push (R6a)" below.
+
 ## Read first
 
 - `../docs/RIDER-APP.md` — the whole plan. §2.2/§2.3 are the shift and
@@ -75,7 +80,7 @@ npm run lint        # eslint .
 npm test            # jest
 npm run doctor       # npx expo-doctor
 npm run theme        # regenerate src/theme/tokens.generated.ts from client/styles/*.css
-npm run ring         # regenerate assets/audio/offer-ring.wav (scripts/generate-ring-tone.mjs)
+npm run ring         # regenerate assets/audio/offer-ring.wav AND offer_ring.wav (scripts/generate-ring-tone.mjs)
 npm run verify       # typecheck + lint + test, in order
 ```
 
@@ -99,11 +104,22 @@ not the brand token's defaults.
 
 ## The offer ring is generated, never downloaded
 
-`scripts/generate-ring-tone.mjs` synthesises `assets/audio/offer-ring.wav`
-by hand (a plain 16-bit PCM WAV, two tones and a pause) — no stock sound
-file, so there's no licence to have checked. Regenerate with `npm run
-ring` after changing the pattern in that script; never hand-edit the
-`.wav`.
+`scripts/generate-ring-tone.mjs` synthesises the offer ring by hand (a
+plain 16-bit PCM WAV, two tones and a pause) — no stock sound file, so
+there's no licence to have checked. Regenerate with `npm run ring` after
+changing the pattern in that script; never hand-edit the `.wav`.
+
+**It writes the same bytes twice, under two names, and both are needed.**
+`assets/audio/offer-ring.wav` is what the in-app modal plays
+(`src/audio/ring.ts`, through `expo-audio`) and keeps its name.
+`assets/audio/offer_ring.wav` is what an Android notification channel
+plays (`src/push/channel.ts`): the `expo-notifications` config plugin
+copies a `sounds` entry to `res/raw/<same name>` and refuses any name that
+is not `[a-z][a-z0-9_]*`, so listing the hyphenated file makes `expo prebuild`
+throw `Resource name "offer-ring" is not valid` (observed by running the
+plugin's own code, and pinned in `test/pushConfig.spec.ts`). Never point
+`app.json`'s `sounds` at the hyphenated file, and never rename it: the modal
+needs it.
 
 ## Structure
 
@@ -135,22 +151,26 @@ app/
       tickets/new.tsx             R4: category (7, preselectable by ?category=) + message
       tickets/[id].tsx            R4: the thread + reply box
     job/[id].tsx               the pickup→drop stepper — one primary action per `job.status`
-    disclosure.tsx              prominent background-location disclosure (Play policy, before the OS prompt)
-    permissions.tsx             location/notifications/battery-optimisation health check
+    disclosure.tsx              prominent background-location disclosure — the ONE place a location prompt is raised
+                                 (Continue records the acceptance, then asks foreground, then background)
+    permissions.tsx             location/notifications/battery-optimisation health check; location Fix opens the
+                                 disclosure (or Settings), never a prompt
 src/
   account/                  idCard.ts — the QR payload, pure; closed.ts (R4) — isAccountClosed,
                             the one place status/exitedAt are read; shareExport.ts (R4) — the
                             export into React Native's own Share, no native module
   api/                      http.ts (fetch wrapper, single-flight refresh), types.ts
-                            (R1 fields + the "R2 contract" + "R3 contract" + "R4 contract" blocks), auth.ts,
+                            (R1 fields + the "R2 contract" + "R3 contract" + "R4 contract" + "R6a contract" blocks), auth.ts,
                             rider.ts, documents.ts (KYC upload), duty.ts, location.ts, offers.ts,
                             jobs.ts, jobPhotos.ts (proof-photo upload), sos.ts,
                             cash.ts (R5c: getCash/createDeposit/setSettlementMode),
                             earnings.ts (R5c: getEarnings),
                             legal.ts (R4: GET /rider/legal, validated), support.ts (R4: /support/tickets),
-                            dataRights.ts (R4: export, deletion request + cancel)
+                            dataRights.ts (R4: export, deletion request + cancel),
+                            device.ts (R6a: register / unregister this phone's push token)
   audio/                    ring.ts — useOfferRing(active), expo-audio + Vibration; also reused
-                            by Account's notification-sound test (R5c)
+                            by Account's notification-sound test (R5c); pattern.ts (R6a) — the
+                            vibration, shared with the Android notification channel
   auth/                     AuthContext.tsx, phone.ts (loose mobile-number shape check)
   cash/                     ledger.ts (R5c, pure) — cashBarPercent, UTR validation/sanitising,
                             deposit-amount validation, the upi://pay intent builder
@@ -159,7 +179,8 @@ src/
                             OtpInput, SosButton, OfferModal, ProofPhotoButton,
                             Segmented, BalanceBar, SettingsRow/SettingsSection, DepositSheet (R5c),
                             LegalLink (R4)
-  duty/                     useDuty.ts — the go-online/go-offline flow (permissions → disclosure → fix → API);
+  duty/                     useDuty.ts — the go-online/go-offline flow (reads permissions → routes to the disclosure → fix → API;
+                            it never asks for a permission);
                             onDuty.ts (pure) — isOnDuty(me): approved AND online AND no deletion request
   earnings/                 grouping.ts (R5c, pure) — today/week grouping, `now` always a parameter;
                             `toLocalIsoDate` (never `toISOString().slice(0,10)` — see its own doc)
@@ -168,11 +189,15 @@ src/
                             also has pa), index.tsx (useT(), persisted
                             language), format.ts (R4: {name} placeholders — fill())
   legal/                    R4: useRiderLegal (GET /rider/legal, shared), useOpenDocument (open a
-                            document link, remember when it failed so the address can be printed)
+                            document link, remember when it failed so the address can be printed);
+                            publicLinks.ts — the privacy address the sign-in screen links (no session yet)
   jobs/                     steps.ts (primaryActionFor — pure), otp.ts (sanitise/paste — pure),
-                            proofState.ts (AsyncStorage: has a stage already been photographed)
+                            proofState.ts (AsyncStorage: has a stage already been photographed),
+                            queryKey.ts (R6a) — the active-job query key Home, the job screen and a push share
   location/                 task.ts (TaskManager.defineTask, module scope), service.ts
-                            (start/stop + permission calls), pingQueue.ts (pure batch/prune/drop),
+                            (start/stop, permission reads, and the only two location PROMPTS — gated on
+                            disclosure.ts), disclosure.ts (has the rider accepted the disclosure in this
+                            install), pingQueue.ts (pure batch/prune/drop),
                             queueStore.ts (AsyncStorage-backed flush), currentJob.ts
   offers/                   countdown.ts (pure: remaining/expired/progress), useOfferPolling.ts
   onboarding/                validators.ts, steps.ts (step order + resume logic +
@@ -183,6 +208,13 @@ src/
   permissions/               health.ts — location-always/notifications/battery-optimisation reads
   platform/                  env.ts, session.ts (SecureStore), reachability.ts,
                             navigation.ts, reporter.ts, links.ts (R4: dial + open a document link)
+  push/                     R6a — see "Push" below. handlers.ts (pure: the routing table and the
+                            payload parser), apply.ts (refetch / navigate), channel.ts (the `offers`
+                            Android channel), register.ts + record.ts (tell the server about this
+                            phone, at most daily), signOut.ts (hand the token back before the session
+                            goes), foreground.ts (`setNotificationHandler`), startPush.ts +
+                            usePushNotifications.ts (the wiring, mounted in `app/(app)/_layout.tsx`),
+                            askOnce.ts (the notification permission, asked once after the first go-online)
   qr/                       renderQr.ts (R5c) — SVG markup via `qrcode` (pure JS) + react-native-svg's SvgXml
   sos/                       triggerSos.ts — pure send-then-dial-112-on-failure
   support/                  categories.ts (R4) — the seven ticket categories, the subject rule,
@@ -457,6 +489,13 @@ new phone every time so it starts as a new rider):
    week), cash, two deposits, both settlement modes;
 6. SOS with no fix (falls back to the newest ping), duplicate, resolved, and a
    429; a ticket in every one of the seven categories, a reply, the desk's answer;
+6b. **push (R6a):** `PUT /rider/me/device` registers a phone's token (a second `PUT` of it is the
+   same row, refreshed), `POST /rider/me/device/unregister` of a token the rider does not hold is
+   `{ removed: false }` and touches nothing, refused bodies never echo the token, the export lists the
+   device without its token, a second token unregisters as `{ removed: true }`, a deletion request
+   leaves the device alone and deactivation removes it. Only the registry: the run's server has no
+   FCM service account, so no message is ever sent (see `test/pushServerParity.spec.ts` for the
+   payloads);
 7. an expired access token refreshed once for several concurrent requests;
 8. the data export (nothing that is not the rider's), the deletion request
    refused while cash is owed (amount in the sentence), accepted once a
@@ -492,7 +531,7 @@ also runs under plain `npm test`):
 Map under the real session shim), NetInfo (always connected), `react-native`
 (two constants, for `Linking`/`Share`), and the two RN networking globals
 above. Nothing about the server is stubbed. **Not proven here:** anything on a
-device (background location, the camera, notifications, the native modules), the
+device (background location, the camera, notifications and push delivery, the native modules), the
 screens themselves, a real SMS, or a provider key. The sign-in uses the
 server's scoped OTP test bypass, exactly as `docs/TESTING.md` describes.
 
@@ -551,13 +590,136 @@ fails. "already has an account" means the phone was used before (managed mode
 picks a new one every run). A leak report names the table; the database is
 `hk_r4_contract` unless `CONTRACT_DB_NAME` says otherwise.
 
-## Known gap until R6: offers need the app open
+## Push (R6a)
 
-Offer polling is a React Query interval. Android suspends JS timers when
-the app is backgrounded, so while the location foreground service keeps
-sending pings, **new offers are only fetched while the app is on screen**.
-A rider who switches to Google Maps will not hear the next ring until they
-come back. `refetchIntervalInBackground: true` does not change that on a
-device. The fix is an FCM data message (R6) — do not "fix" it by polling
-from the location task, which would turn a 10 s location cadence into an
-API call per fix and still miss offers while stationary.
+**What it is.** The 5-second poll of `GET /rider/offers/current` (D7) is unchanged and is
+never removed. Push is a fast path on top of it: the server sends an FCM message when an offer is
+made (`offer`), when an admin hands a rider a job (`job_assigned`) and when an admin cancels a job
+a rider holds (`job_cancelled`). The message is a notification **and** data, on the `offers`
+channel: with the app closed the system draws it and rings that channel's sound — no headless
+task, which is why it is not a data-only message — and with the app open the same `data` reaches
+`src/push/handlers.ts`. The lock-screen text is written by the server and English only (Hindi and
+Punjabi push text is a known gap, on purpose): no address, name, phone, amount or delivery code.
+
+**Why push at all — the gap it closes.** Offer polling is a React Query interval, and Android
+suspends JS timers when the app is backgrounded, so while the location foreground service keeps
+sending pings, **new offers are fetched only while the app is on screen** (`refetchIntervalInBackground: true` does not change that on a device). A rider who switches to Google Maps would not
+hear the next ring. The fix is the FCM message, not more polling — do not "fix" it by polling from
+the location task, which would turn a 10 s location cadence into an API call per fix and still miss
+offers while stationary. Until a build has the Firebase file and the rider has granted the
+notification permission, this gap is exactly as it was.
+
+**Where the code is** (`src/push/`, all of it under test):
+
+- `handlers.ts` — the whole routing table. `offer` → refetch `offers/current`; `job_assigned` /
+  `job_cancelled` → refetch the active job; anything else, or malformed `data`, → nothing (never a
+  throw). Foreground: an `offer` shows **no banner and plays no sound** (the offer modal already
+  rings through `expo-audio` — two rings is the bug); the two job types show a banner. A tap opens
+  Home for an offer, `job/[id]` for `job_assigned`, Home for `job_cancelled`. `data` is untrusted
+  (Android rebuilds a notification response from intent extras any app can send): every value must
+  be a string and an id is checked against a strict charset before it can be part of a route.
+- `register.ts` — `registerDeviceIfPossible`: signed in as an approved rider, the notification
+  permission **already granted** (it never prompts — Account → Permissions and `askOnce.ts`, once,
+  after the first go-online, are what ask; the latter calls back in here at once on a yes), the `offers` channel created first, then
+  `Notifications.getDevicePushTokenAsync()`, then `PUT /rider/me/device`; the same token for the same
+  rider is not re-sent for 24 hours (the record is per rider, so a phone passed on registers at once).
+  Runs on start, on every return to the foreground and on token rotation.
+- `signOut.ts` — `AuthContext.signOut` hands the token back (`POST /rider/me/device/unregister`)
+  **before** the session is cleared (the request needs the bearer), best effort and bounded to 3 s.
+- `channel.ts`, `foreground.ts`, `apply.ts`, `startPush.ts`, `usePushNotifications.ts`.
+
+**Push is off without a Firebase file, and that is a supported state.** `getDevicePushTokenAsync()`
+rejects in a build made without `google-services.json` (Firebase is not initialised) and in Expo Go;
+the app treats that as "push unavailable": polling carries on, the rider sees nothing, one info-level
+line goes to `platform/reporter.ts` per process. To turn push on for a build:
+
+1. Create a Firebase project, add the Android app `in.homekrafted.rider`, download
+   `google-services.json` (owner task; nothing in the repo can do it).
+2. Give the build the file **without committing it** (`.gitignore` lists it). On EAS: a
+   *file*-type environment variable named `GOOGLE_SERVICES_JSON` — EAS makes a file variable
+   available "as file paths on the build runner" (docs.expo.dev/eas/environment-variables, read
+   2026-09-26); create it in the EAS dashboard or with `eas env:create` (check `--help` for the
+   flags in your CLI version — not verified here). Locally:
+   `GOOGLE_SERVICES_JSON=./google-services.json npx expo prebuild -p android`.
+3. `app.config.js` adds `android.googleServicesFile` from that variable **only when it is set** — a
+   `./google-services.json` hardcoded into `app.json` would break `expo prebuild` for everyone who
+   does not have the file.
+4. The **server** needs its own credential to send: `FCM_SERVICE_ACCOUNT_FILE` (a Firebase service
+   account JSON, outside the git clone). The app does not need it and never sees it.
+
+**The channel is frozen once it exists.** Android lets an app change only a channel's name and
+description after creating it. To change the sound or importance later, create **`offers_v2`** and
+leave `offers` alone; `OFFER_CHANNEL_ID` (`channel.ts`), the server's `OFFERS_CHANNEL_ID`
+(`server/src/rider/rider-push.ts`) and `test/pushChannel.spec.ts` move together in one release.
+`test/pushServerParity.spec.ts` transpiles the server's builders and runs what they emit through
+the app's parser, so a renamed `data` key on either side fails the build.
+
+**What is not verified here (no device, no emulator, no FCM in the environment where this was
+built):** that a phone with no notification permission is left alone, a real token registers, the
+channel rings with the bundled sound, a closed app is rung, a tap opens the right screen (cold start
+included), an `offer` in the foreground plays no second ring, and a job push in the foreground shows
+a banner. Those are device checks for the person who has one.
+
+**Known gaps.** The notification permission is asked once, after the rider's first successful go-online
+(`askOnce.ts`; see "What the rider is told, and why"). A rider who dismisses that dialog without choosing,
+or who denies it, is not asked again there — Account → Permissions is the way back. The channel's name and
+description in Android's system settings are English. No small-icon artwork exists (`assets/*.png` are still the Expo scaffold's — gap 3 above),
+so `app.json` sets only the tint (`colors.pine`) and no `icon`.
+
+## What the rider is told, and why
+
+Written after the Google Play review in `docs/RIDER-PLAY-LISTING.md` (§4.3, §5, §10) found the app's own
+words and permission flow disagreeing with the product and with Play's prominent-disclosure rule. Every
+sentence below is pinned by a spec named next to it.
+
+- **The disclosure says what the product does, and no more** (`disclosure.*` in `i18n/strings.ts`;
+  `test/disclosureCopy.spec.ts`, `test/disclosureScreen.spec.tsx`). It collects precise location **in the
+  background — when the app is closed or the screen is off —** while online or on a delivery, never offline;
+  it is used to offer deliveries near the rider, to send their latest position on an SOS, and so staff can see
+  one delivery's route; only staff who dispatch and handle safety alerts see it — **not buyers, not kitchens**;
+  the saved trail is deleted after 30 days (`PING_RETENTION_DAYS`, read from the server file by the spec);
+  it stops when the rider goes offline. **"Buyers can see your ETA" is gone** — no buyer surface shows an ETA or a
+  rider's position — from the disclosure and from the `app.json` OS permission strings, which say the same
+  things now. The arrival check is not claimed as background use (it is one foreground read at the Arrived tap).
+  **Hindi and Punjabi are unreviewed by a native speaker**, as are `status.underReviewBody` and `data.copyBody`
+  (flagged in a comment above each in `strings.ts`).
+- **No location prompt before the disclosure, on any path** (`test/locationPromptGuard.spec.ts`,
+  `test/goOnlineDisclosure.spec.tsx`, `test/permissionsScreen.spec.tsx`). `useDuty.goOnline()` only **reads**
+  the permissions; if either is missing it returns `needs_disclosure` and Home opens `/disclosure`. Account →
+  Permissions → Location → Fix opens the same screen. The disclosure's **Continue** records the acceptance
+  (`location/disclosure.ts`, AsyncStorage `hkr_location_disclosure_v1`, `{accepted, at}`, per install) and then
+  asks foreground, then background; **Not now** and the back gesture ask and record nothing. Underneath, the
+  two functions that reach the OS (`requestForegroundPermission`, `requestBackgroundPermission` in
+  `location/service.ts`) **refuse without a recorded acceptance**, and a structural spec fails the build if any
+  other file names them, calls `Location.request*`, or uses `PermissionsAndroid`. The disclosure is shown
+  **whenever a permission is missing**, not once ever (a revoked "Allow all the time", or a declined prompt,
+  sees it again before the OS asks again); when everything is granted no prompt can appear and nothing routes
+  there. Where the OS will not show the prompt any more (denied for good — `canAskAgain === false`) a disclosure
+  would lead nowhere, so Go online shows the "turn it on in Settings" sentence and Fix opens Settings.
+  **Bump the `_v1`** of the storage key when the disclosure's meaning changes.
+- **Notifications are asked once, after the first successful Go online** (`push/askOnce.ts`,
+  `test/notificationAsk.spec.ts`, `test/home.spec.tsx`). Only while the permission is still undetermined; the
+  "asked" stamp (`hkr_notification_asked_v1`) is written before the OS dialog; never awaited by Home, never
+  throws, never on a refused or `needs_disclosure` press; no explanatory screen. A yes registers the phone for
+  push at once (`registerDeviceIfPossible`). Account → Permissions still works for anybody who said no.
+- **No approval-time promise** (`status.underReviewBody`): the recruitment page's rule
+  (`client/lib/rider-legal/recruitment.ts`). The screen says the result will be here when the rider comes back,
+  which is true (`app/(onboarding)/status.tsx`).
+- **The sign-in screen links the Privacy Policy** (`legal/publicLinks.ts`, `test/loginPrivacyLink.spec.tsx`).
+  `GET /rider/legal` needs a session, so the address is the API's origin + the server's `/rider/privacy`
+  (the spec reads the path out of `server/src/rider/legal-versions.ts`); a build whose API is not on public
+  https draws no link. **The page itself is a 404 on production today** (Play doc §2.3) until the web is deployed.
+- **The data-copy paragraph** (`data.copyBody`) matches the export and the web privacy policy §7: *when* each
+  pickup and drop-off photo was taken — no place, the server records none — plus the phones registered for
+  notifications (app version, when last seen), with the notification tokens named as left out.
+- **`SYSTEM_ALERT_WINDOW` is blocked in `app.json`; `WRITE_EXTERNAL_STORAGE` is not** (`test/manifestPermissions.spec.ts`).
+  `expo prebuild` on a scratch copy changed exactly one line — the main manifest's `SYSTEM_ALERT_WINDOW` became
+  `tools:node="remove"`. `WRITE_EXTERNAL_STORAGE` is required by `expo-image-picker`'s camera path below Android 10
+  and the app installs from Android 7, so blocking it would break every photo on an older phone. **Not verified:**
+  the merged manifest of a real build (needs Gradle) — check `SYSTEM_ALERT_WINDOW` is absent from the release AAB.
+
+**Not verified here (no device, no emulator):** that the disclosure precedes both OS dialogs on a real phone; what
+Android 11+ does when the background choice is requested (a Settings page, not a dialog) and what `canAskAgain`
+reports for it; that the notification dialog appears on Android 13+ after the first go-online and that a yes then
+registers a token; that the four-section disclosure reads comfortably on a small phone without scrolling past
+Continue (the footer is docked, so the buttons stay visible).

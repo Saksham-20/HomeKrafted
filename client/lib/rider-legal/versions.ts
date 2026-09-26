@@ -15,6 +15,6 @@
  * format is `YYYY-MM-DD.N` — the date it took effect, then a counter for a
  * second change on the same day.
  */
-export const RIDER_AGREEMENT_VERSION = "2026-09-25.1";
-export const RIDER_PRIVACY_VERSION = "2026-09-25.1";
-export const RIDER_LEGAL_EFFECTIVE_DATE = "2026-09-25";
+export const RIDER_AGREEMENT_VERSION = "2026-09-26.1";
+export const RIDER_PRIVACY_VERSION = "2026-09-26.1";
+export const RIDER_LEGAL_EFFECTIVE_DATE = "2026-09-26";

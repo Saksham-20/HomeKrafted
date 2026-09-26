@@ -50,6 +50,8 @@ describe("route scanner", () => {
         "GET /rider/me/export",
         "POST /rider/me/deletion-request",
         "POST /rider/me/deletion-request/cancel",
+        "PUT /rider/me/device",
+        "POST /rider/me/device/unregister",
       ]),
     );
   });

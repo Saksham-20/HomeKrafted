@@ -11,13 +11,17 @@
  *
  * **Signing out always signs out locally.** `POST /auth/logout` can fail
  * (no signal, a 500, a token already revoked) and the local clear must
- * not wait on it — see `api/auth.ts#logoutSession`.
+ * not wait on it — see `api/auth.ts#logoutSession`. The one thing that runs
+ * *before* it is handing the push token back (R6a), because that request
+ * needs the session `logoutSession` is about to end; it is bounded, so a bad
+ * connection still signs out promptly.
  */
 import { createContext, useCallback, useContext, useMemo, useState } from "react";
 
 import type { AuthResult } from "@/api/auth";
 import { logoutSession, persist } from "@/api/auth";
 import { getSessionUser, type SessionUser } from "@/platform/session";
+import { unregisterThisDevice } from "@/push/signOut";
 
 export interface AuthValue {
   user: SessionUser | undefined;
@@ -43,6 +47,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const signOut = useCallback(async () => {
+    // FIRST, while the bearer token still exists: hand this phone's push token back so the next
+    // person to use it is not sent this rider's offers. Best effort and bounded (a few seconds),
+    // never throws — see `push/signOut.ts`. Reordering these two makes it an anonymous request.
+    await unregisterThisDevice();
     await logoutSession();
     setSessionUser(null);
   }, []);

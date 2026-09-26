@@ -21,6 +21,10 @@ const SERVICE = stripComments(readFileSync(join(RIDER_DIR, 'rider-export.service
  *  - `deliveryOtp` — the buyer's proof of delivery.
  *  - `pickup*` — a home cook's home address (M36b).
  *  - `line1`/`line2`/`recipientName`/`instructions` — a buyer's door (D13).
+ *  - `token` — a push registration token (R6a): whoever holds one can send to
+ *    the rider's phone, so the export says *that* a device is registered and
+ *    never the credential. The plural (`tokens`) is a different word and is how
+ *    the file's own sentence about it is written.
  * Whole-word, case-sensitive: the rider's own `homeLine1` is a different
  * identifier and is theirs to have.
  */
@@ -36,6 +40,9 @@ const NEVER_READ = [
   'line2',
   'recipientName',
   'instructions',
+  'token',
+  'pushToken',
+  'fcmToken',
 ];
 
 const offenders = (source: string, names: string[]) =>
@@ -47,7 +54,7 @@ describe('rider-export.mapper.ts — the mapper cannot read what the export must
   });
 
   it('still reads the rider’s own fields — a canary against the file being emptied out', () => {
-    for (const own of ['aadhaarLast4', 'emergencyPhone', 'bankAccountNumber', 'mobile', 'pickupArea', 'dropArea']) {
+    for (const own of ['aadhaarLast4', 'emergencyPhone', 'bankAccountNumber', 'mobile', 'pickupArea', 'dropArea', 'registeredAt', 'appVersion']) {
       expect(MAPPER).toMatch(new RegExp(`\\b${own}\\b`));
     }
   });
@@ -72,6 +79,13 @@ describe('rider-export.service.ts — the queries never fetch what the export mu
   it('summarises the ping trail with an aggregate scoped to the rider and never lists the points — the app shares the whole document as one string, which a month of pings would overflow', () => {
     expect(SERVICE).toMatch(/riderLocationPing\.aggregate\(\{\s*where:\s*\{\s*riderId:\s*rider\.id\s*\}/);
     expect(SERVICE).not.toMatch(/riderLocationPing\.findMany/);
+  });
+
+  it('reads a registered device’s platform, version and two dates and never its registration token (R6a)', () => {
+    const devices = SERVICE.match(/riderDevice\.findMany\(\{[\s\S]*?\n\s{6}\}\)/)?.[0] ?? '';
+    expect(devices).toMatch(/where:\s*\{\s*riderId:\s*rider\.id\s*\}/);
+    expect(devices).toMatch(/select:\s*\{\s*platform:\s*true,\s*appVersion:\s*true,\s*createdAt:\s*true,\s*lastSeenAt:\s*true\s*\}/);
+    expect(devices).not.toMatch(/\btoken\b/);
   });
 
   it('reads a proof photo’s fact and never its file: `url` is not selected (a buyer’s door is not the rider’s to keep)', () => {
@@ -131,9 +145,9 @@ describe('mapRiderExport — behaviour', () => {
     lastLat: 30.7333,
     lastLng: 76.7794,
     lastLocationAt: at,
-    agreementVersion: '2026-09-25.1',
+    agreementVersion: '2026-09-26.1',
     agreementAcceptedAt: at,
-    privacyVersion: '2026-09-25.1',
+    privacyVersion: '2026-09-26.1',
     privacyAcceptedAt: at,
     locationConsentAt: at,
     bgvConsentAt: at,
@@ -196,6 +210,19 @@ describe('mapRiderExport — behaviour', () => {
     ],
     sosEvents: [{ id: 's1', status: 'resolved', createdAt: at, lat: 30.7196, lng: 76.7601, note: 'ADMIN-NOTE-SECRET' }],
     supportTickets: [{ id: 't1', subject: 'Payout', category: 'payout', status: 'open', createdAt: at }],
+    // A registered phone — plus the registration token and ids a careless mapper would copy through it.
+    devices: [
+      {
+        platform: 'android',
+        appVersion: '1.4.2',
+        registeredAt: new Date('2026-09-20T08:00:00.000Z'),
+        lastSeenAt: at,
+        token: 'dQ3w-PUSH-TOKEN-SECRET-0123456789:APA91b',
+        fcmToken: 'FCM-TOKEN-SECRET',
+        id: 'device-id-SECRET',
+        riderId: 'rider-SECRET',
+      },
+    ],
   } as unknown as RiderExportInput;
 
   const result = mapRiderExport(input);
@@ -215,6 +242,7 @@ describe('mapRiderExport — behaviour', () => {
       'payouts',
       'sosEvents',
       'supportTickets',
+      'devices',
       'notIncluded',
     ]);
   });
@@ -232,13 +260,17 @@ describe('mapRiderExport — behaviour', () => {
       'user-SECRET',
       '999988887777',
       'PROOF-URL-SECRET',
+      'PUSH-TOKEN-SECRET',
+      'FCM-TOKEN-SECRET',
+      'device-id-SECRET',
+      'rider-SECRET',
     ]) {
       expect(text).not.toContain(secret);
     }
   });
 
   it('never has a key for any of them either', () => {
-    for (const key of ['storageKey', 'deliveryOtp', 'line1', 'recipientName', 'pickupAddressLine1', 'createdById', 'decidedById', 'passwordHash', 'aadhaarNumber', 'url', 'uploadedById', 'riderId']) {
+    for (const key of ['storageKey', 'deliveryOtp', 'line1', 'recipientName', 'pickupAddressLine1', 'createdById', 'decidedById', 'passwordHash', 'aadhaarNumber', 'url', 'uploadedById', 'riderId', 'token', 'fcmToken', 'pushToken']) {
       expect(text).not.toContain(`"${key}"`);
     }
   });
@@ -285,11 +317,34 @@ describe('mapRiderExport — behaviour', () => {
   });
 
   it('says inside the file what it does not contain, and how to ask for it', () => {
-    expect(result.notIncluded).toHaveLength(4);
+    expect(result.notIncluded).toHaveLength(5);
     const said = result.notIncluded.join(' ');
     expect(said).toMatch(/identity and licence/);
     expect(said).toMatch(/location history/);
     expect(said).toMatch(/support/);
+  });
+
+  it('lists the registered devices by platform, app version and the two dates — and says in the file that the tokens are left out on purpose (R6a)', () => {
+    expect(result.devices).toEqual([
+      { platform: 'android', appVersion: '1.4.2', registeredAt: '2026-09-20T08:00:00.000Z', lastSeenAt: at.toISOString() },
+    ]);
+    expect(Object.keys(result.devices[0])).toEqual(['platform', 'appVersion', 'registeredAt', 'lastSeenAt']);
+    const line = result.notIncluded.find((sentence) => /notification tokens/.test(sentence));
+    expect(line).toBeDefined();
+    expect(line).toMatch(/not copied into this file/);
+  });
+
+  it('a rider with no registered device gets an empty list, not a missing section', () => {
+    const none = mapRiderExport({ ...input, devices: [] } as unknown as RiderExportInput);
+    expect(none.devices).toEqual([]);
+  });
+
+  it('writes a device with no reported app version as null, never a missing key', () => {
+    const noVersion = mapRiderExport({
+      ...input,
+      devices: [{ platform: 'android', appVersion: null, registeredAt: at, lastSeenAt: at }],
+    } as unknown as RiderExportInput);
+    expect(noVersion.devices[0].appVersion).toBeNull();
   });
 
   it('carries the Aadhaar as its last four digits and nothing longer', () => {

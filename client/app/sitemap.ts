@@ -50,10 +50,11 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       changeFrequency: "yearly" as const,
       priority: doc.path === "/refunds" || doc.path === "/cancellation-returns" ? 0.4 : 0.3,
     })),
-    // The rider recruitment page and the two rider documents (R4). Indexable
-    // on purpose, and not from `POLICY_DOCS`: those two are our own drafts
-    // pending legal review, kept out of the client's registry (and so out of
-    // the footer) — Play's listing still needs public URLs for them.
+    // The rider recruitment page, the two rider documents (R4) and the
+    // account-deletion page (R6a). Indexable on purpose, and not from
+    // `POLICY_DOCS`: those are our own drafts pending legal review, kept out
+    // of the client's registry (and so out of the footer) — Play's listing
+    // still needs public URLs for them, and for the deletion page.
     ...RIDER_PUBLIC_PATHS.map((path) => ({
       url: absoluteUrl(path),
       lastModified: now,

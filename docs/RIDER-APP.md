@@ -39,6 +39,10 @@ constant in code.
 | D16 | **A zone is a named set of H3 cells at resolution 7**, not a circle (owner asked after reading about Uber's H3, 2026-09-25) | The grid tiles the tricity with no gaps and no overlap, membership is a pure function of a coordinate (no distance query), and neighbours are addressable — which is what makes "one cell outside the zone" a rankable state instead of a cliff. §3a is the whole design. |
 | D17 | **H3 stays on the server.** `h3-js` may not enter `client/lib`, `mobile/` or `rider/` | It is a 464 KB Emscripten build with no tree-shaking — importing one function ships all of it. The apps send `lat`/`lng` and the server answers with a **zone name**; nothing on a phone needs to know what a cell is. |
 | D18 | **Hexagons order and route supply. They never decide whether somebody may order** | M12's "location is never a gate" and M36's `servicedPincodePrefixes` rule, arriving by a third door. A buyer outside every zone still sees the whole catalogue; what they lose is fleet delivery, and the screen says so. |
+| D19 | **FCM HTTP v1 over `fetch`, signed with `jose` — not `firebase-admin`** (R6a) | One POST and one OAuth exchange do not need a ~30 MB dependency tree; `jose` is already here (M27). The seam is `FcmClient`, which tests replace. **Never exercised against real Google** — `server/scripts/verify-fcm.mjs <token>` is the first proof, and it needs a service account. |
+| D20 | **A push is a notification *and* data, not data-only** (R6a; the D7 sketch said data message) | A data-only message cannot ring an app Android has killed without a headless task. The hybrid is displayed by the system on the `offers` channel with the channel's own sound, and the same data reaches the app's handler in the foreground. `ttl` is the seconds left on the offer, so a stale ring never arrives. |
+| D21 | **A lock screen is a public surface** (R6a) | A push carries the job number, an id or a time — never an address, a name, a phone, an amount or a code. A structural spec fails the build if the builders read those fields. Title and body are English only (a wrong Punjabi sentence on a lock screen is worse than an English one). |
+| D22 | **Rider push is a third notification path, and preferences do not apply** (R6a — confirm or overturn) | It is an operational alert about live work, not a message a person opts out of by category; a rider who has switched off "account" email must still learn that a delivery was assigned. `docs/NOTIFICATIONS.md` §3. |
 
 ---
 
@@ -452,7 +456,7 @@ action per screen, high contrast, works in Hindi/Punjabi.
 | **R3** | Cash ledger, cash limit gating, UTR deposits + admin verify, settlement mode, weekly payout generation with deduction, admin pay | R2 |
 | **R4** ✅ | SOS, support tickets for riders, account deletion/data export requests, gig-worker CSV export, legal pages (`/rider/terms`, `/rider/privacy` on the website — Play needs public URLs). **Built 2026-09-25** (server, web, app, both contract harnesses; not deployed) — §10 "R4 — as built" | R1 |
 | **R5** | Rider app: auth, onboarding, home/duty with background location, offers, job flow with camera, cash, earnings, account/settings, help/SOS, i18n (en/hi/pa) | R1–R4 APIs |
-| **R6** | FCM ring + heads-up channel, call masking, Razorpay UPI deposit, admin web screens polish, Play Store: listing, data-safety form, background-location declaration video, internal → closed testing (Play requires 12 testers × 14 days for new personal accounts) | R5 |
+| **R6** | **R6a built 2026-09-26** (push tokens, the FCM sender, three triggers, the app's channel and registration, the Play Store pack, and the honest-words pass it forced — §10 "R6a — as built"); **R6b open** (call masking, the Razorpay UPI deposit, the Firebase project and a real-device proof, the Play submission). Original scope: FCM ring + heads-up channel, call masking, Razorpay UPI deposit, admin web screens polish, Play Store: listing, data-safety form, background-location declaration video, internal → closed testing (Play requires 12 testers × 14 days for new personal accounts) | R5 |
 | **R7** ✅ | **H3 zones (§3a) — built 2026-09-26, `RIDER_ZONES_H3` off, not deployed:** `DeliveryZoneCell`, cell columns, `latLngToCell` membership + `gridDisk` spillover ranking, the derive-from-circles migration behind `RIDER_ZONES_H3`, the admin cell editor, demand buckets on pings and jobs | R2 (schedulable any time after R4; **before** any heatmap or surge work) |
 | **W1** | Website: quick delivery for food at checkout (zone check against kitchen + buyer), COD at checkout with a per-order cap, live rider status on order page, seller handover photo in portal | R6 |
 
@@ -1314,3 +1318,68 @@ estimate assumed circles that do not overlap) — and the tricity is ~149 cells,
 screen for `rider.spilloverRings`; a cell-level heatmap or surge (the demand column is
 written, nothing reads it); deleting the circle code path (only once the flag has been on
 and boring). `GET /rider/zones` (the app's list) is unchanged.
+
+### R6a — as built (2026-09-26)
+
+Push for riders, the honest-words pass a Play Store review forced, and the Play Store paperwork.
+Committed, **not deployed**; one additive migration, `20260926180000_rider_devices` (`RiderDevice`; nothing
+backfilled). Verified on a clean checkout of HEAD plus the commit: server unit 126 suites / 1,382 tests, the full server e2e
+63 suites / 1,034 tests, client jest 114 suites / 1,879 tests, rider jest 51 suites / 743 tests (`npm run verify`), the admin contract harness 127 tests and the rider
+contract harness 85 tests against the real built server, drift check clean, `next build`.
+**Real FCM, a real phone and Android's notification dialogs were never exercised** — there is no device,
+emulator, Firebase project or service account here. `rider/README.md` "Push (R6a)" says so.
+
+**Push.** `PUT /rider/me/device` registers a token, `POST /rider/me/device/unregister` removes it (a POST
+because some clients drop a `DELETE` body); a token held by another rider moves to the caller, a rider holds
+at most five (the sixth evicts the oldest `lastSeenAt`). Three triggers, all `void` after the commit, all
+swallowing every failure: **`offer`** (`DispatchService.offerNext`), **`job_assigned`** (an admin reassign —
+the only way work reaches a rider while `RIDER_DISPATCH_ENABLED` is off) and **`job_cancelled`** (an admin
+cancel of a job a rider is carrying). A device row is deleted **only on an answer that names the token**
+(`UNREGISTERED`, or a 400 whose field violation is `message.token`) — a bare 404 also looks like a wrong
+project id, and treating it as a dead token would wipe every registration on a misconfigured box. A stale
+push is skipped (an offer already answered or past `expiresAt`; an assignment or cancellation whose job no
+longer belongs to that rider). No `FCM_SERVICE_ACCOUNT_FILE` = a logged `[PUSH STUB …]` and the 5-second poll
+carries on; a broken file is one ERROR at boot, then the stub.
+
+**The app.** The `offers` Android channel (importance MAX, the bundled ring), token registration once the
+rider is approved and the notification permission is already granted, a per-rider 24-hour de-dupe, re-register
+on token rotation, unregister on sign-out (bounded to 3 s, before the session is cleared), a payload router
+that treats `data` as untrusted, and foreground behaviour (an `offer` shows nothing and plays nothing — the
+modal already rings; the two job types show a banner). Polling is never removed. **Android raw-resource names
+allow only `a-z 0-9 _`**, so the channel's ring is `offer_ring.wav` (a second, byte-identical output of
+`npm run ring`); `offer-ring.wav` still drives the in-app modal. **A channel's sound and importance are frozen
+once created** — to change either, create `offers_v2`. `rider/app.config.js` adds `googleServicesFile` only
+when `GOOGLE_SERVICES_JSON` is set, so a missing file cannot break `expo prebuild`.
+
+**What the Play review found, and what was done about it** (`docs/RIDER-PLAY-LISTING.md`, §10):
+- The disclosure and the OS permission strings said **"buyers can see your ETA"**. No buyer surface shows an ETA
+  or a position. Removed everywhere; the disclosure now says what is collected, when, what for, and **who sees
+  it** (staff who dispatch and handle safety alerts — not buyers, not kitchens).
+- **No location prompt can precede the disclosure, on any path.** `goOnline()` only reads permissions; the
+  disclosure's Continue records acceptance and then asks foreground, then background; the Permissions "Fix"
+  button opens the disclosure; `requestForegroundPermission`/`requestBackgroundPermission` refuse to reach the OS
+  until an acceptance is on record, and a structural spec fails the build if anything else names them.
+- **The notification permission is asked once**, after the first successful Go online, never blocking it.
+- **The privacy draft claimed things the product does not do:** the location "recorded with proof photos" (the
+  server records none — `DeliveryProof.lat/lng` exist and are never written), location used "to show buyers the
+  status", consent withdrawable "at any time" with no control for it. Rewritten; the push token and Firebase are
+  now disclosed. Both legal versions were **bumped to `2026-09-26.1`** (effective 2026-09-26): nobody has accepted
+  either, so no re-consent is owed, but the rule is to bump when the wording moves.
+- **`/rider/delete-account`** now exists — Google requires a web page where a user can ask for deletion. It states
+  no timeline, no retention period and no identity check, because none is decided. **Nothing erases anything yet**
+  (`deactivate` deletes and anonymises nothing; no runbook executes the promise in privacy §7 and agreement §12) —
+  counsel's and the owner's call, and the Play form's "deletion available" is true of the *request* only.
+- The under-review screen promised "a couple of days" (the recruitment rule forbids an approval-time promise); the
+  data-export copy repeated the false "where each photo was taken". Both reworded. A privacy link now sits on the
+  login screen. `SYSTEM_ALERT_WINDOW` is blocked; **`WRITE_EXTERNAL_STORAGE` is deliberately not** —
+  `expo-image-picker` requires it to open the camera on Android 9 and below, and every proof photo uses the camera.
+
+**Not built, or open:** an admin reassigning a held job **away** from a rider sends that rider no push (they lose
+it silently until the app refetches; a `job_removed` type needs server, app and privacy-text changes); a ringing
+offer withdrawn by an admin action is cleared by the poll, not pushed; push text is English only; the Hindi and
+Punjabi strings this pass wrote are **unreviewed by a native speaker**; a foreground `job_assigned` rings the
+offer ring because every push rides the `offers` channel; the notification permission is asked nowhere but the
+first Go online and Account → Permissions; call masking (vendor not chosen) and the Razorpay UPI deposit (another
+session has uncommitted edits in `payments/`) are R6b. **Play blockers only the owner can clear:** reviewer access
+without SMS (three options in the Play doc §7 — an owner decision), a real store icon (the file is Expo scaffold
+art), the developer account and name, the Firebase project, signing keys, the lawyer's review, a working SMS.

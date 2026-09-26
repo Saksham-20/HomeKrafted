@@ -30,6 +30,12 @@
  *  - **A closed account** never renders this screen's controls: it hands
  *    back to the status screen and stops the location service, which a
  *    deactivation on the server does not stop on the phone.
+ *
+ * Going online is where two permission questions are handled, in this order and
+ * never in this file's own words: a missing location permission sends the rider to
+ * the disclosure (`needs_disclosure` → `/disclosure`, whose Continue is the only thing that
+ * asks — `useDuty` reads permissions and never requests them), and the first SUCCESSFUL
+ * go-online asks for notifications once (`askForNotificationsOnce`, fire-and-forget).
  */
 import { useCallback, useEffect, useState } from "react";
 import { ActivityIndicator, StyleSheet, View } from "react-native";
@@ -44,12 +50,14 @@ import { useDuty } from "@/duty/useDuty";
 import { useCurrentOffer } from "@/offers/useOfferPolling";
 import { acceptOffer, declineOffer } from "@/api/offers";
 import { getActiveJob } from "@/api/jobs";
+import { ACTIVE_JOB_QUERY_KEY } from "@/jobs/queryKey";
 import { getZones } from "@/api/rider";
 import { ApiError } from "@/api/http";
 import { formatCurrency } from "@/format";
 import { flushQueue } from "@/location/queueStore";
 import { stopBackgroundLocation } from "@/location/service";
 import { useKeepRiderMeFresh } from "@/onboarding/useKeepRiderMeFresh";
+import { askForNotificationsOnce } from "@/push/askOnce";
 import { Button, MIN_TAP } from "@/components/Button";
 import { Notice } from "@/components/Notice";
 import { OfferModal } from "@/components/OfferModal";
@@ -125,7 +133,7 @@ function HomeContent({ me, onMeStale }: { me: RiderMe; onMeStale: () => void }) 
   const [dutyError, setDutyError] = useState<string | null>(null);
 
   const activeJobQuery = useQuery({
-    queryKey: ["rider", "jobs", "active"],
+    queryKey: ACTIVE_JOB_QUERY_KEY,
     queryFn: getActiveJob,
     refetchInterval: 15_000,
   });
@@ -153,6 +161,13 @@ function HomeContent({ me, onMeStale }: { me: RiderMe; onMeStale: () => void }) 
     const outcome = await duty.goOnline();
     if (outcome.ok) {
       onMeStale();
+      // The notification question, asked once ever and only while it is still open. Not awaited
+      // and never allowed to throw: going online is done and does not depend on the answer.
+      try {
+        void askForNotificationsOnce().catch(() => undefined);
+      } catch {
+        // Not even a synchronous failure may reach the rider (`test/home.spec.tsx`).
+      }
       return;
     }
     if (outcome.reason === "needs_disclosure") {

@@ -623,6 +623,8 @@ admin screens for all of it.
 | `RIDER_KYC_DIR` | Where a rider's Aadhaar/DL/PAN photos land — a directory nginx never serves. Production **must** point this outside the git clone (same reasoning as `UPLOAD_DIR`); the dev default `./.private/rider-kyc` sits inside the clone for convenience only. Default in production: `/var/lib/homekrafted/private/rider-kyc`. |
 | `RIDER_DISPATCH_ENABLED` | Master switch for the 5s offer tick (D6). `false` (the default) = the dispatcher never runs and no rider is ever offered a job — `POST /admin/deliveries` (manual despatch) still works regardless, so a job can be created and hand-assigned (`POST /admin/deliveries/:id/reassign`) before this is ever turned on. |
 | `RIDER_ZONES_H3` | R7. Which geometry **decides** a dispatch zone. Strict `true`; unset or anything else = the D5 circles, byte for byte as before. `true` = the res-7 cells painted on `/admin/zones`. The cell columns are written and the two answers compared **whichever way it is set**. Flip it in the order in "R7 ships with"; unsetting it is the way back. The `rider.spilloverRings` setting (a `PlatformSetting` row, default 1, clamped 0–3, 0 = the hard edge) is read only when this is on. |
+| `FCM_SERVICE_ACCOUNT_FILE` | R6a. A **path** to a Firebase service-account JSON (`client_email`, `private_key`, `project_id`) — outside the git clone, `chmod 600`, never the JSON itself in an env var. Unset = the push sender is a logged stub (`[PUSH STUB …]`) — a supported state; riders still get offers by the 5-second poll. Set but unreadable/not JSON/missing a field = **one ERROR at boot, then the stub**; it never blocks boot or dispatch. |
+| `THROTTLE_RIDER_DEVICE_LIMIT` | `PUT /rider/me/device` + `POST /rider/me/device/unregister`, per **hour**, per rider, one shared budget. Default `30`. |
 | `THROTTLE_SOS_LIMIT` | `POST /rider/sos` presses per **minute**, per rider. Default `5`. |
 | `THROTTLE_RIDER_EXPORT_LIMIT` | `GET /rider/me/export` per **hour**, per rider. Default `3`. |
 | `THROTTLE_RIDER_DELETION_LIMIT` | `POST /rider/me/deletion-request` and `…/cancel` **share one budget**, per **hour**, per rider. Default `6`. Every ask that is not already standing tells every `riders` admin, so asking and cancelling in a loop would be a way to page the team. |
@@ -794,6 +796,31 @@ onboard and approve at least one rider → confirm they can go online
    pentagon within two rings of any tricity cell. Re-run it if a zone is ever created outside
    the tricity; H3's pentagons are far from India, but that is a claim, not a guarantee.
 5. **No new third-party host, no new key.** The editor is an SVG plot; nothing loads a map tile.
+
+#### R6a ships with — the checklist (push, and the Play pack)
+
+1. **The migration** — `20260926180000_rider_devices`. Additive: one table (`RiderDevice`), a unique index on
+   `token`, an index on `riderId`, one foreign key to `Rider` with `ON DELETE CASCADE`; nothing backfilled. It needs
+   the owner's go-ahead **in the turn it ships** and a fresh backup first (`scripts/backup-db.sh`), then the lineage
+   check from "Featured ranking migration" and the R4/R7 checklists' question about which rider tables production
+   has (`RiderDevice` has a foreign key to `Rider`). **Migrate before the API restarts:** the new code reads and
+   deletes from `RiderDevice` on sign-out, deactivate and every offer.
+2. **Push is off until a Firebase project exists.** Create the project, enable the Firebase Cloud Messaging API,
+   create a service account with the "Firebase Cloud Messaging API Admin" role (or the narrowest role that can send),
+   download its key, put it **outside the clone** (`/var/lib/homekrafted/private/fcm-service-account.json`, mode 600,
+   owned by the API's user), set `FCM_SERVICE_ACCOUNT_FILE`, restart, then run
+   `node scripts/verify-fcm.mjs <a real device token>` — the first and only proof the sender works against Google
+   (nothing here has ever spoken to it). Never print the file.
+3. **The app needs `google-services.json`** for the same project, supplied to EAS as a **file secret** named
+   `GOOGLE_SERVICES_JSON` (`rider/README.md`; which `eas` command creates it is UNVERIFIED — check `eas env:create
+   --help`). Without it `getDevicePushTokenAsync` rejects, the app says nothing and polls as before.
+4. **Bump nothing by hand for the legal drafts:** both versions are `2026-09-26.1` in `client/lib/rider-legal/versions.ts`
+   and `server/src/rider/legal-versions.ts` (a parity spec holds them). Nobody has accepted either, so no re-consent is owed.
+5. **The Play pack is a document, not a submission** — `docs/RIDER-PLAY-LISTING.md`. Its §10.1 lists what blocks a
+   submission; the ones that are not code are the owner's: reviewer access without SMS, a real store icon, the
+   developer account and name, the Firebase project, signing keys, the lawyer's review, and a working SMS provider.
+6. **`/rider/delete-account` and `/rider/privacy` are 404 on production until the web deploys**, and the Data safety
+   form's deletion URL must be a page that answers. Deploy the web before entering it.
 
 #### Runbook — an SOS
 

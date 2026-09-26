@@ -2162,6 +2162,44 @@ Fleet screen, every step above.
   again.
 - **A rejected payout blocks re-cutting its exact period.**
 
+### R6a — push, the location disclosure, and the deletion page (2026-09-26)
+
+**Nothing below has been run on a phone.** Push needs a Firebase project, a service account on the box and a
+`google-services.json` in the build; none exists yet.
+
+*Server, no phone.* With no `FCM_SERVICE_ACCOUNT_FILE`: dispatch an offer, assign a delivery and cancel one a rider
+holds — the API log shows one `[PUSH STUB …]` line each (a token is shown as `…` and its last six characters, never in
+full) and the rider still gets the offer by the 5-second poll. `GET /rider/me/export` lists `devices` (platform, app
+version, when registered, when last seen) and **no token anywhere**. Signing out unregisters the phone.
+
+*With a service account and a real device* (`node scripts/verify-fcm.mjs <token>` first):
+1. A build without `google-services.json`: no crash, no toast; offers still arrive by polling.
+2. A build with it, notification permission granted: the token registers (a `RiderDevice` row appears).
+3. **App closed:** an offer rings with the bundled ring on the "Delivery offers" channel; a manual assignment and
+   a cancel of a held job show a notification. Tapping opens the right screen (an offer → home, an assignment →
+   that job, a cancel → home). The lock screen shows **no address, name, phone or amount**.
+4. **App in the foreground:** an offer gives **one** ring (the modal's), not two; the two job types show a banner.
+5. Sign out: the phone stops being pushed to, and the next rider on it registers immediately.
+6. Airplane mode at launch; a rotated token; an expired offer whose push arrives late (it should not).
+
+*The location disclosure (Android 13+ and 11).* A fresh install, an approved rider, tap **Go online**: the
+disclosure appears **before any** OS dialog. Continue → the foreground dialog → the background one ("Allow all the
+time"). "Not now" and the back gesture ask nothing. Choose "While using the app" only and the disclosure returns.
+Deny twice: Go online says to turn it on in Settings and **Account → App permissions → Fix** opens Settings. The
+disclosure says who sees the location (staff who dispatch and handle safety alerts — not buyers, not kitchens) and
+**no longer says "buyers can see your ETA"**. The notification dialog appears **once**, after the first successful
+Go online, and never again. On Android 9 or below a document photo must still open the camera. The sign-in screen
+has a "Read the Privacy Policy" link. The under-review screen no longer says "a couple of days". Hindi and Punjabi
+text written in this pass is **unreviewed by a native speaker**.
+
+*Web.* `/rider/delete-account` (no login, ordinary shopper chrome): six numbered sections — ask in the app
+(Account → Your data → Delete my account), ask without the app (an email link), what to settle first (a delivery in
+progress, cash owed, an account in credit, a deposit being checked, a payout waiting), what happens next, what we
+keep, questions and complaints. It shows **no version line and no "not published yet" banner**, states no timeline
+and no retention period other than the 30-day location trail, and `/rider/privacy` §7 links to it; `/sitemap` lists it
+under "Ride with Homekrafted". `/rider/privacy` now discloses the notification token and Firebase, says buyers and
+kitchens do not see the location, and no longer says the location is recorded with proof photos.
+
 ## Checkout, the basket and where you are (2026-09-16)
 
 `/cart` sends you to `/checkout`. The basket is the first section there

@@ -23,8 +23,10 @@ import { ApiError } from "@/api/http";
 import { looksLikeIndianMobile } from "@/auth/phone";
 import { useAuth } from "@/auth/AuthContext";
 import { useT } from "@/i18n";
+import { publicPrivacyUrl } from "@/legal/publicLinks";
 import { Button } from "@/components/Button";
 import { Field } from "@/components/Field";
+import { LegalLink } from "@/components/LegalLink";
 import { Notice } from "@/components/Notice";
 import { Text } from "@/components/Text";
 import { colors, space } from "@/theme";
@@ -41,6 +43,9 @@ export default function Login() {
   const [busy, setBusy] = useState(false);
 
   const ready = looksLikeIndianMobile(phone);
+  // Where the number is first typed, the privacy policy is one tap away (Play asks for it in the
+  // app at this point). Built from the API's origin — the rider legal read needs a session.
+  const privacyUrl = publicPrivacyUrl();
 
   async function sendCode() {
     setBusy(true);
@@ -149,6 +154,8 @@ export default function Login() {
             </Button>
           </>
         )}
+
+        {privacyUrl ? <LegalLink label={t("consents.readPrivacy")} url={privacyUrl} variant="ghost" /> : null}
       </ScrollView>
     </KeyboardAvoidingView>
   );

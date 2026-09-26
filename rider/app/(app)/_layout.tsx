@@ -1,5 +1,7 @@
 import { Stack } from "expo-router";
 
+import { usePushNotifications } from "@/push/usePushNotifications";
+
 /**
  * R5b: replaces the single "you're approved" screen with the real shell.
  * `(tabs)` is its own nested navigator (Home/Earnings/Cash/Account); this
@@ -10,6 +12,11 @@ import { Stack } from "expo-router";
  * tap away to and lose their place.
  */
 export default function AppLayout() {
+  // R6a: register this phone for pushes, and act on one that arrives or is tapped. Mounted here
+  // because this layout is what an approved, signed-in rider is inside for the whole session;
+  // the polling in `offers/useOfferPolling.ts` is untouched and remains the source of truth.
+  usePushNotifications();
+
   return (
     <Stack screenOptions={{ headerShown: false }}>
       <Stack.Screen name="(tabs)" />

@@ -15,11 +15,14 @@ import { Platform } from "react-native";
 import * as IntentLauncher from "expo-intent-launcher";
 import * as Notifications from "expo-notifications";
 
-import { getForegroundPermission, getBackgroundPermission, requestBackgroundPermission, requestForegroundPermission, type PermissionState } from "@/location/service";
+import { getForegroundPermission, getBackgroundPermission, type PermissionState } from "@/location/service";
+import { ensureOfferChannel } from "@/push/channel";
 
 export type { PermissionState } from "@/location/service";
 
-export { getForegroundPermission, getBackgroundPermission, requestForegroundPermission, requestBackgroundPermission };
+// Reads only. The location PROMPTS are not re-exported from here: only the disclosure screen may
+// raise one (`@/location/service#requestForegroundPermission`, `test/locationPromptGuard.spec.ts`).
+export { getForegroundPermission, getBackgroundPermission };
 
 /** Both permissions this app calls "location always" — background alone isn't requestable without foreground first, but this app's own definition of "healthy" needs both granted. */
 export async function getLocationAlwaysState(): Promise<PermissionState> {
@@ -40,7 +43,25 @@ export async function getNotificationPermission(): Promise<PermissionState> {
   return toState(status);
 }
 
+/**
+ * The one function that asks for the notification permission. Two callers, both in response to
+ * something the rider did: Account → App permissions → Notifications → Fix, and
+ * `askForNotificationsOnce` (`@/push/askOnce`), which asks once after the rider's first successful
+ * Go online. Nothing in the rest of `src/push/` prompts, and no effect does.
+ *
+ * **The `offers` channel is created first.** On Android 13+ the system notification prompt "will
+ * not appear until at least one notification channel is created" (`expo-notifications` docs), so
+ * asking with no channel is a request that can silently do nothing — and the channel is needed by
+ * the time push registers anyway (`push/channel.ts`). A channel that cannot be created is not a
+ * reason to refuse to ask: the request goes ahead and the failure is left to the registration
+ * path, which reports it.
+ */
 export async function requestNotificationPermission(): Promise<PermissionState> {
+  try {
+    await ensureOfferChannel();
+  } catch {
+    // See above.
+  }
   const { status } = await Notifications.requestPermissionsAsync();
   return toState(status);
 }

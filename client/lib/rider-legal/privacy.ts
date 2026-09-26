@@ -40,17 +40,67 @@
  * - **Section 7 says what the downloadable copy holds and what it does not, and
  *   that is the export's own field list.** `GET /rider/me/export`
  *   (`server/src/rider/rider-export.mapper.ts`) carries the profile, consents,
- *   document statuses, deliveries (area labels only), when and where each
- *   proof photo was taken, cash entries, deposits, payouts, SOS alerts with
- *   the position each carried, tickets, the last position the app saw and a
- *   *summary* of the location trail; it leaves out the trail itself, the KYC
- *   photographs, the proof photographs and everybody else's details, and says
- *   so inside the file (`notIncluded`). The policy must not promise more than
- *   that or hide part of it, so `rider-legal.spec.ts` reads the mapper and
- *   fails the build when a section is added or an exclusion changes without
- *   this text changing with it. The trail and the KYC photographs are
- *   described as available on request through support because the export
- *   itself tells the rider to ask support for them.
+ *   document statuses, deliveries (area labels only), when each proof photo
+ *   was taken, cash entries, deposits, payouts, SOS alerts with the position
+ *   each carried, tickets, the phones registered for notifications (platform,
+ *   app version, when registered and last seen — never the token), the last
+ *   position the app saw and a *summary* of the location trail; it leaves out
+ *   the trail itself, the KYC photographs, the proof photographs, the
+ *   notification tokens and everybody else's details, and says so inside the
+ *   file (`notIncluded`). The policy must not promise more than that or hide
+ *   part of it, so `rider-legal.spec.ts` reads the mapper and fails the build
+ *   when a section is added or an exclusion changes without this text changing
+ *   with it. The trail and the KYC photographs are described as available on
+ *   request through support because the export itself tells the rider to ask
+ *   support for them.
+ * - **No position is recorded with a delivery photo, so none is claimed.** The
+ *   draft once said the location was "recorded with" a proof photo and that the
+ *   copy shows "when and where" each was taken. `RiderJobsService#pickupPhoto`,
+ *   `#dropPhoto` and `#failedPhoto` create the `DeliveryProof` row with no
+ *   lat/lng (the columns exist and stay empty), and the delivery record keeps
+ *   the *time* the rider arrived (`arrivedPickupAt`, `arrivedDropAt`), not a
+ *   place. The words are "when", never "where".
+ * - **Section 2 says what location is used for, and that is what the code does
+ *   with it, nothing more.** Dispatch ranks eligible online riders by distance
+ *   from the pickup and by delivery area (`dispatch.ts`, `DispatchService`);
+ *   `arrivedPickup`/`arrivedDrop` compare the position sent at the Arrived tap
+ *   with the address; an SOS is stored with the position the app sent, else the
+ *   newest ping under fifteen minutes old (`sos.ts#coordsForNewSos`); and an
+ *   admin holding `riders` can read the pings of one delivery
+ *   (`AdminDeliveriesService`, newest 200). Buyers see a first name, a status
+ *   and the delivery code (`mapDeliveryForBuyer`); kitchens a first name, a
+ *   status and a vehicle type (`mapDeliveryForSeller`) — no position. "To show
+ *   buyers the status of their order" was listed as a use of location and
+ *   nothing derives an order's status from it, so it is gone. Do not add a use
+ *   the code does not make (an ETA is the standing example — none exists).
+ * - **The notification token is described because R6a stores one, and only as
+ *   far as the code goes.** `RiderDevice` (`server/src/rider/rider-device.*`)
+ *   holds one row per phone: the token, the platform, the app version and when
+ *   it was last seen. It is registered only with the notification permission
+ *   granted (`rider/src/push/register.ts`), sent only delivery-offer,
+ *   assignment and cancellation pushes (`rider-push.ts` — a job number, an
+ *   offer or job id and a time, never an address, a name, a phone number, an
+ *   amount or the delivery code; a structural spec scans it), returned by no
+ *   route, left out of the export, and removed on sign-out (best effort,
+ *   `signOut.ts`), when an admin deactivates the rider (`AdminRidersService`),
+ *   or when FCM answers that it is dead (`RiderPushService`). A *deletion
+ *   request* alone keeps it, on purpose (cancelling the request must not
+ *   silently stop the notifications), which is why §6 says "until your
+ *   engagement with us ends" and not "when you ask us to delete". Firebase's
+ *   own installation identifier and app-version collection are Google's, read
+ *   off Google's Firebase data-disclosure page (`docs/RIDER-PLAY-LISTING.md`
+ *   §3); the sentence about them is conditional on the build shipping
+ *   `google-services.json`, as the feature is.
+ * - **Withdrawing a consent is a request to support, and the text says the app
+ *   has no button for it.** What stops location collection at once is going
+ *   offline (`stopBackgroundLocation`; the server drops pings from a rider who
+ *   is not online), except mid-delivery, when the server refuses to let a rider
+ *   go offline.
+ * - **The encryption-at-rest sentence stays unsaid.** Nothing here can verify
+ *   the database or the disk is encrypted, so §9 says "encrypted connections"
+ *   (the production build's transport) and nothing about storage.
+ * - **The account-deletion page is `/rider/delete-account`
+ *   (`delete-account.ts`), and §7 links to it** through `{{deleteAccountLink}}`.
  * - **"We do not collect" is a statement about the app's manifest.**
  *   `rider/app.json` blocks audio recording and gallery access and asks for
  *   no contacts, SMS or call-log permission; that is what the sentence
@@ -89,13 +139,14 @@ export const RIDER_PRIVACY: RiderLegalDoc = {
     ),
     p("What the app collects while you ride:"),
     ul(
-      "Your precise location, only while you are online or on a delivery. The app shows a notification while it is using your location, and it stops when you go offline. We use it to offer you nearby orders, to check that you have arrived, and to show buyers the status of their order.",
-      "Delivery records: the orders you were offered, accepted, declined or completed, with times, where you arrived, and the photos you took at pickup and drop-off.",
+      "Your precise location, only while you are online or on a delivery. The app shows a notification while it is using your location, and it stops when you go offline. We use it to decide which deliveries to offer you, based on how near you are to the pickup and which delivery area you are in; to check that you are at the kitchen or at the drop-off address when you tap Arrived; to attach your position to an SOS alert; and so that a member of our team can see the route of a delivery if something goes wrong. Buyers and kitchens do not see your location.",
+      "Delivery records: the orders you were offered, accepted, declined or completed, with times, including when you arrived at the kitchen and at the drop-off address, and the photos you took at pickup and drop-off.",
       "Whether the delivery code was entered correctly, and how many attempts it took.",
       "Cash and money records: cash you collected, deposits you made, deductions, payouts and adjustments.",
-      "Support and safety records: help tickets you raise, and any SOS alert you send, with the location the app had at that moment.",
+      "Support and safety records: help tickets you raise, and any SOS alert you send, with your position: the one the app sends with the alert or, if it has none, your most recent position if that is recent.",
       "Basic technical information that comes with every request from your phone to our servers, such as your IP address, the app version and the type of phone.",
       "Your consents: which version of the agreement and of this policy you accepted, and when, and when you gave your location and verification consents.",
+      "If you allow notifications, a notification token for each phone you use the app on, with the app version and when the phone was last seen. The token is a code that lets us send that phone a notification, and we use it only to send you delivery offers, and alerts when a delivery is assigned to you or cancelled. Google’s Firebase Cloud Messaging delivers these notifications, so Google handles the token and each notification on its way to your phone. A notification never shows a pickup or drop-off address, anyone’s name, a phone number or an amount: only the delivery’s reference number, or how long an offer is open. The token is not shown to anyone.",
     ),
     p(
       "What we do not collect: your call logs, your contacts, your text messages, audio recordings or your photo gallery. Photos come only from the camera, taken inside the app.",
@@ -105,6 +156,7 @@ export const RIDER_PRIVACY: RiderLegalDoc = {
     ul(
       "to check who you are and whether you can ride, and to keep checking that your documents are valid;",
       "to offer you deliveries, match them to nearby riders and let you complete them;",
+      "to send you notifications about delivery offers, and about deliveries assigned to you or cancelled;",
       "to show kitchens and buyers who is handling an order and how it is going;",
       "to pay you, and to record and settle the cash you collect;",
       "to keep riders, buyers and kitchens safe, to handle SOS alerts and support requests, and to look into fraud and misuse;",
@@ -118,7 +170,7 @@ export const RIDER_PRIVACY: RiderLegalDoc = {
       "We use your data with your consent, which you give in the app before you start. Your location and the verification of your identity and documents each have their own consent, separate from the agreement and from this policy. We may also use data without consent where the DPDP Act allows it, for example to meet a legal obligation, or to respond to a medical emergency or a threat to someone’s life or safety.",
     ),
     p(
-      "You can withdraw a consent at any time, by using support in the app or by writing to {{supportEmail}}. If you withdraw a consent we need in order to run the service, for example your location while you are online, we may not be able to offer you deliveries. Withdrawing a consent does not undo what we did while it was in place.",
+      "You can withdraw a consent at any time. The app has no button for it: ask through support in the app, or write to {{supportEmail}}. Going offline in the app stops your location being collected straight away, unless you are in the middle of a delivery. If you withdraw a consent we need in order to run the service, for example your location while you are online, we may not be able to offer you deliveries. Withdrawing a consent does not undo what we did while it was in place.",
     ),
 
     h2("5. Who sees your data"),
@@ -126,9 +178,11 @@ export const RIDER_PRIVACY: RiderLegalDoc = {
       "Buyers see your first name and the status of their order.",
       "Kitchens see your first name when you come to collect an order.",
       "Homekrafted staff who need it for their work, such as rider verification, support and payouts, can see your details and documents. Your documents are stored privately, and every time a staff member opens one, that is recorded.",
+      "Homekrafted staff who dispatch orders and handle safety alerts can see your location: the route of a delivery, and the position that comes with an SOS alert. Buyers and kitchens cannot see it.",
       "The government’s registration portal for gig and platform workers receives the details it requires when you join and when you leave.",
       "Payment providers and banks receive what they need to pay you. If we arrange insurance for riders, the insurer receives what it needs to do so.",
       "Companies that help us run the service, such as hosting, messaging and SMS providers, who may use your data only to do that job for us.",
+      "Google, whose Firebase Cloud Messaging service delivers our notifications to your phone. To do that it handles your notification token and the notifications themselves. Firebase also creates its own identifier for the app on your phone and collects the app version and technical details about the phone, which Google describes on its Firebase pages.",
       "Courts, regulators and the police, when the law requires us to share it.",
     ),
     p("We do not sell your personal data."),
@@ -136,7 +190,8 @@ export const RIDER_PRIVACY: RiderLegalDoc = {
     h2("6. How long we keep it"),
     ul(
       "The trail of location points the app records while you are online or on a delivery: for 30 days, and then it is deleted automatically.",
-      "Delivery proof photos, and the location recorded with them: for as long as we need them to run deliveries, to keep riders and buyers safe, and to look into a complaint or a dispute.",
+      "Delivery proof photos: for as long as we need them to run deliveries, to keep riders and buyers safe, and to look into a complaint or a dispute.",
+      "The notification token for each of your phones: until you sign out of the app on that phone, until your engagement with us ends, or until Google tells us the token no longer works. If your phone cannot reach us when you sign out, the token stays until one of the other two happens.",
       "Identity and verification documents and your account details: for as long as you ride with us, and afterwards for the period the law requires us to keep them.",
       "Everything else, such as delivery, cash, payout and support records, and the location an SOS alert carried: for as long as we need it for the purposes in this policy and as the law requires.",
     ),
@@ -149,16 +204,16 @@ export const RIDER_PRIVACY: RiderLegalDoc = {
     ul(
       "know what personal data we hold about you and how it is used. You can download a copy of your data in the app, which the next two paragraphs describe, or ask us for it;",
       "have data that is wrong or out of date corrected. You can change many details in the app, or ask us;",
-      "ask us to erase your data. You can ask us to close your account in the app, and a member of our team handles the request. We will erase what we are not required to keep, once any cash, delivery, payout or deposit that is still open has been settled;",
+      "ask us to erase your data. You can ask us to close your account in the app, or without the app on our “{{deleteAccountLink}}” page, and a member of our team handles the request. We will erase what we are not required to keep, once any cash, delivery, payout or deposit that is still open has been settled;",
       "withdraw a consent you gave;",
       "nominate another person to exercise these rights for you if you die or are unable to act for yourself;",
       "have your grievance heard, as the next section explains.",
     ),
     p(
-      "The copy you can download in the app holds your profile, your consents, the status of each document you uploaded, your deliveries (with the areas only, never a buyer’s or a kitchen’s address), when and where each pickup and drop-off photo was taken, your cash entries, deposits and payouts, your SOS alerts with the position the app had when you sent each one, your support tickets, the last position the app saw, and a summary of your location trail: how many points we hold, and from when to when.",
+      "The copy you can download in the app holds your profile, your consents, the status of each document you uploaded, your deliveries (with the areas only, never a buyer’s or a kitchen’s address), when each pickup and drop-off photo was taken, your cash entries, deposits and payouts, your SOS alerts with the position the app had when you sent each one, your support tickets, the phones registered for notifications (with the app version each runs and when each was last seen), the last position the app saw, and a summary of your location trail: how many points we hold, and from when to when.",
     ),
     p(
-      "The copy does not hold the location trail itself, or the photographs of yourself and your documents that you uploaded for verification. Both are available on request: ask through support in the app, or write to {{supportEmail}}. It also leaves out the photos you took at pickup and drop-off, and the names, contact details and addresses of the buyers and kitchens you delivered for, because that is their information as well as yours.",
+      "The copy does not hold the location trail itself, or the photographs of yourself and your documents that you uploaded for verification. Both are available on request: ask through support in the app, or write to {{supportEmail}}. It also leaves out the photos you took at pickup and drop-off, and the names, contact details and addresses of the buyers and kitchens you delivered for, because that is their information as well as yours. The notification tokens for your phones are left out too, because a token works like a password for sending to that phone.",
     ),
     p(
       "Some records cannot be erased on request because the law requires us to keep them. We will tell you which ones, and why. To use any of these rights, use support in the app or write to {{supportEmail}}.",

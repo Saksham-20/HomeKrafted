@@ -4,21 +4,29 @@
  * (`(tabs)/account.tsx`) and shown implicitly on the way to going online
  * (the disclosure screen covers the location half specifically).
  *
+ * **"Location — always" → Fix never asks for anything itself.** It opens the disclosure
+ * (`/disclosure`), whose Continue is the only thing that raises a location prompt — this
+ * button used to request foreground and background directly, which put the OS dialog in
+ * front of a rider who had never been told what the location is for (Play requires the
+ * disclosure before the prompt; docs/RIDER-PLAY-LISTING.md §4.3). When the OS will not show
+ * the prompt any more (denied twice, "don't ask again") a disclosure would lead nowhere, so
+ * Fix opens the phone's Settings instead, as the notifications row does. The state is re-read
+ * when this screen regains focus, which is how the row shows what the rider did over there.
+ *
  * Battery optimisation has no readable status on this platform — see
  * `src/permissions/health.ts`'s own doc — so that row always offers the
  * "Turn off" button rather than a computed on/off state.
  */
 import { useCallback, useEffect, useState } from "react";
 import { Linking, StyleSheet, View } from "react-native";
-import { useFocusEffect } from "expo-router";
+import { router, useFocusEffect } from "expo-router";
 
 import { useT, type StringKey } from "@/i18n";
+import { isLocationPromptBlocked } from "@/location/service";
 import {
   getLocationAlwaysState,
   getNotificationPermission,
   openBatteryOptimizationSettings,
-  requestBackgroundPermission,
-  requestForegroundPermission,
   requestNotificationPermission,
   type PermissionState,
 } from "@/permissions/health";
@@ -44,9 +52,13 @@ export default function PermissionsScreen() {
   useFocusEffect(reload);
 
   async function fixLocation() {
-    await requestForegroundPermission();
-    await requestBackgroundPermission();
-    reload();
+    // No prompt from here: the disclosure comes first, and its Continue asks. Where the OS will
+    // not ask again, Settings is the only way through.
+    if (await isLocationPromptBlocked()) {
+      void Linking.openSettings();
+      return;
+    }
+    router.push("/disclosure");
   }
 
   async function fixNotifications() {

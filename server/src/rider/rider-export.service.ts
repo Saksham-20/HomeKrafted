@@ -11,7 +11,9 @@ import { PING_RETENTION_DAYS } from './location-retention.service';
  * rider, as one JSON document: their profile, consents, deliveries, cash,
  * payouts, alerts, tickets and — since round 3 — their **location** (last
  * known position, a summary of the ping trail still held, the position on each
- * alert and each proof) and their delivery-code attempt counts. What it
+ * alert and each proof) and their delivery-code attempt counts, and — since R6a —
+ * the phones registered for push (platform, app version, when registered and last
+ * seen; never the registration token). What it
  * cannot hold is named inside the file (`notIncluded` in the mapper): the KYC
  * photographs, the buyers' and kitchens' photos and details, and the ping
  * trail itself, which is only summarised.
@@ -39,7 +41,7 @@ export class RiderExportService {
     const rider = await this.riders.resolveRider(user);
     const generatedAt = new Date();
 
-    const [account, zone, jobs, proofs, pingSpan, cashEntries, deposits, payouts, sosEvents, tickets] = await Promise.all([
+    const [account, zone, jobs, proofs, pingSpan, cashEntries, deposits, payouts, sosEvents, tickets, devices] = await Promise.all([
       this.prisma.user.findUnique({ where: { id: user.userId }, select: { phone: true } }),
       rider.homeZoneId
         ? this.prisma.deliveryZone.findUnique({ where: { id: rider.homeZoneId }, select: { name: true } })
@@ -126,6 +128,13 @@ export class RiderExportService {
         orderBy: { createdAt: 'desc' },
         select: { id: true, subject: true, category: true, status: true, createdAt: true },
       }),
+      // The phones registered for push (R6a): which and when — **never the registration token**,
+      // which is a way to send to that phone and not the rider's to keep. It is not selected.
+      this.prisma.riderDevice.findMany({
+        where: { riderId: rider.id },
+        orderBy: { createdAt: 'asc' },
+        select: { platform: true, appVersion: true, createdAt: true, lastSeenAt: true },
+      }),
     ]);
 
     return mapRiderExport({
@@ -168,6 +177,12 @@ export class RiderExportService {
       payouts,
       sosEvents,
       supportTickets: tickets.map((ticket) => ({ ...ticket, status: ticketStatusToFrontend(ticket.status) })),
+      devices: devices.map((device) => ({
+        platform: device.platform,
+        appVersion: device.appVersion,
+        registeredAt: device.createdAt,
+        lastSeenAt: device.lastSeenAt,
+      })),
     });
   }
 }

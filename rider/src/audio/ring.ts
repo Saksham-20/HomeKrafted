@@ -15,18 +15,18 @@ import { useEffect } from "react";
 import { Vibration } from "react-native";
 import { useAudioPlayer } from "expo-audio";
 
+import { OFFER_VIBRATION_PATTERN } from "./pattern";
+
 // `require` is how Metro resolves a bundled binary asset; there is no
 // static-import form for a non-JS file.
 const RING_ASSET = require("../../assets/audio/offer-ring.wav") as number;
 
 /**
- * Mirrors the WAV's own beep–beep–pause shape (two 240ms tones 140ms
- * apart, then a pause) so the phone's vibration motor pulses in time with
- * what's audible, rather than buzzing continuously underneath it. Index 0
- * is the initial delay (none); `Vibration.vibrate(pattern, true)` repeats
- * the whole pattern from index 1 onward.
+ * The vibration is `OFFER_VIBRATION_PATTERN` (`./pattern.ts`), shared with the
+ * Android notification channel so the two feel alike. `Vibration.vibrate(
+ * pattern, true)` repeats the whole pattern from index 1 onward.
  */
-const VIBRATION_PATTERN = [0, 240, 140, 240, 520];
+const VIBRATION_PATTERN = [...OFFER_VIBRATION_PATTERN];
 
 export function useOfferRing(active: boolean): void {
   const player = useAudioPlayer(RING_ASSET);

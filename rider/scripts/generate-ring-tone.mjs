@@ -15,7 +15,19 @@
  * `player.loop = true`) — recognisable as "something wants your
  * attention" without being a copy of anyone else's notification sound.
  *
- * Regenerate after changing anything below:
+ * **It writes the same bytes twice, under two names, and both are needed
+ * (R6a).** `offer-ring.wav` is what the in-app modal plays through
+ * `expo-audio` (`src/audio/ring.ts`), and it keeps its name. `offer_ring.wav`
+ * is what the Android notification channel plays
+ * (`src/push/channel.ts`): the `expo-notifications` config plugin copies a
+ * sound into `res/raw/<same name>` and refuses any name that is not
+ * `[a-z][a-z0-9_]*` — the hyphen in `offer-ring` makes `expo prebuild` throw
+ * "Resource name "offer-ring" is not valid" — and an Android raw resource
+ * cannot have a hyphen in its name anyway. `test/pushConfig.spec.ts` runs the
+ * plugin's own code over the underscore file and pins that the two are one
+ * sound.
+ *
+ * Regenerate after changing anything below (both files, always together):
  *   node scripts/generate-ring-tone.mjs
  */
 import { writeFileSync, mkdirSync } from "node:fs";
@@ -23,7 +35,9 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
-const OUT_PATH = join(__dirname, "..", "assets", "audio", "offer-ring.wav");
+const AUDIO_DIR = join(__dirname, "..", "assets", "audio");
+/** The in-app modal's file (`expo-audio`), and the underscore twin the Android notification channel needs. */
+const OUT_PATHS = [join(AUDIO_DIR, "offer-ring.wav"), join(AUDIO_DIR, "offer_ring.wav")];
 
 const SAMPLE_RATE = 22050; // small file; a phone speaker gets nothing from more.
 const BEEP_HZ = 880; // A5 — cuts through road noise without being shrill.
@@ -94,6 +108,9 @@ function writeWav(samples) {
   return buffer;
 }
 
-mkdirSync(dirname(OUT_PATH), { recursive: true });
-writeFileSync(OUT_PATH, writeWav(samples));
-console.log(`Wrote ${OUT_PATH} (${(samples.length / SAMPLE_RATE).toFixed(2)}s, ${samples.length * 2} bytes of audio data)`);
+mkdirSync(AUDIO_DIR, { recursive: true });
+const wav = writeWav(samples);
+for (const path of OUT_PATHS) {
+  writeFileSync(path, wav);
+  console.log(`Wrote ${path} (${(samples.length / SAMPLE_RATE).toFixed(2)}s, ${samples.length * 2} bytes of audio data)`);
+}

@@ -4,7 +4,7 @@ What goes out, to whom, on which channel, and from which line of code
 (2026-09-04). Keep it in step when you add a trigger: a message nobody
 can find the source of is a message nobody can turn off.
 
-Two entirely different paths, and the difference matters.
+Three entirely different paths, and the difference matters (the third, added in R6a, is a rider's phone).
 
 ---
 
@@ -99,10 +99,32 @@ Each is sent after the decision commits and never throws into the admin's action
   (`rider/delivery-order-reconcile.service.ts` → `OrderNotificationsService#notifyBuyerOfStatus`), so it
   has no row of its own above.
 - **Nobody is told** when a rider submits an application, submits a deposit or raises a support ticket, when
-  a payout is cut `pending`, or when a delivery is offered (the app polls every 5 seconds). An admin finds
+  a payout is cut `pending`. (A delivery *offered*, *assigned* or *cancelled* now reaches a rider's phone — §3 — and the app still polls every 5 seconds.) An admin finds
   applications and deposits in the dashboard's queue counts (`attention.ridersUnderReview`,
   `riderDepositsPending`, and `sosOpen`, which need the `analytics` scope) and support tickets in
   `/admin/support` — where a `safety_accident` ticket is a routing tag, not an alert; SOS is the alert.
+
+---
+
+## 3. Push to a rider's phone — preferences do not apply (R6a)
+
+A rider's phone is told about **live work** directly, through `RiderPushService` (FCM HTTP v1), to each device the
+rider has registered (`RiderDevice`). It bypasses `NotificationPreference` on purpose: it is an operational alert, not
+a message a person opts out of by category — a rider who has switched off "account" email must still learn that a
+delivery was assigned to them (**owner decision D22 — confirm or overturn**). It writes **no** inbox row. Without
+`FCM_SERVICE_ACCOUNT_FILE` it is a logged `[PUSH STUB …]` and nothing is sent. Every send is `void`, after the
+commit, and swallows its own failure; a stale push (an offer already answered or expired, a job no longer that
+rider's) is skipped. **A lock screen is a public surface**: only the job number, an id or a time — never an address,
+name, phone, amount or code. English only.
+
+| When | To | Code | Notes |
+|---|---|---|---|
+| **A rider is offered a delivery** — "New delivery offer", `ttl` = seconds left on the offer | the offered rider's devices | `rider/dispatch.service.ts` (`offerNext`) → `rider/rider-push.service.ts#notifyOffer` | Off the flag `RIDER_DISPATCH_ENABLED` like the offer itself |
+| **An admin assigns a job to a named rider** — "A delivery was assigned to you" | that rider's devices | `admin/riders/deliveries.service.ts#reassign` → `#notifyAssigned` | The only way work reaches a rider while dispatch is off |
+| **An admin cancels a job a rider is carrying** (accepted, at pickup, picked up, at drop) — "Delivery cancelled" | that rider's devices | `admin/riders/deliveries.service.ts#cancel` → `#notifyCancelled` | None for a job nobody holds |
+
+**Not pushed, known:** an admin reassigning a held job *away* from a rider (they lose it silently until the app
+refetches); a ringing offer withdrawn by an admin action (the poll clears it).
 
 ---
 

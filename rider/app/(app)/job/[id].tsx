@@ -21,6 +21,7 @@ import { ApiError } from "@/api/http";
 import { getCurrentFix } from "@/location/service";
 import { setCurrentJobId } from "@/location/currentJob";
 import { hasProofTaken, clearProofState } from "@/jobs/proofState";
+import { ACTIVE_JOB_QUERY_KEY } from "@/jobs/queryKey";
 import { primaryActionFor } from "@/jobs/steps";
 import { EMPTY_OTP, isCompleteOtp, joinOtp } from "@/jobs/otp";
 import { formatCurrency } from "@/format";
@@ -51,7 +52,7 @@ export default function JobScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   useKeepAwake();
 
-  const query = useQuery({ queryKey: ["rider", "jobs", "active"], queryFn: getActiveJob });
+  const query = useQuery({ queryKey: ACTIVE_JOB_QUERY_KEY, queryFn: getActiveJob });
 
   if (query.isLoading) return null;
 
@@ -112,7 +113,7 @@ function JobStepper({ job, onRefetch }: { job: ActiveDeliveryJob; onRefetch: () 
   }, [job.id]);
 
   async function refetchJob() {
-    await queryClient.invalidateQueries({ queryKey: ["rider", "jobs", "active"] });
+    await queryClient.invalidateQueries({ queryKey: ACTIVE_JOB_QUERY_KEY });
     onRefetch();
   }
 

@@ -1,7 +1,8 @@
 /**
- * The rider legal documents and the three public routes around them
- * (2026-09-25): the Rider Agreement, the Rider Privacy Policy and the
- * "Ride with Homekrafted" recruitment page.
+ * The rider legal documents and the public routes around them (2026-09-25):
+ * the Rider Agreement, the Rider Privacy Policy, the "Ride with Homekrafted"
+ * recruitment page and — since R6a — the "Delete your Homekrafted Rider
+ * account" page Google Play requires (`delete-account.ts`).
  *
  * **This is not exported from `lib/policies/index.ts`, and must not be.**
  * That registry is the client's sixteen reviewed documents and it feeds the
@@ -11,13 +12,17 @@
  */
 import { RIDER_AGREEMENT } from "./agreement";
 import { RIDER_PRIVACY } from "./privacy";
-import type { RiderLegalDoc, RiderLegalSlug } from "./types";
+import { RIDER_DELETE_ACCOUNT } from "./delete-account";
+import { RIDER_DELETE_ACCOUNT_PATH } from "./types";
+import type { RiderLegalDoc, RiderLegalSlug, RiderPage } from "./types";
 
 export { RIDER_AGREEMENT } from "./agreement";
 export { RIDER_PRIVACY } from "./privacy";
+export { RIDER_DELETE_ACCOUNT } from "./delete-account";
 export { RIDE_WITH_US } from "./recruitment";
 export type { RideWithUsContent, RideStep } from "./recruitment";
-export type { RiderLegalDoc, RiderLegalSlug } from "./types";
+export type { RiderInfoPage, RiderLegalDoc, RiderLegalSlug, RiderPage } from "./types";
+export { RIDER_DELETE_ACCOUNT_PATH, RIDER_PRIVACY_PATH } from "./types";
 export {
   RIDER_AGREEMENT_VERSION,
   RIDER_LEGAL_EFFECTIVE_DATE,
@@ -37,11 +42,16 @@ export const RIDER_HOME_PATH = "/rider";
 
 /**
  * Every public rider route — what the crawler sitemap lists and what the
- * spec checks `robots.ts` leaves open. The recruitment page first.
+ * spec checks `robots.ts` leaves open. The recruitment page first, then the
+ * two documents, then the account-deletion page (R6a: Google Play requires a
+ * public web page where a user can ask for their account to be deleted; it is
+ * **not** a third document — nothing on it is accepted — so it is not in
+ * `RIDER_LEGAL_DOCS`).
  */
 export const RIDER_PUBLIC_PATHS: readonly string[] = [
   RIDER_HOME_PATH,
   ...RIDER_LEGAL_DOCS.map((doc) => doc.path),
+  RIDER_DELETE_ACCOUNT_PATH,
 ];
 
 /**
@@ -53,6 +63,7 @@ export const RIDER_SITEMAP_GROUP: { title: string; links: readonly { label: stri
   links: [
     { label: "Become a delivery rider", href: RIDER_HOME_PATH },
     ...RIDER_LEGAL_DOCS.map((doc) => ({ label: doc.title, href: doc.path })),
+    { label: RIDER_DELETE_ACCOUNT.title, href: RIDER_DELETE_ACCOUNT_PATH },
   ],
 };
 
@@ -101,7 +112,7 @@ export interface RiderLegalSection {
 }
 
 /** A document's numbered sections, in order — the contents list. */
-export function riderLegalSections(doc: RiderLegalDoc): RiderLegalSection[] {
+export function riderLegalSections(doc: RiderPage): RiderLegalSection[] {
   const sections: RiderLegalSection[] = [];
   for (const block of doc.blocks) {
     if (block.kind === "h2") {

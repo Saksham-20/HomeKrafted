@@ -46,6 +46,12 @@ const ADMIN_NOTICE_COOLDOWN_MS = 24 * 60 * 60 * 1000;
  * and cannot accept an offer already in their hands (`acceptOffer`). A
  * button hidden in the app is not a closed door. Cancelling the request is
  * how they ride again.
+ *
+ * **A request keeps the rider's push registrations (`RiderDevice`, R6a);
+ * only `AdminRidersService.deactivate` removes them.** Taking the request
+ * back must not silently stop the notifications the rider comes back to, and
+ * nothing is pushed to them meanwhile anyway — dispatch offers them nothing
+ * and an admin cannot assign them a job while the request stands.
  */
 @Injectable()
 export class RiderDeletionService {

@@ -23,11 +23,11 @@
  *
  * Format: `<effective date>.<revision within that day>`.
  */
-export const RIDER_AGREEMENT_VERSION = '2026-09-25.1';
-export const RIDER_PRIVACY_VERSION = '2026-09-25.1';
+export const RIDER_AGREEMENT_VERSION = '2026-09-26.1';
+export const RIDER_PRIVACY_VERSION = '2026-09-26.1';
 
 /** The date both documents took effect, shown on the pages and returned by `GET /rider/legal`. */
-export const RIDER_LEGAL_EFFECTIVE_DATE = '2026-09-25';
+export const RIDER_LEGAL_EFFECTIVE_DATE = '2026-09-26';
 
 /** India's single emergency number — used until a platform-specific one is configured. */
 export const DEFAULT_EMERGENCY_PHONE = '112';

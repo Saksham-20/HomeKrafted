@@ -8,7 +8,7 @@ import { StyleSheet, View } from "react-native";
 import { useT } from "@/i18n";
 import { useOpenDocument } from "@/legal/useOpenDocument";
 import { space } from "@/theme";
-import { Button } from "./Button";
+import { Button, type ButtonVariant } from "./Button";
 import { Notice } from "./Notice";
 import { Text } from "./Text";
 
@@ -24,11 +24,12 @@ export function LegalUrlFallback({ url }: { url: string }) {
   );
 }
 
-export function LegalLink({ label, url }: { label: string; url: string }) {
+/** `variant` is `secondary` (a boxed button, the consent step's) unless a screen wants the quieter `ghost`, as the sign-in screen does. */
+export function LegalLink({ label, url, variant = "secondary" }: { label: string; url: string; variant?: ButtonVariant }) {
   const { open, failedUrl } = useOpenDocument();
   return (
     <View style={styles.wrap}>
-      <Button variant="secondary" onPress={() => void open(url)}>
+      <Button variant={variant} onPress={() => void open(url)}>
         {label}
       </Button>
       {failedUrl ? <LegalUrlFallback url={failedUrl} /> : null}

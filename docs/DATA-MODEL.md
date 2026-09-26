@@ -1310,6 +1310,23 @@ changing one is a data migration.
 - **`h3-js` has one import site**, `src/rider/h3.ts`. Never `gridRingUnsafe` (it can return
   wrong answers near the 12 pentagons); `neighbourCells` is `gridDisk` minus the cell itself.
 
+### R6a — `RiderDevice`, one migration (2026-09-26)
+
+`20260926180000_rider_devices` is **additive: nothing backfilled**, generated with `prisma migrate diff`
+against a scratch database and confirmed with `npm run prisma:check-drift`.
+
+- **`RiderDevice(id, riderId → Rider ON DELETE CASCADE, token UNIQUE, platform, appVersion?, lastSeenAt,
+  createdAt)`**, indexed on `riderId`. `token` is an FCM registration token — **unique on its own**, so a phone
+  passed to the next rider moves the row rather than doubling it. `platform` is a text column checked in the DTO
+  (`android`), not an enum, so adding one is a code change and no migration.
+- **A token is a credential-shaped identifier.** It is never returned by any API, never written to an audit row,
+  never in the rider's data export (the export lists `platform`, `appVersion`, `registeredAt`, `lastSeenAt`), and
+  never logged in full (`…` plus its last six characters).
+- **Deleted** on an FCM answer that names the token (`UNREGISTERED`, or a 400 whose field violation is
+  `message.token`), on sign-out, and on an admin **deactivate**. **A deletion request keeps them** — cancelling the
+  request must not silently drop notifications; a rider with a request standing is forced offline and offered
+  nothing anyway.
+
 ## `Order.deliveryMode` (2026-09-17)
 
 `standard` | `isb_campus` (wire value `isb-campus`), default `standard`,

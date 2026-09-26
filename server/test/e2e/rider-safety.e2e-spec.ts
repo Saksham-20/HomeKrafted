@@ -224,9 +224,9 @@ describe('rider safety, support and compliance (R4)', () => {
       const res = await h.api().get(`${API_PREFIX}/rider/legal`).set(auth(rider.actor)).expect(200);
 
       expect(res.body).toEqual({
-        agreementVersion: '2026-09-25.1',
-        privacyVersion: '2026-09-25.1',
-        effectiveDate: '2026-09-25',
+        agreementVersion: '2026-09-26.1',
+        privacyVersion: '2026-09-26.1',
+        effectiveDate: '2026-09-26',
         agreementUrl: `${SITE}/rider/terms`,
         privacyUrl: `${SITE}/rider/privacy`,
         supportPhone: null,
@@ -265,10 +265,10 @@ describe('rider safety, support and compliance (R4)', () => {
         .send({ agreementVersion: RIDER_AGREEMENT_VERSION, privacyVersion: RIDER_PRIVACY_VERSION })
         .expect(201);
 
-      expect(res.body.consents.agreementVersion).toBe('2026-09-25.1');
-      expect(res.body.consents.privacyVersion).toBe('2026-09-25.1');
+      expect(res.body.consents.agreementVersion).toBe('2026-09-26.1');
+      expect(res.body.consents.privacyVersion).toBe('2026-09-26.1');
       const row = await h.prisma.rider.findUniqueOrThrow({ where: { id: rider.riderId } });
-      expect(row.agreementVersion).toBe('2026-09-25.1');
+      expect(row.agreementVersion).toBe('2026-09-26.1');
       expect(row.agreementAcceptedAt).not.toBeNull();
     });
 
@@ -1234,6 +1234,9 @@ describe('rider safety, support and compliance (R4)', () => {
       const othersJob = await h.prisma.deliveryJob.findFirstOrThrow({ where: { riderId: other.riderId } });
       await h.prisma.deliveryProof.create({ data: { jobId: othersJob.id, stage: 'drop', url: '/uploads/delivery/OTHERS-PROOF.webp', uploadedById: other.userId, takenAt: new Date('2026-09-25T09:46:00.000Z') } });
       await h.api().post(`${API_PREFIX}/support/tickets`).set(auth(rider.actor)).send({ subject: 'Payout', channel: 'chat', message: 'Hi', category: 'payout' }).expect(201);
+      // A registered phone (R6a) — its platform and dates are the rider's to have, its registration token is not — and another rider's, which must not appear.
+      await h.prisma.riderDevice.create({ data: { riderId: rider.riderId, token: 'PUSH-TOKEN-SECRET-mine-0123456789abcdef', platform: 'android', appVersion: '1.4.2' } });
+      await h.prisma.riderDevice.create({ data: { riderId: other.riderId, token: 'PUSH-TOKEN-SECRET-others-0123456789abcd', platform: 'android' } });
 
       const res = await h.api().get(`${API_PREFIX}/rider/me/export`).set(auth(rider.actor)).expect(200);
 
@@ -1251,8 +1254,10 @@ describe('rider safety, support and compliance (R4)', () => {
         'payouts',
         'sosEvents',
         'supportTickets',
+        'devices',
         'notIncluded',
       ]);
+      expect(res.body.devices).toEqual([{ platform: 'android', appVersion: '1.4.2', registeredAt: expect.any(String), lastSeenAt: expect.any(String) }]);
       expect(res.body.profile).toMatchObject({ id: rider.riderId, fullName: 'Asha Verma', aadhaarLast4: '1234', mobile: '+919876500001', status: 'approved' });
       expect(res.body.documents).toEqual([{ kind: 'selfie', status: 'pending', uploadedAt: expect.any(String) }]);
       expect(res.body.jobs).toHaveLength(1);
@@ -1310,6 +1315,8 @@ describe('rider safety, support and compliance (R4)', () => {
         'a proof photograph’s file': 'PROOF-URL-SECRET',
         'another rider’s proof photograph': 'OTHERS-PROOF',
         'the buyer’s account email': mine.buyer.email,
+        'the rider’s own push registration token': 'PUSH-TOKEN-SECRET-mine',
+        'another rider’s push registration token': 'PUSH-TOKEN-SECRET-others',
       };
       for (const [what, value] of Object.entries(forbidden)) {
         expect({ what, leaked: text.includes(value) }).toEqual({ what, leaked: false });

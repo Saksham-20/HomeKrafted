@@ -583,6 +583,25 @@ the holding zone with **nothing** moved, five kinds of 400 and a 404, the covera
 recomputed in SQL (active zones, held cells, unzoned open jobs) with no address or coordinate in
 the response, and close-and-reopen keeping the cells. Its counts, at the R7 commit: 127 tests.
 
+### The R6a specs (push for riders, the honest words — 2026-09-26)
+
+| Rule | Where |
+|---|---|
+| **The FCM client** against a local fake Google with a **real generated RSA key** — the JWT's claims, algorithm and expiry verified with `jose`, never a mock of it; the access token cached and refreshed 60 s early; one retry on a 401 and no more; a `UNREGISTERED`/token-naming 400 as a dead token and **a bare 404 as not**; 429/5xx/abort mapped; the stub and a broken file (loud once, still a stub); nothing sensitive in any log line | `server/test/unit/fcm.client.spec.ts` |
+| **The message builders**: exact title/body/data strings, `ttl` arithmetic by hand, every data value a string — and a **structural scan** that fails the build if `rider-push.ts` reads `pickup*`, `drop*`, `phone`, `address`, `vendor`, `recipient`, `deliveryOtp`, `codAmount` or `totalPay` | `server/test/unit/rider-push.spec.ts` |
+| The device DTOs and the per-rider throttle through the real guard and real route metadata; `rbac-structure` (class-level `@Roles('rider')`, both routes, no method override); the per-IP floor on both routes; the export never selects or copies a token | `rider-device.spec.ts`, `rbac-structure.spec.ts`, `rider-throttle-ip-floor.spec.ts`, `rider-export-privacy.spec.ts` |
+| **The behaviour on a real Postgres with a fake `FcmClient` at the module seam**: register/refresh/unregister over HTTP; a token moving between riders; the five-device cap evicting the oldest; caller-scoped unregister; `offerNext` pushes exactly once to the chosen rider's devices; reassign → `job_assigned`; cancel → `job_cancelled` only for a held job; an `unregistered` reply deletes only that device; a failing transport never fails the tick, the reassign or the cancel; `deactivate` removes devices and a deletion request keeps them; the export lists devices without tokens; the rider-row lock (a competing transaction holds it) | `server/test/e2e/rider-push.e2e-spec.ts` |
+| **The app's push half**: the payload router (malformed `data` does nothing), registration (no permission → no call; a token rejection is silent; the 24 h de-dupe with an injected clock; rotation; sign-out unregisters *before* clearing), the channel arguments, the foreground handler per type, `app.config.js` with and without `GOOGLE_SERVICES_JSON`, the plugin's real `setNotificationSounds` on both ring names, and **`pushServerParity.spec.ts`, which transpiles the server's real `rider-push.ts` and feeds its output to the app's parser** | `rider/test/push*.spec.ts` |
+| **The disclosure comes first, on every path**: go-online and the Permissions "Fix" button open the disclosure; Continue asks foreground then background; "Not now" and the back gesture ask nothing; the two request functions refuse until an acceptance is recorded; a structural spec fails if any other file names them, calls `Location.request*` or uses `PermissionsAndroid`; the notification ask happens once, only when undetermined, and never blocks going online | `rider/test/goOnlineDisclosure`, `disclosureScreen`, `permissionsScreen`, `locationPromptGuard`, `locationDisclosure`, `notificationAsk` `.spec` |
+| **The rider's words say only what the product does**: no "buyers can see your ETA", no approval-time promise, no "where each photo was taken", the retention number read from the server (`PING_RETENTION_DAYS`); `WRITE_EXTERNAL_STORAGE` stays unblocked because a dependency requires it (the spec reads that Kotlin source) | `rider/test/disclosureCopy`, `yourData`, `manifestPermissions`, `loginPrivacyLink` `.spec` |
+| **The legal drafts and the deletion page**: each removed claim asserted absent; every claim about the product tied to the code it rests on (no proof photo is created with a position, buyer/kitchen mappers carry none, nothing identifying reaches a notification, the token is never returned or exported); `/rider/delete-account` registered everywhere the two documents are, states no timeline or retention period, uses only tokens that resolve | `client/lib/rider-legal/rider-legal.spec.ts` |
+
+**Both contract harnesses now cover R6a:** the rider run registers a syntactically valid fake token, re-registers,
+unregisters it, unregisters an unknown token (`{ removed: false }`) and sends four bad bodies (400, each a sentence that
+never contains the input), and its export and deactivation steps check `devices` and that no token appears anywhere. The
+run's counts, at the R6a commit: 85 tests (rider), 127 tests (admin, unchanged by R6a). **The push itself is not covered by
+either** — it needs Google.
+
 ### The R4 server e2e specs
 
 `test/e2e/rider-safety.e2e-spec.ts` — the rider's side: `GET /rider/legal` and

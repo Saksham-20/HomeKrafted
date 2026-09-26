@@ -54,11 +54,19 @@ afterEach(() => {
 describe("a copy of my data", () => {
   // What the paragraph above the button promises has to be what `GET
   // /rider/me/export` carries (server/src/rider/rider-export.mapper.ts): profile,
-  // consents, documents (status only), jobs (AREA labels only), proofs (when and
-  // where, never the photo), location (the last position and a SUMMARY of the
-  // trail), cashEntries, deposits, payouts, sosEvents (with positions),
-  // supportTickets — and `notIncluded`: the full trail and the KYC photographs
-  // (ask support), other people's details and the pickup/delivery photos.
+  // consents, documents (status only), jobs (AREA labels only), proofs (WHEN each
+  // photo was taken — the server records no place with one — never the photo),
+  // location (the last position and a SUMMARY of the trail), cashEntries, deposits,
+  // payouts, sosEvents (with positions), supportTickets, devices (the phones
+  // registered for notifications: app version, when last seen — never the token) —
+  // and `notIncluded`: the full trail and the KYC photographs (ask support), other
+  // people's details, the pickup/drop-off photos and the notification tokens.
+  //
+  // CHANGED 2026-09-26: this used to expect "when and where each pickup and delivery
+  // photo was taken". That was the behaviour being corrected — `RiderJobsService`
+  // creates a `DeliveryProof` with no lat/lng, so "where" was never true, and the
+  // web privacy policy (§7) stopped saying it. It also did not mention the devices
+  // section or the withheld tokens, both of which the export has.
   test("says what the copy holds — each thing the export carries — and what it leaves out", async () => {
     const { tree } = await renderScreen(React.createElement(YourDataScreen));
     const text = allText(tree);
@@ -69,11 +77,35 @@ describe("a copy of my data", () => {
     expect(text).toContain("your support tickets");
     expect(text).toContain("the last position the app saw");
     expect(text).toContain("a summary of your location trail");
-    expect(text).toContain("when and where each pickup and delivery photo was taken");
+    expect(text).toContain("the phones registered for notifications, with the app version each runs and when it was last seen");
+    expect(text).toContain("when each pickup and drop-off photo was taken");
 
     expect(text).toContain("The full location trail and your KYC photographs aren't in the copy — you can ask support for them.");
     expect(text).toContain("customers' names, phone numbers and addresses");
-    expect(text).toContain("the pickup and delivery photos themselves");
+    expect(text).toContain("the pickup and drop-off photos themselves");
+    expect(text).toContain("the notification tokens for your phones, which work like a password");
+  });
+
+  // The server records no position with a delivery photo, so the app must not say it does — in any
+  // of the three languages (the English phrase is the removed one; the Hindi and Punjabi words for
+  // "where" are the same claim in the rider's own language).
+  test("no longer says WHERE a delivery photo was taken — the server records no place with one", async () => {
+    const { tree } = await renderScreen(React.createElement(YourDataScreen));
+    const text = allText(tree);
+
+    expect(text).not.toContain("and where each");
+    expect(text).not.toMatch(/where each (pickup|drop-off|delivery)/i);
+    expect(translate("data.copyBody", "hi")).not.toContain("कब और कहाँ");
+    expect(translate("data.copyBody", "pa")).not.toContain("ਕਦੋਂ ਤੇ ਕਿੱਥੇ");
+  });
+
+  test.each(["hi", "pa"] as const)("%s: also names the registered phones and says the tokens are left out", (language) => {
+    const body = translate("data.copyBody", language);
+
+    // "…which work like a password" — the notification tokens are withheld for the same reason the policy gives.
+    expect(body).toContain(language === "hi" ? "पासवर्ड" : "ਪਾਸਵਰਡ");
+    // "…the phones registered for notifications…"
+    expect(body).toContain(language === "hi" ? "रजिस्टर" : "ਰਜਿਸਟਰ");
   });
 
   test("no longer says the copy is only profile, deliveries, cash, payouts, SOS alerts and tickets — that list left out where the rider was, and the export says so", async () => {

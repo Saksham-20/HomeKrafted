@@ -9,10 +9,19 @@
  * (`app/index.tsx`'s gate), so re-checking it on every duty press would be
  * dead code guarding against a state the router already prevents.
  *
- * `goOnline()` returns a `needs_disclosure` outcome rather than showing
- * the disclosure screen itself — this hook has no navigation dependency,
- * so it stays testable and reusable; `app/(app)/(tabs)/index.tsx` is the
- * one place that turns that outcome into `router.push("/disclosure")`.
+ * **This hook never asks for a location permission — it only reads them.** If either is
+ * missing, `goOnline()` returns a `needs_disclosure` outcome and the disclosure screen is what
+ * asks (`app/(app)/disclosure.tsx`: Continue requests foreground, then background). That is
+ * Google Play's rule — the prominent disclosure comes BEFORE the location runtime prompt, the
+ * foreground one included (docs/RIDER-PLAY-LISTING.md §4.3) — and it is why this file does not
+ * import a `request…Permission` function at all. The rider taps Go online again afterwards; a
+ * second tap is a small cost for not chaining a retry across a navigation boundary. When the OS
+ * will not show a prompt any more (denied twice, "don't ask again") a disclosure would lead
+ * nowhere, so the answer is `permission_denied` with the "turn it on in Settings" sentence.
+ *
+ * The hook has no navigation dependency, so it stays testable and reusable;
+ * `app/(app)/(tabs)/index.tsx` is the one place that turns `needs_disclosure` into
+ * `router.push("/disclosure")`.
  *
  * **The argument is the server's answer, not a seed.** `useDuty(serverOnline)`
  * is handed `isOnDuty(me)` (`./onDuty.ts`) — `RiderMe.isOnline` AND still
@@ -43,7 +52,7 @@ import {
   getCurrentFix,
   getForegroundPermission,
   isBackgroundLocationActive,
-  requestForegroundPermission,
+  isLocationPromptBlocked,
   startBackgroundLocation,
   stopBackgroundLocation,
 } from "@/location/service";
@@ -141,19 +150,17 @@ export function useDuty(serverOnline: boolean): UseDutyResult {
     dutyTouched.current = true;
     setBusy(true);
     try {
-      let foreground = await getForegroundPermission();
-      if (foreground !== "granted") foreground = await requestForegroundPermission();
-      if (foreground !== "granted") {
-        return { ok: false, reason: "permission_denied", message: t("duty.foregroundDenied") };
-      }
-
-      // Android only offers "Allow all the time" once foreground is
-      // already granted — checked above — and the OS's own background
-      // prompt must be preceded by our disclosure screen (Play policy;
-      // docs/RIDER-APP.md §1). The caller shows that screen and calls
-      // `goOnline()` again once the rider continues past it.
-      const background = await getBackgroundPermission();
-      if (background !== "granted") {
+      // Reads only. Neither location prompt may appear before the disclosure has been shown
+      // and accepted (Play policy; docs/RIDER-APP.md §1) — the foreground prompt included, which
+      // this used to raise first. The disclosure's Continue asks for both, in that order; the
+      // caller shows the screen and the rider taps Go online again once they have come back.
+      const [foreground, background] = await Promise.all([getForegroundPermission(), getBackgroundPermission()]);
+      if (foreground !== "granted" || background !== "granted") {
+        // A prompt the OS will not show again is one the disclosure cannot lead to: say where to
+        // turn it on, as this did for a foreground denial before.
+        if (await isLocationPromptBlocked()) {
+          return { ok: false, reason: "permission_denied", message: t("duty.foregroundDenied") };
+        }
         return { ok: false, reason: "needs_disclosure" };
       }
 

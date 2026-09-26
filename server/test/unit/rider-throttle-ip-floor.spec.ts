@@ -1,11 +1,13 @@
 import { Reflector } from '@nestjs/core';
 import { ThrottlerException, ThrottlerGuard, ThrottlerStorageService } from '@nestjs/throttler';
 import { RiderAccountController } from '../../src/rider/rider-account.controller';
+import { RiderDeviceController } from '../../src/rider/rider-device.controller';
 import { RiderSosController } from '../../src/rider/rider-sos.controller';
 
 /**
- * `POST /rider/sos`, `GET /rider/me/export` and the two deletion-request
- * routes carry a per-rider limit **on top of** the platform's per-IP one.
+ * `POST /rider/sos`, `GET /rider/me/export`, the two deletion-request routes
+ * and (R6a) the two push-device routes carry a per-rider limit **on top of**
+ * the platform's per-IP one.
  *
  * `ThrottlerGuard` is the first global guard, so it runs before
  * `JwtAuthGuard` has verified anything. These routes used to *replace* the
@@ -66,8 +68,13 @@ describe('the per-IP limit stays in force on the rider safety routes', () => {
     expect(await refusedOf(RiderAccountController, 'cancelDeletion', 30, '203.0.113.13')).toBe(30 - IP_LIMIT);
   });
 
+  it('does the same for registering a push device and for removing one (R6a)', async () => {
+    expect(await refusedOf(RiderDeviceController, 'register', 30, '203.0.113.14')).toBe(30 - IP_LIMIT);
+    expect(await refusedOf(RiderDeviceController, 'unregister', 30, '203.0.113.15')).toBe(30 - IP_LIMIT);
+  });
+
   it('keeps one counter per IP, not one per made-up token — the limiter’s storage cannot be grown by varying the Authorization header', async () => {
-    // Four IPs above, each with one bucket per route it hit: SOS 1, export 1, requestDeletion 1, cancelDeletion 1.
-    expect(storage.storage.size).toBe(4);
+    // Six IPs above, each with one bucket per route it hit: SOS 1, export 1, requestDeletion 1, cancelDeletion 1, register 1, unregister 1.
+    expect(storage.storage.size).toBe(6);
   });
 });
