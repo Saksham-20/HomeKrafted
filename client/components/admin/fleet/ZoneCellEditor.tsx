@@ -195,6 +195,7 @@ export function ZoneCellEditor({ zone, zones, coverage, coverageFailed, onRetryC
   const initialCell = useMemo(() => initialActiveCell(geometry, baselineSet, opensAtPoint), [geometry, baselineSet, opensAtPoint]);
 
   const dirty = isDirty(baseline, working);
+
   const diff = diffCells(baseline, working);
   const zoom = ZOOM_LEVELS[zoomIndex];
   const banner = coverage ? honestyBanner(coverage.cellsDecide) : null;
@@ -211,6 +212,8 @@ export function ZoneCellEditor({ zone, zones, coverage, coverageFailed, onRetryC
       return;
     }
     setHeldNote(null);
+    // Editing again answers the "leave without saving?" step: the person is keeping the edits.
+    setLeaving(false);
     setWorking((current) => toggleCell(current, cell));
     setSaved(false);
     setSaveError(undefined);
@@ -220,6 +223,8 @@ export function ZoneCellEditor({ zone, zones, coverage, coverageFailed, onRetryC
 
   async function handleSave() {
     const sent = working;
+    // Pressing Save answers the "leave without saving?" step: the person chose to keep the edits.
+    setLeaving(false);
     setSaving(true);
     setSaved(false);
     setSaveError(undefined);
@@ -335,7 +340,7 @@ export function ZoneCellEditor({ zone, zones, coverage, coverageFailed, onRetryC
               </Notice>
             ) : null}
 
-            {leaving ? (
+            {leaving && dirty ? (
               <div className={styles.confirm}>
                 <p ref={confirmRef} tabIndex={-1} className={styles.confirmText}>
                   {leaveSentence(diff.added.length, diff.removed.length)}

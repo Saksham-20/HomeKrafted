@@ -50,9 +50,15 @@ grid re-read. Rider deliveries say "No zone covers this pickup".
   harness 127 tests (now with the zone-cell story, recomputing the coverage
   counts in SQL); drift check clean; server and client typecheck and lint clean;
   client `next build`. About 90 mutation checks across both halves, each caught.
-- **Not rendered in a browser.** The editor was checked by pushing the real
-  server's 149-cell grid through the pure geometry helpers and looking at a
-  scratch SVG render, plus structural specs. Click through it before trusting it.
+- **Driven in a real browser** (Chromium, 1280 and 390 px wide, against the built API on a
+  scratch database holding the seven seeded zones and their 83 derived cells): the list and
+  coverage panel, the hexagon plot, arrow-key movement with one tab stop, Space and Enter
+  toggling, the leave step on Escape, Save, and a 409 forced by claiming a cell for another zone
+  mid-edit (the server's sentence verbatim, the map re-read, the stale cell dropped with a note).
+  No cell id in any accessible name, no page overflow at 390 px, no console errors. That pass
+  found one defect — "Discard changes and go back" stayed open over a saved map reading "You have
+  0 unsaved changes" — fixed and pinned in the structure spec. **Not covered:** the Deliveries
+  "No zone covers this pickup" line and any browser other than Chromium.
 
 **Owner questions still open:** 11 (who checks the zone shapes on the ground) and
 12 (a real street basemap under the hexagons). **Not built:** drag-paint, bulk

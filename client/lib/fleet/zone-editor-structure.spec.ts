@@ -128,6 +128,14 @@ describe("the editor follows the portal kit", () => {
     expect(EDITOR).toContain("onEscape={askBack}");
   });
 
+  it("shows the leave step only while something is unsaved, and closes it on Save or on another edit — never 'You have 0 unsaved changes'", () => {
+    // Found in a browser: Escape opened the step, Save was pressed instead, and the step stayed up over a saved map.
+    // (Derived from `dirty` at render rather than an effect that sets state: that is a cascading render, and lint refuses it.)
+    expect(EDITOR).toMatch(/\{leaving && dirty \? \(/);
+    expect(EDITOR).toMatch(/async function handleSave\(\) \{[\s\S]*?setLeaving\(false\);[\s\S]*?setSaving\(true\)/);
+    expect(EDITOR).toMatch(/setLeaving\(false\);\s*setWorking\(\(current\) => toggleCell\(current, cell\)\)/);
+  });
+
   it("says a failed read with Try again, on the map and on the coverage panel — never an empty plot or zeros", () => {
     expect(EDITOR).toContain("Try again");
     expect(EDITOR).toMatch(/if \(!answer \|\| !Array\.isArray\(answer\.cells\)\) throw/);
