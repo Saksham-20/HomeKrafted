@@ -5,6 +5,7 @@ import { RequestUser } from '../common/types/jwt-payload.type';
 import { RiderOnboardingService } from './rider.service';
 import { SetDutyDto } from './dto/set-duty.dto';
 import { RecordLocationDto } from './dto/record-location.dto';
+import { demandCellFor, zoneCellFor } from './h3';
 
 /** Statuses that count as "this rider is mid-delivery" — going offline is refused while any of these is theirs. */
 const ACTIVE_JOB_STATUSES: DeliveryJobStatus[] = ['accepted', 'at_pickup', 'picked_up', 'at_drop'];
@@ -63,7 +64,16 @@ export class RiderDutyService {
       // geofence, though dispatch's own filters would never offer them work.
       const went = await this.prisma.rider.updateMany({
         where: { id: rider.id, status: 'approved', deletionRequestedAt: null },
-        data: { isOnline: true, onlineSince: now, lastLat: dto.lat, lastLng: dto.lng, lastLocationAt: now },
+        // `lastCell` (R7) rides with the fix it describes; `null` when the fix
+        // cannot be placed, which is what "no cell computed" means everywhere.
+        data: {
+          isOnline: true,
+          onlineSince: now,
+          lastLat: dto.lat,
+          lastLng: dto.lng,
+          lastLocationAt: now,
+          lastCell: zoneCellFor({ lat: dto.lat, lng: dto.lng }),
+        },
       });
       if (went.count !== 1) {
         const current = await this.prisma.rider.findUnique({ where: { id: rider.id }, select: { status: true, deletionRequestedAt: true } });
@@ -151,6 +161,9 @@ export class RiderDutyService {
         jobId: ping.jobId && ownJobIds.has(ping.jobId) ? ping.jobId : null,
         lat: ping.lat,
         lng: ping.lng,
+        // R7: the res-9 demand bucket. A ping that cannot be placed is still
+        // kept (with no cell) — a bad coordinate never costs the batch.
+        cell: demandCellFor({ lat: ping.lat, lng: ping.lng }),
         accuracyM: ping.accuracyM,
         speedMps: ping.speedMps,
         recordedAt: new Date(ping.recordedAt),
@@ -170,7 +183,15 @@ export class RiderDutyService {
         id: rider.id,
         OR: [{ lastLocationAt: null }, { lastLocationAt: { lt: new Date(newest.recordedAt) } }],
       },
-      data: { lastLat: newest.lat, lastLng: newest.lng, lastLocationAt: new Date(newest.recordedAt) },
+      // `lastCell` is written in the same guarded update as the fix it is the
+      // cell of, so a stale batch that loses the guard cannot leave the two
+      // disagreeing.
+      data: {
+        lastLat: newest.lat,
+        lastLng: newest.lng,
+        lastLocationAt: new Date(newest.recordedAt),
+        lastCell: zoneCellFor({ lat: newest.lat, lng: newest.lng }),
+      },
     });
 
     return { accepted: usable.length, total: dto.pings.length };

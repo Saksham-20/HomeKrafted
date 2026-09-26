@@ -1,0 +1,213 @@
+.body {
+  display: grid;
+  gap: var(--hk-s4);
+  min-width: 0;
+}
+
+/* The two panes are decided by the width the editor actually has, not the
+   viewport's: the admin sidebar takes a slice of it, so a viewport rail would
+   put a 300px column beside a map with no room left. 900 is the "two-pane goes
+   single-column" rail, applied to the container. */
+.layoutWrap {
+  container: zone-editor / inline-size;
+  min-width: 0;
+}
+
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--hk-s5);
+  align-items: start;
+}
+
+@container zone-editor (min-width: 900px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr) 300px;
+  }
+}
+
+.mapColumn {
+  display: grid;
+  gap: var(--hk-s3);
+  min-width: 0;
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--hk-s3);
+}
+
+.summary {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--hk-ink);
+}
+
+.zoom {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--hk-s2);
+}
+
+.zoomLevel {
+  min-width: 4ch;
+  text-align: center;
+  font-family: var(--hk-font-mono);
+  font-size: 13px;
+  color: var(--hk-ink-3);
+}
+
+.hint {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: var(--hk-muted);
+  max-width: 70ch;
+}
+
+/* Said when a press lands on a cell another zone holds. The rule is a fill and a
+   line; the words are ink (gold is never text). */
+.heldNote {
+  margin: 0;
+  padding: var(--hk-s2) var(--hk-s3);
+  border-left: 3px solid var(--hk-gold);
+  border-radius: var(--hk-r-sm);
+  background: var(--hk-gold-tint);
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--hk-ink);
+}
+
+/* The inline "are you sure" — where a window.confirm was. */
+.confirm {
+  display: grid;
+  gap: var(--hk-s3);
+  padding: var(--hk-s4);
+  border: 1px solid var(--hk-gold-border);
+  border-left: 3px solid var(--hk-gold);
+  border-radius: var(--hk-r-md);
+  background: var(--hk-gold-tint);
+}
+
+.confirmText {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--hk-ink);
+  max-width: 70ch;
+}
+
+.confirmText:focus-visible {
+  outline: 2px solid var(--hk-focus-ring, var(--hk-pine));
+  outline-offset: 2px;
+  border-radius: var(--hk-r-sm);
+}
+
+.confirmActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--hk-s2);
+}
+
+/* ---- The pane beside the map --------------------------------------------- */
+
+.side {
+  display: grid;
+  gap: var(--hk-s5);
+  min-width: 0;
+}
+
+.sideTitle {
+  margin: 0 0 var(--hk-s2);
+  font-family: var(--hk-font-display);
+  font-size: 17px;
+  font-weight: 600;
+  color: var(--hk-ink);
+}
+
+.keyList,
+.holderList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+  font-size: 14px;
+  line-height: 1.4;
+  color: var(--hk-ink);
+}
+
+.keyRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.holderList {
+  margin: 8px 0 0 28px;
+}
+
+.count {
+  margin-left: auto;
+  font-family: var(--hk-font-mono);
+  font-size: 12.5px;
+  color: var(--hk-ink-3);
+}
+
+.closedTag {
+  font-size: 12.5px;
+  color: var(--hk-muted);
+}
+
+/* Each swatch repeats the cue the map uses, so the key means what the map means
+   in greyscale too. */
+.swatch {
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border: 1px solid var(--hk-muted);
+  border-radius: 4px;
+  background: var(--hk-surface);
+  color: var(--hk-surface);
+}
+
+.swatchMine,
+.swatchAdded {
+  border-color: var(--hk-surface);
+  background: var(--hk-pine);
+}
+
+.swatchAdded {
+  box-shadow: 0 0 0 2px var(--hk-gold);
+}
+
+.swatchRemoved {
+  border: 2px dashed var(--hk-gold);
+  color: var(--hk-gold-text-sm);
+}
+
+.swatchOther {
+  background-image: repeating-linear-gradient(45deg, var(--hk-muted) 0 1px, transparent 1px 5px);
+}
+
+.swatchTint0 {
+  background-color: var(--hk-terracotta-tint);
+}
+
+.swatchTint1 {
+  background-color: var(--hk-gold-tint);
+}
+
+.swatchTint2 {
+  background-color: var(--hk-whatsapp-tint);
+}
+
+.swatchTint3 {
+  background-color: var(--hk-saffron-tint);
+}

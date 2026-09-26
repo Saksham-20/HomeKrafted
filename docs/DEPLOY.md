@@ -622,6 +622,7 @@ admin screens for all of it.
 |---|---|
 | `RIDER_KYC_DIR` | Where a rider's Aadhaar/DL/PAN photos land — a directory nginx never serves. Production **must** point this outside the git clone (same reasoning as `UPLOAD_DIR`); the dev default `./.private/rider-kyc` sits inside the clone for convenience only. Default in production: `/var/lib/homekrafted/private/rider-kyc`. |
 | `RIDER_DISPATCH_ENABLED` | Master switch for the 5s offer tick (D6). `false` (the default) = the dispatcher never runs and no rider is ever offered a job — `POST /admin/deliveries` (manual despatch) still works regardless, so a job can be created and hand-assigned (`POST /admin/deliveries/:id/reassign`) before this is ever turned on. |
+| `RIDER_ZONES_H3` | R7. Which geometry **decides** a dispatch zone. Strict `true`; unset or anything else = the D5 circles, byte for byte as before. `true` = the res-7 cells painted on `/admin/zones`. The cell columns are written and the two answers compared **whichever way it is set**. Flip it in the order in "R7 ships with"; unsetting it is the way back. The `rider.spilloverRings` setting (a `PlatformSetting` row, default 1, clamped 0–3, 0 = the hard edge) is read only when this is on. |
 | `THROTTLE_SOS_LIMIT` | `POST /rider/sos` presses per **minute**, per rider. Default `5`. |
 | `THROTTLE_RIDER_EXPORT_LIMIT` | `GET /rider/me/export` per **hour**, per rider. Default `3`. |
 | `THROTTLE_RIDER_DELETION_LIMIT` | `POST /rider/me/deletion-request` and `…/cancel` **share one budget**, per **hour**, per rider. Default `6`. Every ask that is not already standing tells every `riders` admin, so asking and cancelling in a loop would be a way to page the team. |
@@ -756,6 +757,43 @@ onboard and approve at least one rider → confirm they can go online
    version with a 400, and the app reads the current ones only from `GET /rider/legal`. **Once any
    rider has consented, changing the wording means bumping both constants in one commit.** The R4
    wording changed without a bump because nothing had been released.
+
+#### R7 ships with — the checklist (H3 zones)
+
+1. **The migration** — `20260926120000_rider_zone_cells`. Additive: one table
+   (`DeliveryZoneCell`), four nullable `CHAR(15)` columns (`Rider.lastCell`,
+   `DeliveryJob.pickupCell`/`dropCell`, `RiderLocationPing.cell`), four indexes and one
+   foreign key; nothing backfilled. It needs the owner's go-ahead **in the turn it ships** and
+   a fresh backup first (`scripts/backup-db.sh`), then the lineage check from "Featured
+   ranking migration" **and** the R4 checklist's question about which R1–R3 rider tables
+   production already has — `DeliveryZoneCell` has a foreign key to `DeliveryZone`, so a box
+   without the rider tables fails this migration, not only R1's. **Migrate before the API
+   restarts:** the new code selects the new columns on every rider update and every delivery
+   job read. Rolling the code back leaves them behind, which old code ignores. The two indexes
+   on existing tables (`DeliveryJob.pickupCell`, `RiderLocationPing.cell`) are built without
+   `CONCURRENTLY`, so they hold a write lock while they build: expect both tables to be empty
+   or tiny on production (no rider has been able to sign in — item 6 of the R4 checklist), and
+   confirm that with a row count in the lineage query before shipping.
+2. **`RIDER_ZONES_H3` stays unset** on the deploy. Nothing changes for a rider until it is on.
+3. **Derive, review, watch, then flip.**
+   - `cd server && npx ts-node prisma/backfill-zone-cells.ts` — read-only. It prints the target
+     database first, the cells each zone would get, every **contested** cell (its position, every
+     zone that wanted it, the winner) and the kitchens left outside every open zone. The seeded
+     launch circles overlap heavily (on the seven seeded zones, 45 of 83 cells are contested), so
+     read this; do not just apply it.
+   - `... backfill-zone-cells.ts --apply` writes. Additive and idempotent: it never touches a zone
+     that already holds cells and never takes a cell another zone holds. `npm run
+     prisma:backfill-zone-cells` is the same script.
+   - Open `/admin/zones`, **Edit cells** on each zone, and tidy. The coverage panel lists the
+     kitchens no open zone covers and the open deliveries with no zone.
+   - With `RIDER_DISPATCH_ENABLED=true` and the flag still off, watch the API log for `Zone shadow
+     disagreement on job …` until it is boring: each line is a pickup that would change zone if
+     cells decided. One line per job per process; both zones are named, never a cell.
+   - Set `RIDER_ZONES_H3=true` and restart. A pickup no zone holds still dispatches to everybody.
+4. **`node scripts/verify-h3-grid.mjs`** (`npm run verify:h3-grid`) is the pentagon check — no
+   pentagon within two rings of any tricity cell. Re-run it if a zone is ever created outside
+   the tricity; H3's pentagons are far from India, but that is a claim, not a guarantee.
+5. **No new third-party host, no new key.** The editor is an SVG plot; nothing loads a map tile.
 
 #### Runbook — an SOS
 

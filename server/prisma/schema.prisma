@@ -3551,10 +3551,13 @@ enum SosStatus {
   resolved
 }
 
-/// A circle a rider can be dispatched inside (D5 — circles, not polygons:
-/// cheap to evaluate, and an admin can draw one by typing a centre and a
-/// radius). Radius is validated 3–10 km at the DTO layer
-/// (`src/admin/riders/zones.controller.ts`), not here.
+/// A named dispatch zone — the thing a rider picks, an admin staffs and a
+/// payout is reported against. Its geometry is a set of res-7 H3 hexagons
+/// (`DeliveryZoneCell`, R7 — docs/RIDER-APP.md §3a). `centerLat`/`centerLng`/
+/// `radiusKm` are the D5 circle: still validated 3–10 km at the DTO layer
+/// (`src/admin/riders/zones.controller.ts`), and still what decides dispatch
+/// **until `RIDER_ZONES_H3` is switched on**; from then on they are only where
+/// the admin map opens and the starter set a new zone is painted from.
 model DeliveryZone {
   id        String   @id @default(cuid())
   name      String   @unique
@@ -3568,8 +3571,28 @@ model DeliveryZone {
 
   riders Rider[]
   jobs   DeliveryJob[]
+  cells  DeliveryZoneCell[]
 
   @@index([isActive])
+}
+
+/// One res-7 H3 hexagon held by one zone (R7). **`cell` is `@unique` on its own,
+/// not per zone: uniqueness is the feature** — it is what deletes the circles'
+/// overlap tie-break, and a second zone claiming a held cell is a 409 naming
+/// the zone that has it. A closed zone keeps its cells (they stop matching, they
+/// do not free up), so reopening it loses nothing.
+///
+/// A cell id is a 15-character lowercase hex string, **never a number** — an H3
+/// index is 64 bits and a JS number holds 53 — and no human-facing surface may
+/// print one. `src/rider/h3.ts` is the only file that imports `h3-js`.
+model DeliveryZoneCell {
+  id        String       @id @default(cuid())
+  zoneId    String
+  zone      DeliveryZone @relation(fields: [zoneId], references: [id], onDelete: Cascade)
+  cell      String       @unique @db.Char(15)
+  createdAt DateTime     @default(now())
+
+  @@index([zoneId])
 }
 
 /// One delivery partner. 1:1 with `User`, the way `Seller` is — a rider
@@ -3654,6 +3677,11 @@ model Rider {
   lastLat        Float?
   lastLng        Float?
   lastLocationAt DateTime?
+  /// The res-7 H3 cell of `lastLat`/`lastLng`, written in the same update as
+  /// every fix (R7). A **cache**, not the only source: anything that reads it
+  /// falls back to computing the cell from the stored coordinates, so a row from
+  /// before R7 works without a backfill.
+  lastCell       String?   @db.Char(15)
 
   // --- Consents (§2.1 step 2) — each its own timestamp, so a re-accepted
   // version is provable rather than inferred from `updatedAt`. ------------
@@ -3752,6 +3780,11 @@ model DeliveryJob {
   pickupLng Float
   dropLat   Float
   dropLng   Float
+  /// The res-7 H3 cells of the pickup and the drop, snapshotted with the
+  /// coordinates (R7) and never re-derived, for the same reason. A cache: a job
+  /// from before R7 has none, and readers compute it from `pickupLat/Lng`.
+  pickupCell String? @db.Char(15)
+  dropCell   String? @db.Char(15)
 
   /// Haversine × a road factor (see R2's `dispatch.ts` for the constant) —
   /// straight-line distance undercounts actual city roads.
@@ -3807,6 +3840,7 @@ model DeliveryJob {
   @@index([status])
   @@index([riderId, status])
   @@index([zoneId, status])
+  @@index([pickupCell])
   @@index([orderId])
   @@index([vendorId])
   @@index([addressId])
@@ -3872,9 +3906,15 @@ model RiderLocationPing {
   accuracyM  Float?
   speedMps   Float?
   recordedAt DateTime
+  /// The res-9 H3 cell of the fix (R7) — the demand bucket a heatmap, a "busy
+  /// areas" screen or a future surge `GROUP BY`s; roll it up to a zone tile with
+  /// `parentZoneCell`. NULL on a ping from before R7, which correctly reads as
+  /// "we did not compute one".
+  cell       String?  @db.Char(15)
 
   @@index([riderId, recordedAt])
   @@index([recordedAt])
+  @@index([cell])
 }
 
 /// The cash ledger (D8) — a rider's balance is `SUM(amount)` over these

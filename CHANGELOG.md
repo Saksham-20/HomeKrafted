@@ -1,5 +1,64 @@
 # Changelog
 
+## 2026-09-26 — Rider fleet: R7, zones become H3 hexagons (switched off)
+
+A zone is still a named thing a rider picks and a payout reports against; its
+geometry is now a set of res-7 H3 hexagons an admin paints, instead of a circle
+with a tie-break. **Committed, not deployed, `RIDER_ZONES_H3` off** — circles
+decide exactly as before until the cells have been derived, reviewed and watched
+in the shadow log. Plan: `docs/RIDER-APP.md` §3a; what was built and decided:
+§10 "R7 — as built". One production migration, `20260926120000_rider_zone_cells`
+(additive, nothing backfilled: one table, four nullable columns, four indexes,
+one foreign key); it needs the owner's go-ahead and a backup **in the turn it
+ships** and runs before the API restarts.
+
+**Server.**
+- `DeliveryZoneCell` (`cell` unique across all zones, so a second zone claiming
+  one is a 409 naming the first), `Rider.lastCell`, `DeliveryJob.pickupCell`/
+  `dropCell`, `RiderLocationPing.cell` (the res-9 demand bucket). All caches;
+  every reader computes from the stored coordinates when one is missing.
+- `src/rider/h3.ts` is the only file that imports `h3-js` (server-only;
+  `h3-import-boundary.spec.ts`). Never `gridRingUnsafe`.
+- Dispatch with the flag on: a job's zone is the zone holding its pickup cell; a
+  rider is in it by **home zone or live cell** (both kept); a rider within
+  `rider.spilloverRings` cells (default 1) is eligible and sorts **after** every
+  in-zone rider; ranking is still haversine × `ROAD_FACTOR` — adjacency is not an
+  ETA. A pickup in a cell no open zone holds still fails open and shows on the
+  coverage panel. Shadow mode logs a circles-vs-cells disagreement once per job.
+- Admin: `GET .../zones/grid`, `GET .../zones/coverage`, `PUT .../zones/:id/cells`
+  (full replacement, all-or-nothing, audited with counts only), starter cells on
+  create, `cellCount` on every zone.
+- `prisma/backfill-zone-cells.ts` (operator-run, read-only by default, `--apply`
+  additive and idempotent) and `scripts/verify-h3-grid.mjs`.
+
+**Web.** `/admin/zones` gets an honesty banner (which geometry decides), a
+coverage panel, and an SVG **cell editor** — no basemap and no third-party host
+(the hexagons over the curated landmarks); keyboard-operable (roving tabindex,
+arrows, Space/Enter, Escape); state never by colour alone; no cell id on any
+screen, cells are named by the nearest landmark; a 409 shown verbatim with the
+grid re-read. Rider deliveries say "No zone covers this pickup".
+
+**Checked, and what was found.**
+- The pentagon check: `PASS — no pentagon within two rings of any of the 149 res-7 cells of the tricity box or the 133 res-9 cells around the seven zone centres; the control (a disk around a real pentagon) comes out at 16 cells, not 19, so the check can fail; the nearest of the 12 res-7 pentagons is 2,956 km from the nearest zone centre.`
+- On the seven seeded launch circles the derived set is **83 cells, 45 of them
+  contested** (Central and South are ~3.2 km apart): Central 11, South 8, Kharar
+  16, Manimajra 10, Mohali 12, Panchkula 10, Zirakpur 16. So the apply step is a
+  review. A res-7 tile is 5.16 km² on average and the tricity is ~149 cells, not
+  the plan's "~60"; "6–8 cells per zone" was a non-overlapping-circle estimate.
+- Verified on a clean checkout of HEAD plus this commit: server unit 123 suites / 1,264 tests;
+  full server e2e 62 suites / 968 tests; client jest 114 suites / 1,831 tests; the admin contract
+  harness 127 tests (now with the zone-cell story, recomputing the coverage
+  counts in SQL); drift check clean; server and client typecheck and lint clean;
+  client `next build`. About 90 mutation checks across both halves, each caught.
+- **Not rendered in a browser.** The editor was checked by pushing the real
+  server's 149-cell grid through the pure geometry helpers and looking at a
+  scratch SVG render, plus structural specs. Click through it before trusting it.
+
+**Owner questions still open:** 11 (who checks the zone shapes on the ground) and
+12 (a real street basemap under the hexagons). **Not built:** drag-paint, bulk
+clear, a `beforeunload` guard, a settings screen for `rider.spilloverRings`, any
+reader of the demand column, and deleting the circle path.
+
 ## 2026-09-25 — Rider fleet: R4 (safety, support, compliance, admin console) and the rider app R5a–R5c
 
 R4 is what a rider needs when something goes wrong (an SOS, a support ticket,

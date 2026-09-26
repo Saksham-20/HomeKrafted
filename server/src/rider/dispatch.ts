@@ -23,6 +23,12 @@ export const ROAD_FACTOR = 1.3;
  * ranking function that also wants a plain distance sort is more coupling
  * than this file needs. `DispatchService` computes it once per candidate
  * with `zoneFor`/`distanceKm` and hands back the answer.
+ *
+ * `inZone` (R7) is the second precomputed answer: *in* the job's zone, as
+ * opposed to merely *eligible*. With circles the two are the same thing; with
+ * hexagons a rider one ring outside the zone is eligible (`zoneEligible`) but
+ * not in it (`inZone`), and that difference is the first thing the ranking
+ * sorts on.
  */
 export interface DispatchCandidate {
   riderId: string;
@@ -35,8 +41,14 @@ export interface DispatchCandidate {
   hasActiveJob: boolean;
   /** Already has a `DeliveryOffer` row for *this* job — a decline must never loop back to the same rider. */
   alreadyOffered: boolean;
-  /** Inside the job's zone circle, or this rider's own home zone. */
+  /** Inside the job's zone (circle or cells), this rider's own home zone, or — cells only — within the spillover ring. */
   zoneEligible: boolean;
+  /**
+   * Actually in the job's zone (or the job has none): the first sort key, so
+   * a spillover rider is only ever offered a job when no in-zone rider is
+   * available. Equals `zoneEligible` whenever circles decide.
+   */
+  inZone: boolean;
   /** `SUM(RiderCashEntry.amount)` — rupees, same as everywhere else in this codebase. */
   cashBalance: number;
   cashLimit: number;
@@ -62,9 +74,16 @@ export const LOCATION_STALE_SECONDS = 120;
  *
  * Eligible = approved, online, a location fix within
  * `LOCATION_STALE_SECONDS`, holding no other active job, never already
- * offered this job, in the job's zone (or home-zoned to it), and — only
- * when the job actually carries cash — not already over their own cash
- * limit if this job's COD were added to it.
+ * offered this job, in the job's zone (or home-zoned to it, or — R7, cells
+ * only — one ring outside it), and — only when the job actually carries cash
+ * — not already over their own cash limit if this job's COD were added to it.
+ *
+ * **Order (R7): in-zone first, then distance, then fewest deliveries today.**
+ * A rider just outside the zone is *eligible and ranked lower*, never ranked
+ * by how near they are to riders who are inside — distance decides among
+ * equals, adjacency does not decide who is an equal. With every eligible rider
+ * `inZone` (circles decide, or every rider is inside) the order is exactly what
+ * it was before R7.
  */
 export function rankCandidates(input: {
   job: DispatchJob;
@@ -94,6 +113,7 @@ export function rankCandidates(input: {
   return eligible
     .slice()
     .sort((a, b) => {
+      if (a.inZone !== b.inZone) return a.inZone ? -1 : 1;
       const byDistance = distanceOf(a) - distanceOf(b);
       if (byDistance !== 0) return byDistance;
       return a.deliveriesToday - b.deliveriesToday;

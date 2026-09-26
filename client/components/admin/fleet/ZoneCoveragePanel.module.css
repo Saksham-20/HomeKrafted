@@ -1,0 +1,86 @@
+.panel {
+  display: grid;
+  gap: var(--hk-s3);
+  min-width: 0;
+}
+
+.title {
+  margin: 0;
+  font-family: var(--hk-font-display);
+  font-size: 17px;
+  font-weight: 600;
+  color: var(--hk-ink);
+}
+
+.figures {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--hk-s3);
+  margin: 0;
+}
+
+.figure {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  min-width: 0;
+}
+
+.figure dt {
+  order: 2;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--hk-muted);
+}
+
+.figure dd {
+  order: 1;
+  margin: 0;
+  font-family: var(--hk-font-mono);
+  font-size: 22px;
+  line-height: 1.2;
+  color: var(--hk-ink);
+}
+
+.sentence {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--hk-ink-2);
+  max-width: 64ch;
+}
+
+.kitchens {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--hk-ink);
+}
+
+.more {
+  margin: 0;
+  font-size: 13.5px;
+  color: var(--hk-muted);
+}
+
+.link {
+  color: var(--hk-pine);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.link:focus-visible {
+  outline: 2px solid var(--hk-focus-ring, var(--hk-pine));
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
+@media (max-width: 420px) {
+  .figures {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

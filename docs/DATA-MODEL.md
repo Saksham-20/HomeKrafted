@@ -1084,11 +1084,13 @@ schema changes in one migration — see "R4 — one migration, and what the ride
   (`<riderId>/<kind>-<uuid>.webp`), never a URL, and **no API response
   anywhere returns it** — the only read is a streamed, audited, admin-only
   route.
-- **`DeliveryZone` is a circle** (D5): `centerLat`/`centerLng`/`radiusKm`
-  (3–10, default 6), `isActive` — closed, never deleted, since a real
-  rider or job may already point at one. `zoneFor` (`src/rider/zones.ts`)
-  is pure: the nearest zone whose circle actually *contains* the point,
-  never a bare nearest-centre lookup, and it excludes inactive zones.
+- **`DeliveryZone` is a circle (D5) and, since R7, a set of cells** (`DeliveryZoneCell`,
+  below): `centerLat`/`centerLng`/`radiusKm` (3–10, default 6), `isActive` — closed, never
+  deleted, since a real rider or job may already point at one. `zoneFor`
+  (`src/rider/zones.ts`) is pure: the nearest zone whose circle actually *contains* the
+  point, never a bare nearest-centre lookup, and it excludes inactive zones. **It is what
+  decides dispatch until `RIDER_ZONES_H3` is on**; then `zoneForCell` does, and the circle
+  columns are only the map's opening view and the starter set.
 - **`DeliveryJob` snapshots its pickup/drop coordinates** rather than
   joining live to `Vendor`/`Address` — both can move after a job exists,
   and a rider mid-delivery has to keep navigating to the point they
@@ -1284,6 +1286,29 @@ decided by the code that writes them:
   `rider-export-privacy.spec.ts` fails the build if one appears in the mapper or the service's queries.
   It carries the rider's own location (last-known fix, SOS and proof positions, and a *summary* of the
   ping trail — a count and its span, never the points) and says inside the file what it leaves out.
+
+### R7 — H3 zone cells, one migration (2026-09-26)
+
+`20260926120000_rider_zone_cells` is **additive: nothing backfilled**, generated with
+`prisma migrate diff` against a scratch database and confirmed with `npm run
+prisma:check-drift`. It holds R7 statements only (one table, four columns, four indexes, one
+foreign key). Cells are res 7 (a zone tile, ~5.16 km²) except `RiderLocationPing.cell`, res 9
+(the demand bucket, ~0.11 km²); both resolutions are constants in `src/rider/h3.ts` and
+changing one is a data migration.
+
+- **`DeliveryZoneCell(id, zoneId → DeliveryZone ON DELETE CASCADE, cell CHAR(15) UNIQUE,
+  createdAt)`, indexed on `zoneId`.** `cell` is unique **on its own, not per zone**: that
+  is what deletes the circles' overlap tie-break. A cell id is a 15-character lowercase hex
+  string, **never a number** (64 bits do not fit a JS number) and never printed on a screen
+  or in a sentence. A closed zone **keeps** its cells — they stop matching and stay taken.
+- **`Rider.lastCell`** (res 7, written in the same guarded update as every fix),
+  **`DeliveryJob.pickupCell` / `dropCell`** (res 7, snapshotted with the coordinates,
+  `pickupCell` indexed) and **`RiderLocationPing.cell`** (res 9, indexed). All four are
+  **caches**: readers fall back to computing the cell from the stored coordinates, so a row
+  from before R7 needs no backfill, and a coordinate that cannot be placed leaves the column
+  NULL and never fails a ping, a job or a location update.
+- **`h3-js` has one import site**, `src/rider/h3.ts`. Never `gridRingUnsafe` (it can return
+  wrong answers near the 12 pentagons); `neighbourCells` is `gridDisk` minus the cell itself.
 
 ## `Order.deliveryMode` (2026-09-17)
 

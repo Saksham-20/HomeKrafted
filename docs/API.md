@@ -2206,9 +2206,12 @@ compliance actions in the R4 section below.
 
 | Method | Path | Notes |
 |---|---|---|
-| `GET` | `/admin/riders/zones` | Every zone, active or not. |
-| `POST` | `/admin/riders/zones` | `{ name, city, centerLat, centerLng, radiusKm? }` — D5: a circle. `radiusKm` 3–10 (default 6); `centerLat`/`centerLng` bounded 29–32°N / 75–78°E (a tricity sanity check, not a service-area fence). `409` naming the existing zone on a duplicate name. |
-| `PATCH` | `/admin/riders/zones/:id` | Partial update, including `isActive: false` — a zone is **closed**, never deleted (real riders and jobs may already point at it). |
+| `GET` | `/admin/riders/zones` | Every zone, active or not. Each carries **`cellCount`** (R7). |
+| `POST` | `/admin/riders/zones` | `{ name, city, centerLat, centerLng, radiusKm? }` — D5: a circle. `radiusKm` 3–10 (default 6); `centerLat`/`centerLng` bounded 29–32°N / 75–78°E (a tricity sanity check, not a service-area fence). `409` naming the existing zone on a duplicate name. **R7: also writes a starter set of cells** — the res-7 cells whose centre is inside the circle and that no zone holds yet — in the same transaction; the answer's `cellCount` says how many. |
+| `PATCH` | `/admin/riders/zones/:id` | Partial update, including `isActive: false` — a zone is **closed**, never deleted (real riders and jobs may already point at it). **Its cells are kept** and stop matching. |
+| `GET` | `/admin/riders/zones/grid` | R7. `{ cells: [{ cell, center: {lat,lng}, boundary: {lat,lng}[], zoneId \| null }] }` — the tricity's candidate cells, every held cell and each zone's circle + 3 km, in a stable order. `cell` is an opaque 15-character hex key; `boundary` is the outline (the web never computes a hexagon); `zoneId` is whichever zone holds it, open or closed. ~150 tiles, ~45 KB. |
+| `GET` | `/admin/riders/zones/coverage` | R7. `{ cellsDecide, activeZones, cellsHeld, kitchensOutside, kitchensOutsideTotal, unzonedOpenJobs }`. `cellsDecide` is the `RIDER_ZONES_H3` flag; `cellsHeld` counts cells of **open** zones; `kitchensOutside` is ≤ 50 `{ vendorId, name, location }` by name (a kitchen with a listed, available product whose pickup cell no open zone holds — **`location` is the coarse area label, never the pickup address or a coordinate**) and `kitchensOutsideTotal` the real count; `unzonedOpenJobs` counts jobs with no zone that are not delivered, failed, cancelled or returned. |
+| `PUT` | `/admin/riders/zones/:id/cells` | R7. `{ cells: string[] }` — a **full replacement** (the array is the whole set; duplicates ignored; order irrelevant), all-or-nothing in one transaction under a row lock. `404` no such zone. `400` (a sentence, no ids echoed) for a cell that is not one of the map's, not res 7, more than 40 km from the zone's centre, or more than 250 cells. **`409` naming the zone(s) that hold a requested cell** — `Some of those cells already belong to "A" and "B". Take them out of those zones first.` — and nothing changes (a race on the unique constraint is the same 409). Audit `rider_zone.cells_set` `{ before, after, added, removed }` — counts only. Declared **before** the `:id` routes. |
 
 ### Private KYC storage — not the public upload pipeline
 
@@ -3102,7 +3105,7 @@ The windows (one minute, one hour) are not env-tunable.
 | `delivery.otp_view` | returning the code of a job that has not ended |
 | `rider_deposit.verify`, `rider_deposit.reject` | `/admin/rider-deposits` |
 | `rider_payout.generate`, `rider_payout.pay`, `rider_payout.reject` | `/admin/rider-payouts` |
-| `rider_zone.create`, `rider_zone.update` | `/admin/riders/zones` |
+| `rider_zone.create` (`starterCells` = how many cells it was given), `rider_zone.update`, `rider_zone.cells_set` | `/admin/riders/zones` |
 | `platform_settings.update` | `PATCH /admin/settings`, the three `rider.*` keys included |
 
 ### Known gaps and owner decisions — recorded, not built

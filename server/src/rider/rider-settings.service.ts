@@ -10,7 +10,7 @@ import { DEFAULT_EMERGENCY_PHONE } from './legal-versions';
  * that has never had one written behaves exactly like the constants it
  * replaces.
  *
- * **The eight numbers are deliberately not folded into
+ * **The nine numbers are deliberately not folded into
  * `AdminSettingsService`'s typed `PlatformSettings`.** That interface
  * backs the general `/admin/settings` screen (`UpdateSettingsDto`), and
  * these are dispatch internals an operator tunes far more rarely than a
@@ -36,6 +36,14 @@ export interface RiderDispatchSettings extends RiderPaySettings {
   offerTimeoutSec: number;
   /** Minutes a job may sit with no candidate before the admin alert fires once. `rider.unassignedAlertMin`, default 10. */
   unassignedAlertMin: number;
+  /**
+   * R7 — how many hexagon rings around a job's pickup cell a rider may be in
+   * without being in the zone and still be offered the job (after every rider
+   * inside it). `rider.spilloverRings`, default **1**, clamped 0..3; **0 is
+   * exactly the old hard edge.** Only read when `RIDER_ZONES_H3` is on. Rings
+   * are adjacency, not drive time — see `zone-eligibility.ts`.
+   */
+  spilloverRings: number;
 }
 
 const KEY_PREFIX = 'rider.';
@@ -49,7 +57,15 @@ export const RIDER_SETTINGS_DEFAULTS: RiderDispatchSettings = {
   arriveRadiusM: 300,
   offerTimeoutSec: 45,
   unassignedAlertMin: 10,
+  spilloverRings: 1,
 };
+
+/** The most rings of spillover a setting may ask for — three rings is ~10 km of hexagons at res 7, past which "nearby" stops meaning anything. */
+export const MAX_SPILLOVER_RINGS = 3;
+
+function clampRings(rings: number): number {
+  return Math.min(MAX_SPILLOVER_RINGS, Math.max(0, Math.trunc(rings)));
+}
 
 function numberOr(raw: string | undefined, fallback: number): number {
   if (raw === undefined) return fallback;
@@ -112,6 +128,7 @@ export class RiderSettingsService {
       arriveRadiusM: numberOr(byKey.get('arriveRadiusM'), RIDER_SETTINGS_DEFAULTS.arriveRadiusM),
       offerTimeoutSec: numberOr(byKey.get('offerTimeoutSec'), RIDER_SETTINGS_DEFAULTS.offerTimeoutSec),
       unassignedAlertMin: numberOr(byKey.get('unassignedAlertMin'), RIDER_SETTINGS_DEFAULTS.unassignedAlertMin),
+      spilloverRings: clampRings(numberOr(byKey.get('spilloverRings'), RIDER_SETTINGS_DEFAULTS.spilloverRings)),
     };
   }
 }

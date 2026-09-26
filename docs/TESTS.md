@@ -553,6 +553,36 @@ and `admin-riders-list-order.spec.ts` under `server/test/unit/`; `lib/admin-ride
 (`rider/test/`: SOS, phone fields, consents, Your data, closed account,
 support, the API wrappers).
 
+### The R7 specs (H3 zones, 2026-09-26)
+
+| Rule | Where |
+|---|---|
+| **`h3-js` has exactly one import site** (`src/rider/h3.ts`) across `src`, `prisma`, `scripts` and `test` — a scan of comment-stripped source, so a second import fails the build. The **client** half — `h3-js` banned from `client/lib`, and absent from the client, rider and mobile manifests — is `client/lib/shared-boundary.spec.ts` | `server/test/unit/h3-import-boundary.spec.ts` |
+| Cell geometry, hand-derived: res 7 in and res 9 out, `cellToParent(res 9) = res 7`, `neighbourCells(x,1)` is six and excludes `x`, `(x,0)` is empty, `cellsForCircle` for a 6 km circle is between the 19 cells of `gridDisk(centre,2)` and the 37 of `gridDisk(centre,3)`, `null` on NaN or out-of-range input | `server/test/unit/rider-h3.spec.ts` |
+| `zoneForCell` (hit, hole, inactive zone), the in-zone-first sort key with a hand-computed case (a 0.5 km out-of-zone rider **after** a 5 km in-zone one), both eligibility tests, spillover `rings: 0` = today, the settings clamp, the backfill planner, the grid and the PUT validation | `rider-zones`, `rider-dispatch`, `rider-zone-eligibility`, `rider-settings-spillover`, `rider-zone-backfill`, `admin-zone-cells` `.spec.ts` |
+| `rbac-structure.spec.ts` R7 block: the zones controller's scope and role on the class, no method-level override on `grid`/`coverage`/`setCells`, `PUT` not `PATCH`, static routes declared before the `:id` routes, the zones controller before the one that owns `GET /admin/riders/:id` | `server/test/unit/rbac-structure.spec.ts` |
+| The **cell editor's structure**: listbox/option semantics, one tab stop (roving tabindex), no cell id in any text, label, title or data attribute, no `window.confirm`, a 409 rendered verbatim in a danger `Notice`, the coverage panel prints no address; **state is never colour alone** and the tightest token contrast (the gold ring, 3.20:1) is checked from the real tokens | `client/lib/fleet/zone-editor-structure.spec.ts`, `zone-cell-contrast.spec.ts` |
+| Pure helpers: projection, working-set diff, roving-focus neighbour, held-by-other, landmark naming, every sentence | `client/lib/fleet/zone-plot.spec.ts`, `zone-cells.spec.ts`, `zone-cell-copy.spec.ts`, `zone-copy.spec.ts` |
+
+`server/test/e2e/rider-zones-h3.e2e-spec.ts` is the behaviour on a real Postgres: two zones
+sharing a border, a rider one cell outside offered the job **only when nobody inside is
+available**; a pickup in an unclaimed cell still dispatching **and** listed by `/coverage`;
+a second zone claiming a held cell a 409 naming the first with **nothing changed**; PUT
+replacement removing and adding; starter cells on create; a closed zone's cells no longer
+matching; both eligibility tests (home zone and live cell) with the flag on; the flag off
+being the circles. The e2e harness now honours a `RIDER_KYC_DIR` already in the environment
+(`test/e2e/env.ts`), so a clean checkout without `server/.env` can run it with temp directories
+— **set `UPLOAD_DIR` and `RIDER_KYC_DIR` when running the rider e2e from a checkout that has no
+`.env`**, or a proof-photo test 500s writing to `/var/lib/...`.
+
+**The admin contract harness** gained the zone-cell story: the starter cells a create writes
+(the answer's count against `DeliveryZoneCell` in SQL), the grid (an opaque 15-hex id, six
+corners, every holder against the table, every held cell present), a full-replacement PUT (the
+database holds exactly the set, a repeated id is one cell, the audit row counts), a 409 naming
+the holding zone with **nothing** moved, five kinds of 400 and a 404, the coverage counts
+recomputed in SQL (active zones, held cells, unzoned open jobs) with no address or coordinate in
+the response, and close-and-reopen keeping the cells. Its counts, at the R7 commit: 127 tests.
+
 ### The R4 server e2e specs
 
 `test/e2e/rider-safety.e2e-spec.ts` — the rider's side: `GET /rider/legal` and

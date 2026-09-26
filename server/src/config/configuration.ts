@@ -164,6 +164,16 @@ export interface AppConfig {
      * between manual despatch and the automatic poll.
      */
     dispatchEnabled: boolean;
+    /**
+     * R7 (docs/RIDER-APP.md §3a) — which geometry DECIDES a zone. Off (the
+     * default) = the D5 circles, exactly as before; on = the res-7 H3 cells an
+     * admin has painted. It selects a code path, not a business number, so it
+     * is an env flag and not a `rider.*` setting — the `SHADOWFAX_ENABLED` /
+     * `RIDER_DISPATCH_ENABLED` shape. **Either way** the cell columns are
+     * written (data has to accumulate before anybody flips it) and the shadow
+     * comparison runs. Strict `'true'`; anything else is off.
+     */
+    zonesH3: boolean;
   };
 }
 
@@ -305,5 +315,8 @@ export default (): AppConfig => ({
     // `setInterval` and no offer is ever created — a deployment with the
     // rider app not yet live must not start pinging anyone.
     dispatchEnabled: (process.env.RIDER_DISPATCH_ENABLED ?? '').trim() === 'true',
+    // R7: off by default — circles decide until the cells have been derived,
+    // reviewed and watched in the shadow log (`.env.example`, docs/DEPLOY.md).
+    zonesH3: (process.env.RIDER_ZONES_H3 ?? '').trim() === 'true',
   },
 });

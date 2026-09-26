@@ -1213,6 +1213,161 @@ describe("the admin panel's rider-fleet API layer against the real server", () =
       expect((await W.db.deliveryZone.findUniqueOrThrow({ where: { id: W.createdZoneId } })).radiusKm).toBe(7);
       expect(await auditCount("rider_zone.update", W.createdZoneId)).toBe(2);
     });
+
+    // ---- R7: the cells a zone is painted out of ------------------------
+    // The DATABASE is the second opinion throughout: cells are read back with SQL, and the
+    // counts the panel prints (active zones, cells held, unzoned open jobs) are recomputed
+    // here from the tables, sharing no code with the server.
+    const cellsOf = async (zoneId: string): Promise<string[]> =>
+      (await W.db.deliveryZoneCell.findMany({ where: { zoneId }, select: { cell: true } })).map((r: { cell: string }) => r.cell).sort();
+    // Real res-7 cells (computed once with h3-js and pasted, because h3-js never leaves the server):
+    // Mumbai and Delhi are valid, and 1,000+ km from the seeded zone's centre. The res-9 and res-6
+    // ones are cells of the wrong size.
+    const FAR_RES7_CELL = "87608b0b6ffffff";
+    const RES9_CELL = "893d14699c7ffff";
+    const RES6_CELL = "863d1469fffffff";
+
+    step("creating a zone also writes its starter cells: the response counts what the database holds, and the audit row carries the count", async () => {
+      const zone = (await zonesApi.listZones()).find((z) => z.id === W.createdZoneId)!;
+      const inDb = await cellsOf(W.createdZoneId);
+      // A 5 km circle around Mohali holds some res-7 hexagons (avg 5.16 km² each) and not the whole city.
+      expect(inDb.length).toBeGreaterThan(3);
+      expect(inDb.length).toBeLessThan(60);
+      expect(zone.cellCount).toBe(inDb.length);
+      expect(new Set(inDb).size).toBe(inDb.length);
+      const audit = await W.db.adminAuditLog.findFirst({ where: { action: "rider_zone.create", targetId: W.createdZoneId } });
+      expect(audit?.metadata).toMatchObject({ starterCells: inDb.length });
+    });
+
+    step("the grid is a list of hexagons: an opaque 15-hex id, six corners, and the zone that holds each — null where none does", async () => {
+      const grid = await zonesApi.getZoneGrid();
+      expectShape(grid, shapes.zoneGrid, "GET /admin/riders/zones/grid");
+      expect(grid.cells.length).toBeGreaterThan(50);
+      const ids = grid.cells.map((c) => c.cell);
+      expect(new Set(ids).size).toBe(ids.length);
+      // No pentagon anywhere near a tricity: every outline has six corners, and a centre sits inside its own outline's box.
+      for (const c of grid.cells) {
+        expect(c.boundary).toHaveLength(6);
+        const lats = c.boundary.map((p) => p.lat);
+        const lngs = c.boundary.map((p) => p.lng);
+        expect(c.center.lat).toBeGreaterThan(Math.min(...lats));
+        expect(c.center.lat).toBeLessThan(Math.max(...lats));
+        expect(c.center.lng).toBeGreaterThan(Math.min(...lngs));
+        expect(c.center.lng).toBeLessThan(Math.max(...lngs));
+      }
+      // The holder is what the tables say, cell by cell.
+      const held = await W.db.deliveryZoneCell.findMany({ select: { cell: true, zoneId: true } });
+      const holderOf = new Map<string, string>(held.map((r: { cell: string; zoneId: string }) => [r.cell, r.zoneId]));
+      for (const c of grid.cells) expect(c.zoneId).toBe(holderOf.get(c.cell) ?? null);
+      // Every held cell is on the map, and some cells are free to paint.
+      for (const cell of holderOf.keys()) expect(ids).toContain(cell);
+      expect(grid.cells.some((c) => c.zoneId === null)).toBe(true);
+      expect(grid.cells.some((c) => c.zoneId === W.createdZoneId)).toBe(true);
+    });
+
+    step("painting cells is a full replacement, all or nothing: the answer counts them, the database holds exactly them, the audit row counts what moved", async () => {
+      const grid = await zonesApi.getZoneGrid();
+      const nearest = grid.cells
+        .filter((c) => c.zoneId === null)
+        .sort((a, b) => Math.hypot(a.center.lat - PICKUP.lat, a.center.lng - PICKUP.lng) - Math.hypot(b.center.lat - PICKUP.lat, b.center.lng - PICKUP.lng))
+        .map((c) => c.cell);
+      expect(nearest.length).toBeGreaterThanOrEqual(4);
+      const [a, b, c, d] = nearest;
+
+      const first = await zonesApi.setZoneCells(W.seededZone.id, [a, b, c]);
+      expectShape(first, shapes.zone, "PUT /admin/riders/zones/:id/cells");
+      expect(first).toMatchObject({ id: W.seededZone.id, name: W.seededZone.name, cellCount: 3 });
+      expect(await cellsOf(W.seededZone.id)).toEqual([a, b, c].sort());
+      expect(await auditCount("rider_zone.cells_set", W.seededZone.id)).toBe(1);
+
+      // The array is the WHOLE set: b and c out, d in, a kept — and a repeated id is one cell.
+      const second = await zonesApi.setZoneCells(W.seededZone.id, [d, a, d]);
+      expect(second.cellCount).toBe(2);
+      expect(await cellsOf(W.seededZone.id)).toEqual([a, d].sort());
+      expect(await auditCount("rider_zone.cells_set", W.seededZone.id)).toBe(2);
+
+      // The grid now says so, and the freed cells are free again.
+      const after = await zonesApi.getZoneGrid();
+      const holder = (cell: string) => after.cells.find((x) => x.cell === cell)?.zoneId;
+      expect([holder(a), holder(d), holder(b), holder(c)]).toEqual([W.seededZone.id, W.seededZone.id, null, null]);
+      // The list carries the same count.
+      expect((await zonesApi.listZones()).find((z) => z.id === W.seededZone.id)?.cellCount).toBe(2);
+    });
+
+    step("a cell another zone holds is a 409 that names that zone, and nothing moves — not even the cells that were free", async () => {
+      const before = await cellsOf(W.seededZone.id);
+      const held = await cellsOf(W.createdZoneId);
+      const free = (await zonesApi.getZoneGrid()).cells.find((c) => c.zoneId === null)!.cell;
+      const error = refused(
+        await refusal("a held cell", () => zonesApi.setZoneCells(W.seededZone.id, [...before, held[0], free])),
+        409,
+        `Contract Zone Renamed ${RUN}`,
+        "already belong to",
+      );
+      // The sentence names the zone and never a cell id.
+      expect(error.message).not.toMatch(/[0-9a-f]{15}/);
+      expect(await cellsOf(W.seededZone.id)).toEqual(before);
+      expect(await cellsOf(W.createdZoneId)).toEqual(held);
+    });
+
+    step("a cell that is not one of the map's, a hexagon of the wrong size, one a continent away, an unknown zone and a malformed body are refused, each with a sentence", async () => {
+      const before = await cellsOf(W.seededZone.id);
+      const audits = await auditCount("rider_zone.cells_set", W.seededZone.id);
+      for (const [why, cells] of [
+        ["not a cell", ["not-a-cell"]],
+        ["all zeros", ["000000000000000"]],
+        ["a res-9 cell", [RES9_CELL]],
+        ["a res-6 cell", [RES6_CELL]],
+        ["a real cell 1,000 km away", [FAR_RES7_CELL]],
+      ] as const) {
+        const error = refused(await refusal(why, () => zonesApi.setZoneCells(W.seededZone.id, [...cells])), 400);
+        expect(error.message).not.toMatch(/[0-9a-f]{15}/);
+      }
+      refused(await refusal("no such zone", () => zonesApi.setZoneCells("cnosuchzone000000000000", [])), 404, "Zone not found");
+      // Nothing was written by any of them.
+      expect(await cellsOf(W.seededZone.id)).toEqual(before);
+      expect(await auditCount("rider_zone.cells_set", W.seededZone.id)).toBe(audits);
+    });
+
+    step("coverage says which geometry decides, and its counts are the tables' own; a kitchen is a name and a coarse place, never an address", async () => {
+      const coverage = await zonesApi.getZoneCoverage();
+      expectShape(coverage, shapes.zoneCoverage, "GET /admin/riders/zones/coverage");
+      // The contract server runs with the flag unset: circles decide.
+      expect(coverage.cellsDecide).toBe(false);
+      const [{ active }] = await W.db.$queryRawUnsafe<{ active: number }[]>(`SELECT count(*)::int AS active FROM "DeliveryZone" WHERE "isActive" = true`);
+      const [{ held }] = await W.db.$queryRawUnsafe<{ held: number }[]>(
+        `SELECT count(*)::int AS held FROM "DeliveryZoneCell" c JOIN "DeliveryZone" z ON z.id = c."zoneId" WHERE z."isActive" = true`,
+      );
+      const [{ open }] = await W.db.$queryRawUnsafe<{ open: number }[]>(
+        `SELECT count(*)::int AS open FROM "DeliveryJob" WHERE "zoneId" IS NULL AND status::text NOT IN ('delivered','failed','cancelled','returned')`,
+      );
+      expect(coverage.activeZones).toBe(active);
+      expect(coverage.cellsHeld).toBe(held);
+      expect(coverage.unzonedOpenJobs).toBe(open);
+      // The seeded jobs include open ones with no zone, so this is not vacuously zero.
+      expect(coverage.unzonedOpenJobs).toBeGreaterThan(0);
+      expect(coverage.kitchensOutside.length).toBeLessThanOrEqual(50);
+      expect(coverage.kitchensOutsideTotal).toBeGreaterThanOrEqual(coverage.kitchensOutside.length);
+      const names = coverage.kitchensOutside.map((k) => k.name);
+      expect(names).toEqual([...names].sort((x, y) => (x < y ? -1 : x > y ? 1 : 0)));
+      assertNoKeys(coverage, ["lat", "lng", "latitude", "longitude", "address", "pickupAddress", "pickupLine1", "phone"], "GET /admin/riders/zones/coverage");
+    });
+
+    step("closing a zone keeps its cells and takes them out of the count; reopening brings them back", async () => {
+      const before = await zonesApi.getZoneCoverage();
+      const cells = await cellsOf(W.seededZone.id);
+      const closed = await zonesApi.updateZone(W.seededZone.id, { isActive: false });
+      expect(closed).toMatchObject({ isActive: false, cellCount: cells.length });
+      expect(await cellsOf(W.seededZone.id)).toEqual(cells);
+      const during = await zonesApi.getZoneCoverage();
+      expect(during.activeZones).toBe(before.activeZones - 1);
+      expect(during.cellsHeld).toBe(before.cellsHeld - cells.length);
+      // The cells are still taken: the grid still says who holds them.
+      const grid = await zonesApi.getZoneGrid();
+      for (const cell of cells) expect(grid.cells.find((c) => c.cell === cell)?.zoneId).toBe(W.seededZone.id);
+      await zonesApi.updateZone(W.seededZone.id, { isActive: true });
+      expect(await zonesApi.getZoneCoverage()).toMatchObject({ activeZones: before.activeZones, cellsHeld: before.cellsHeld });
+    });
   });
 
   // -------------------------------------------------------------------
@@ -1749,6 +1904,8 @@ describe("the admin panel's rider-fleet API layer against the real server", () =
       expectShape((await riders.getAdminRider(W.active.riderId))!, shapes.riderDetail, "sub-admin GET /admin/riders/:id");
       expectShape(await sosApi.listAdminSos({ status: "all", pageSize: 100 }), shapes.sosPage, "sub-admin GET /admin/sos");
       expect((await zonesApi.listZones()).length).toBeGreaterThan(0);
+      expectShape(await zonesApi.getZoneGrid(), shapes.zoneGrid, "sub-admin GET /admin/riders/zones/grid");
+      expectShape(await zonesApi.getZoneCoverage(), shapes.zoneCoverage, "sub-admin GET /admin/riders/zones/coverage");
       expectShape(await deliveries.listDeliveries(), shapes.deliveriesPage, "sub-admin GET /admin/deliveries");
       expect(await deliveries.getDelivery(W.jobs.locked.id)).toBeDefined();
       expectShape(await deliveries.listApprovedRiders(), shapes.riderPickerPage, "sub-admin picker");

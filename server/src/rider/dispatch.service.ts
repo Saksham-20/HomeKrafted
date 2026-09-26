@@ -11,7 +11,9 @@ import { DeliveryJob, DeliveryZone, Rider } from '@prisma/client';
 import { AppConfig } from '../config/configuration';
 import { PrismaService } from '../prisma/prisma.service';
 import { NotificationsDeliveryService } from '../notifications/notifications-delivery.service';
-import { zoneFor } from './zones';
+import { zoneFor, zoneForCell, HeldCell } from './zones';
+import { loadHeldCells } from './zone-cells';
+import { cellEligibilityFor, pickupCellOf } from './zone-eligibility';
 import { rankCandidates, DispatchCandidate, LOCATION_STALE_SECONDS } from './dispatch';
 import { RiderSettingsService, RiderDispatchSettings } from './rider-settings.service';
 import { JOB_WITH_RELATIONS_INCLUDE, JobWithRelations } from './rider-jobs.types';
@@ -21,6 +23,18 @@ import { mapActiveJobForRider, mapOfferForRider } from './rider-jobs.mapper';
 const TICK_INTERVAL_MS = 5000;
 /** Statuses that count as "this rider is already carrying something" for dispatch eligibility. */
 const ACTIVE_JOB_STATUSES: DeliveryJob['status'][] = ['accepted', 'at_pickup', 'picked_up', 'at_drop'];
+/** How many disagreeing jobs the shadow log remembers before it starts over — a bound, not a tuning knob. */
+const SHADOW_LOG_CAP = 5000;
+
+/**
+ * Everything zone-shaped one tick needs, read once and shared by every job in
+ * it: the active circles, who holds which cell, and which geometry decides.
+ */
+interface ZoneContext {
+  zones: DeliveryZone[];
+  held: Map<string, HeldCell>;
+  cellsDecide: boolean;
+}
 
 /**
  * D6's offer loop: every 5s, expire anything past its `expiresAt`, then
@@ -38,6 +52,13 @@ export class DispatchService implements OnModuleInit, OnModuleDestroy {
   private ticking = false;
   /** In-memory, cleared the moment a job stops being unassigned — same single-process assumption as `ShippingService.polling`. A restart re-arms it, which only costs one duplicate admin message. */
   private alertedJobIds = new Set<string>();
+  /**
+   * R7 shadow mode: jobs whose circle answer and cell answer have already been
+   * logged as disagreeing, so one job is one line per process, not one line every
+   * five seconds while it waits for a rider. Grows only on a disagreement, and is
+   * dropped whole past `SHADOW_LOG_CAP` rather than allowed to grow for ever.
+   */
+  private shadowLoggedJobIds = new Set<string>();
 
   constructor(
     private readonly prisma: PrismaService,
@@ -48,6 +69,11 @@ export class DispatchService implements OnModuleInit, OnModuleDestroy {
 
   isEnabled(): boolean {
     return this.config.get('rider.dispatchEnabled', { infer: true }) === true;
+  }
+
+  /** `RIDER_ZONES_H3`: hexagons decide who is in a zone (on) or circles still do (off, the default). */
+  zonesDecide(): boolean {
+    return this.config.get('rider.zonesH3', { infer: true }) === true;
   }
 
   onModuleInit(): void {
@@ -78,11 +104,22 @@ export class DispatchService implements OnModuleInit, OnModuleDestroy {
     const settings = await this.settingsService.get();
 
     const unassigned = await this.prisma.deliveryJob.findMany({ where: { status: 'unassigned' } });
+    // Nothing waiting: an idle fleet costs the tick exactly what it always did.
+    if (unassigned.length === 0) return { expired, offered: 0, alerted: 0 };
+
+    // Read once per tick, not once per job.
+    const zoneContext: ZoneContext = {
+      zones: await this.prisma.deliveryZone.findMany({ where: { isActive: true } }),
+      held: await loadHeldCells(this.prisma),
+      cellsDecide: this.zonesDecide(),
+    };
+    this.logShadowDisagreements(unassigned, zoneContext);
+
     let offered = 0;
     let alerted = 0;
 
     for (const job of unassigned) {
-      const madeOffer = await this.offerNext(job, now, settings);
+      const madeOffer = await this.offerNext(job, now, settings, zoneContext);
       if (madeOffer) {
         offered += 1;
         this.alertedJobIds.delete(job.id);
@@ -132,14 +169,14 @@ export class DispatchService implements OnModuleInit, OnModuleDestroy {
     return lastOffer.respondedAt ?? lastOffer.expiresAt;
   }
 
-  private async offerNext(job: DeliveryJob, now: Date, settings: RiderDispatchSettings): Promise<boolean> {
+  private async offerNext(job: DeliveryJob, now: Date, settings: RiderDispatchSettings, zoneContext: ZoneContext): Promise<boolean> {
     // A rider who has asked to close their account is not offered work: the
     // request took them offline, and this is the second lock on that door.
     const online = await this.prisma.rider.findMany({ where: { status: 'approved', isOnline: true, deletionRequestedAt: null } });
     if (online.length === 0) return false;
     const riderIds = online.map((r) => r.id);
 
-    const [activeJobRiders, pendingOfferRiders, priorOfferRiders, cashRows, deliveredTodayRows, zones] =
+    const [activeJobRiders, pendingOfferRiders, priorOfferRiders, cashRows, deliveredTodayRows] =
       await Promise.all([
         this.prisma.deliveryJob.findMany({
           where: { riderId: { in: riderIds }, status: { in: ACTIVE_JOB_STATUSES } },
@@ -161,7 +198,6 @@ export class DispatchService implements OnModuleInit, OnModuleDestroy {
           where: { riderId: { in: riderIds }, status: 'delivered', deliveredAt: { gte: startOfDay(now) } },
           _count: { _all: true },
         }),
-        this.prisma.deliveryZone.findMany({ where: { isActive: true } }),
       ]);
 
     const activeSet = new Set(activeJobRiders.map((r) => r.riderId).filter((id): id is string => Boolean(id)));
@@ -170,20 +206,37 @@ export class DispatchService implements OnModuleInit, OnModuleDestroy {
     const cashByRider = new Map(cashRows.map((c) => [c.riderId, Number(c._sum.amount ?? 0)]));
     const deliveredTodayByRider = new Map(deliveredTodayRows.map((d) => [d.riderId, d._count._all]));
 
-    const candidates: DispatchCandidate[] = online.map((rider) => ({
-      riderId: rider.id,
-      approved: rider.status === 'approved',
-      online: rider.isOnline,
-      lastLat: rider.lastLat,
-      lastLng: rider.lastLng,
-      lastLocationAt: rider.lastLocationAt,
-      hasActiveJob: activeSet.has(rider.id) || pendingSet.has(rider.id),
-      alreadyOffered: priorSet.has(rider.id),
-      zoneEligible: this.isZoneEligible(rider, job, zones),
-      cashBalance: cashByRider.get(rider.id) ?? 0,
-      cashLimit: Number(rider.cashLimit),
-      deliveriesToday: deliveredTodayByRider.get(rider.id) ?? 0,
-    }));
+    // Which geometry decides who is in the job's zone. Circles (off, the
+    // default) are the old code path untouched; cells build the job's
+    // eligibility test once and apply it to every rider. Either way the answer is
+    // two booleans: eligible (may be offered) and in-zone (ranked first).
+    const cellEligibility = zoneContext.cellsDecide
+      ? cellEligibilityFor({ job, held: zoneContext.held, spilloverRings: settings.spilloverRings })
+      : null;
+
+    const candidates: DispatchCandidate[] = online.map((rider) => {
+      const eligibility = cellEligibility
+        ? cellEligibility(rider)
+        : (() => {
+            const inCircle = this.isZoneEligible(rider, job, zoneContext.zones);
+            return { inZone: inCircle, zoneEligible: inCircle };
+          })();
+      return {
+        riderId: rider.id,
+        approved: rider.status === 'approved',
+        online: rider.isOnline,
+        lastLat: rider.lastLat,
+        lastLng: rider.lastLng,
+        lastLocationAt: rider.lastLocationAt,
+        hasActiveJob: activeSet.has(rider.id) || pendingSet.has(rider.id),
+        alreadyOffered: priorSet.has(rider.id),
+        zoneEligible: eligibility.zoneEligible,
+        inZone: eligibility.inZone,
+        cashBalance: cashByRider.get(rider.id) ?? 0,
+        cashLimit: Number(rider.cashLimit),
+        deliveriesToday: deliveredTodayByRider.get(rider.id) ?? 0,
+      };
+    });
 
     const ranked = rankCandidates({
       job: { pickupLat: job.pickupLat, pickupLng: job.pickupLng, codAmount: job.codAmount ? Number(job.codAmount) : null },
@@ -213,6 +266,43 @@ export class DispatchService implements OnModuleInit, OnModuleDestroy {
     if (rider.lastLat === null || rider.lastLng === null) return false;
     const riderZone = zoneFor({ lat: rider.lastLat, lng: rider.lastLng }, zones);
     return riderZone?.id === job.zoneId;
+  }
+
+  /**
+   * R7 shadow mode. For every job waiting for a rider, work out both zone
+   * answers — the circles' (`zoneFor` over the active zones) and the cells'
+   * (`zoneForCell` over the pickup's res-7 cell) — and `warn` **only** when they
+   * disagree, once per job per process. That is the log an operator reads to
+   * decide the day `RIDER_ZONES_H3` is safe to flip: a boring log means the
+   * hexagons put every pickup where the circles did (or somewhere somebody
+   * chose), an interesting one names the job and both zones by *name*. It runs
+   * whichever way the flag is set, on live data, and is never allowed to break
+   * a tick — a job whose pickup cannot be placed is skipped, not thrown on.
+   */
+  private logShadowDisagreements(jobs: DeliveryJob[], ctx: ZoneContext): void {
+    for (const job of jobs) {
+      if (this.shadowLoggedJobIds.has(job.id)) continue;
+      try {
+        const circleZoneId = zoneFor({ lat: job.pickupLat, lng: job.pickupLng }, ctx.zones)?.id ?? null;
+        const cellZoneId = zoneForCell(pickupCellOf(job), ctx.held);
+        if (circleZoneId === cellZoneId) continue;
+
+        // Names, never ids and never cells: this line is read by a person deciding
+        // whether to flip the flag. Both answers are active zones, so `ctx.zones`
+        // (the active set) holds every name that can appear here.
+        const nameOf = (id: string | null) => {
+          const name = id ? ctx.zones.find((z) => z.id === id)?.name : undefined;
+          return name ? `"${name}"` : 'no zone';
+        };
+        if (this.shadowLoggedJobIds.size >= SHADOW_LOG_CAP) this.shadowLoggedJobIds.clear();
+        this.shadowLoggedJobIds.add(job.id);
+        this.logger.warn(
+          `Zone shadow disagreement on job ${job.jobNumber}: circles say ${nameOf(circleZoneId)}, cells say ${nameOf(cellZoneId)} (${ctx.cellsDecide ? 'cells' : 'circles'} are deciding).`,
+        );
+      } catch (err) {
+        this.logger.warn(`Zone shadow check failed for job ${job.jobNumber}: ${String(err)}`);
+      }
+    }
   }
 
   private async alertAdminsOfNoCandidate(job: DeliveryJob): Promise<void> {

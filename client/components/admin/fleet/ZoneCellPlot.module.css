@@ -1,0 +1,199 @@
+/*
+  The cell editor's plot. State is never colour alone (WCAG 1.4.1), so each one
+  carries a second cue that survives greyscale:
+
+    this zone's cell     solid pine + a tick
+    added, not saved     the same, ringed in gold
+    removed, not saved   hollow, dashed gold outline + a dash
+    another zone's       a hatch (diagonal lines) over a tint, + its name on the map
+    nobody's             hollow
+
+  Strokes are `non-scaling-stroke`, so a 1px line stays 1px at any zoom. Cell
+  fills are CSS; the only fill set from script is another zone's pattern, and
+  the `.other` rule deliberately sets none, so that attribute is not overridden.
+  Contrast for every pair here is asserted by `lib/fleet/zone-cell-contrast.spec.ts`,
+  which reads this file.
+*/
+
+.wrap {
+  display: grid;
+  gap: var(--hk-s2);
+  min-width: 0;
+}
+
+.scroll {
+  position: relative;
+  overflow: auto;
+  border: 1px solid var(--hk-border-2);
+  border-radius: var(--hk-r-lg);
+  background: var(--hk-surface);
+  -webkit-overflow-scrolling: touch;
+}
+
+/* Zoomed in, the plot scrolls inside a box rather than making the page enormous. */
+.zoomed {
+  max-height: min(82vh, 780px);
+}
+
+.svg {
+  display: block;
+  height: auto;
+  max-width: none;
+  touch-action: manipulation;
+}
+
+/* ---- Cells -------------------------------------------------------------- */
+
+.cell {
+  cursor: pointer;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+  /* The visible ring is drawn as its own two-line shape (below): an outline on an
+     SVG child is not drawn by every browser, and one line would vanish on pine. */
+  outline: none;
+}
+
+.free {
+  fill: var(--hk-surface);
+  stroke: var(--hk-muted);
+  stroke-width: 1px;
+}
+
+.free:hover {
+  fill: var(--hk-pine-tint);
+}
+
+.mine {
+  fill: var(--hk-pine);
+  stroke: var(--hk-surface);
+  stroke-width: 1px;
+}
+
+.mine:hover {
+  fill: var(--hk-pine-grad-a);
+}
+
+.other {
+  stroke: var(--hk-muted);
+  stroke-width: 1px;
+  cursor: not-allowed;
+}
+
+/* ---- Overlays: drawn above every cell so no neighbour hides them --------- */
+
+.decor {
+  pointer-events: none;
+}
+
+.outlineAdded,
+.outlineRemoved {
+  fill: none;
+  stroke: var(--hk-gold);
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.outlineAdded {
+  stroke-width: 3px;
+}
+
+.outlineRemoved {
+  stroke-width: 2px;
+  stroke-dasharray: 5 3;
+}
+
+.check,
+.minus {
+  fill: none;
+  stroke-width: 2.5px;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.check {
+  stroke: var(--hk-surface);
+}
+
+.minus {
+  stroke: var(--hk-gold-text-sm);
+}
+
+/* Two lines, so one of them is always visible against whatever is beneath. */
+.ringOuter,
+.ringInner {
+  fill: none;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.ringOuter {
+  stroke: var(--hk-surface);
+  stroke-width: 6px;
+}
+
+.ringInner {
+  stroke: var(--hk-ink);
+  stroke-width: 3px;
+}
+
+/* ---- Another zone's hatch ------------------------------------------------ */
+
+.hatchLine {
+  stroke: var(--hk-muted);
+  stroke-width: 1.2;
+}
+
+.tint0 {
+  fill: var(--hk-terracotta-tint);
+}
+
+.tint1 {
+  fill: var(--hk-gold-tint);
+}
+
+.tint2 {
+  fill: var(--hk-whatsapp-tint);
+}
+
+.tint3 {
+  fill: var(--hk-saffron-tint);
+}
+
+/* ---- Labels -------------------------------------------------------------- */
+
+.zoneLabel,
+.landmarkLabel {
+  font-family: var(--hk-font-body);
+  stroke: var(--hk-surface);
+  stroke-linejoin: round;
+  paint-order: stroke;
+  user-select: none;
+}
+
+.zoneLabel {
+  fill: var(--hk-ink);
+  font-weight: 700;
+}
+
+.landmarkLabel {
+  fill: var(--hk-ink-2);
+  font-weight: 500;
+}
+
+.dot {
+  fill: var(--hk-surface);
+  stroke: var(--hk-ink);
+  stroke-width: 1.5px;
+  vector-effect: non-scaling-stroke;
+}
+
+/* ---- Caption ------------------------------------------------------------- */
+
+.caption {
+  margin: 0;
+  min-height: 1.6em;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--hk-ink-3);
+}

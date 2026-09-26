@@ -1,4 +1,5 @@
-import { zoneFor, ZoneCircle } from '../../src/rider/zones';
+import { zoneFor, zoneForCell, HeldCell, ZoneCircle } from '../../src/rider/zones';
+import { neighbourCells, zoneCellFor } from '../../src/rider/h3';
 
 /**
  * `zoneFor` — R1's dispatch-zone lookup (the D5 circles). Real tricity
@@ -37,5 +38,54 @@ describe('zoneFor', () => {
 
   it('returns null with no zones at all', () => {
     expect(zoneFor(SECTOR_17, [])).toBeNull();
+  });
+});
+
+/**
+ * R7 — the same question answered by hexagons. A cell has at most one holder
+ * (`DeliveryZoneCell.cell` is unique), so there is no tie-break to test: what is
+ * left to pin is the hole, the closed zone and the shapes of "no answer".
+ */
+describe('zoneForCell', () => {
+  const cellA = zoneCellFor(SECTOR_17) as string;
+  const cellB = neighbourCells(cellA, 1)[0] as string;
+  const cellHole = neighbourCells(cellA, 2).find((c) => !neighbourCells(cellA, 1).includes(c)) as string;
+
+  const held = (entries: [string, HeldCell][]): ReadonlyMap<string, HeldCell> => new Map(entries);
+
+  it('a cell an open zone holds resolves to that zone', () => {
+    expect(zoneForCell(cellA, held([[cellA, { zoneId: 'z1', isActive: true }]]))).toBe('z1');
+  });
+
+  it('each cell resolves to its own holder — two zones sharing a border never blur into one', () => {
+    const map = held([
+      [cellA, { zoneId: 'z1', isActive: true }],
+      [cellB, { zoneId: 'z2', isActive: true }],
+    ]);
+    expect(zoneForCell(cellA, map)).toBe('z1');
+    expect(zoneForCell(cellB, map)).toBe('z2');
+  });
+
+  it('a cell nobody holds is a hole, and a hole is null (the caller fails open and lists it) — not an error', () => {
+    const map = held([[cellA, { zoneId: 'z1', isActive: true }]]);
+    expect(zoneForCell(cellHole, map)).toBeNull();
+  });
+
+  it('a closed zone’s cells never match: they are kept, and they stop resolving', () => {
+    expect(zoneForCell(cellA, held([[cellA, { zoneId: 'z1', isActive: false }]]))).toBeNull();
+  });
+
+  it('a coordinate that could not be placed (null cell) is null, and so is an empty map', () => {
+    expect(zoneForCell(null, held([[cellA, { zoneId: 'z1', isActive: true }]]))).toBeNull();
+    expect(zoneForCell(cellA, held([]))).toBeNull();
+  });
+
+  it('an open zone next door to a closed one still resolves — closing one does not blank the other', () => {
+    const map = held([
+      [cellA, { zoneId: 'z1', isActive: false }],
+      [cellB, { zoneId: 'z2', isActive: true }],
+    ]);
+    expect(zoneForCell(cellA, map)).toBeNull();
+    expect(zoneForCell(cellB, map)).toBe('z2');
   });
 });

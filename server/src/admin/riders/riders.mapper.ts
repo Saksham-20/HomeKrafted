@@ -149,7 +149,12 @@ export function mapRiderDetail(
   };
 }
 
-export function mapZone(zone: DeliveryZone) {
+/**
+ * `cellCount` (R7) is how many H3 hexagons the zone holds — never the cells
+ * themselves, and never an id: a cell is plumbing, and the editor gets outlines
+ * from `GET /admin/riders/zones/grid`. It is counted by the caller from rows.
+ */
+export function mapZone(zone: DeliveryZone, cellCount: number) {
   return {
     id: zone.id,
     name: zone.name,
@@ -158,6 +163,7 @@ export function mapZone(zone: DeliveryZone) {
     centerLng: zone.centerLng,
     radiusKm: zone.radiusKm,
     isActive: zone.isActive,
+    cellCount,
     createdAt: zone.createdAt.toISOString(),
     updatedAt: zone.updatedAt.toISOString(),
   };

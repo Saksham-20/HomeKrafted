@@ -14,6 +14,7 @@ function candidate(overrides: Partial<DispatchCandidate> & { riderId: string }):
     hasActiveJob: false,
     alreadyOffered: false,
     zoneEligible: true,
+    inZone: true,
     cashBalance: 0,
     cashLimit: 1500,
     deliveriesToday: 0,
@@ -109,5 +110,70 @@ describe('rankCandidates', () => {
     const b = candidate({ riderId: 'b', lastLat: 30.7154, lastLng: 76.758 });
     const result = rankCandidates({ job: JOB, candidates: [a, b], now: NOW });
     expect(result).toHaveLength(2);
+  });
+});
+
+/**
+ * R7 — `inZone` is the first sort key. The job is at Sector 17 (30.7418, 76.7822);
+ * one degree of latitude is 111.195 km on the sphere `distanceKm` uses, so a rider
+ * 0.0045 deg north is 0.50 km away and one 0.045 deg south is 5.00 km away. Those two
+ * figures are hand-derived, not read off the code.
+ */
+describe('rankCandidates — in-zone first, then distance, then deliveries today (R7)', () => {
+  const HALF_KM_NORTH = { lastLat: JOB.pickupLat + 0.0045, lastLng: JOB.pickupLng };
+  const FIVE_KM_SOUTH = { lastLat: JOB.pickupLat - 0.045, lastLng: JOB.pickupLng };
+
+  it('a rider 0.5 km away who is only in the spillover ring ranks AFTER a rider 5 km away who is inside the zone', () => {
+    const spill = candidate({ riderId: 'spill', ...HALF_KM_NORTH, inZone: false, zoneEligible: true });
+    const inside = candidate({ riderId: 'inside', ...FIVE_KM_SOUTH, inZone: true, zoneEligible: true });
+    expect(rankCandidates({ job: JOB, candidates: [spill, inside], now: NOW })).toEqual(['inside', 'spill']);
+    expect(rankCandidates({ job: JOB, candidates: [inside, spill], now: NOW })).toEqual(['inside', 'spill']);
+  });
+
+  it('the spillover rider is still OFFERED when nobody inside is available — eligible and ranked lower, not invisible', () => {
+    const spill = candidate({ riderId: 'spill', ...HALF_KM_NORTH, inZone: false, zoneEligible: true });
+    expect(rankCandidates({ job: JOB, candidates: [spill], now: NOW })).toEqual(['spill']);
+  });
+
+  it('an in-zone rider who is unavailable (busy with another job) leaves the spillover rider first', () => {
+    const spill = candidate({ riderId: 'spill', ...HALF_KM_NORTH, inZone: false, zoneEligible: true });
+    const busy = candidate({ riderId: 'busy', ...FIVE_KM_SOUTH, inZone: true, hasActiveJob: true });
+    expect(rankCandidates({ job: JOB, candidates: [busy, spill], now: NOW })).toEqual(['spill']);
+  });
+
+  it('a rider outside both the zone and the ring is not eligible at all, however close', () => {
+    const outside = candidate({ riderId: 'outside', ...HALF_KM_NORTH, inZone: false, zoneEligible: false });
+    expect(rankCandidates({ job: JOB, candidates: [outside], now: NOW })).toEqual([]);
+  });
+
+  it('two in-zone riders are ordered by distance, and so are two spillover riders — inZone is a partition, not a distance', () => {
+    const inNear = candidate({ riderId: 'inNear', ...HALF_KM_NORTH, inZone: true });
+    const inFar = candidate({ riderId: 'inFar', ...FIVE_KM_SOUTH, inZone: true });
+    const spillNear = candidate({ riderId: 'spillNear', lastLat: JOB.pickupLat + 0.009, lastLng: JOB.pickupLng, inZone: false }); // 1.0 km
+    const spillFar = candidate({ riderId: 'spillFar', lastLat: JOB.pickupLat + 0.018, lastLng: JOB.pickupLng, inZone: false }); // 2.0 km
+    expect(rankCandidates({ job: JOB, candidates: [spillFar, inFar, spillNear, inNear], now: NOW })).toEqual([
+      'inNear',
+      'inFar',
+      'spillNear',
+      'spillFar',
+    ]);
+  });
+
+  it('fewest deliveries today still breaks an exact tie inside a group, and never overrides the zone: a busy in-zone rider beats an idle spillover rider at the same spot', () => {
+    const busyInside = candidate({ riderId: 'busyInside', inZone: true, deliveriesToday: 9 });
+    const idleSpill = candidate({ riderId: 'idleSpill', inZone: false, deliveriesToday: 0 });
+    const idleInside = candidate({ riderId: 'idleInside', inZone: true, deliveriesToday: 0 });
+    expect(rankCandidates({ job: JOB, candidates: [idleSpill, busyInside, idleInside], now: NOW })).toEqual([
+      'idleInside',
+      'busyInside',
+      'idleSpill',
+    ]);
+  });
+
+  it('with every eligible rider in-zone the order is exactly the pre-R7 order (distance, then deliveries) — rings: 0 changes nothing', () => {
+    const a = candidate({ riderId: 'a', ...FIVE_KM_SOUTH, inZone: true, deliveriesToday: 0 });
+    const b = candidate({ riderId: 'b', ...HALF_KM_NORTH, inZone: true, deliveriesToday: 3 });
+    const c = candidate({ riderId: 'c', ...HALF_KM_NORTH, inZone: true, deliveriesToday: 1 });
+    expect(rankCandidates({ job: JOB, candidates: [a, b, c], now: NOW })).toEqual(['c', 'b', 'a']);
   });
 });

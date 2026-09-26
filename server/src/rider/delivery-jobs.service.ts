@@ -1,9 +1,13 @@
 import * as crypto from 'crypto';
 import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { DeliveryJob, Prisma } from '@prisma/client';
+import { AppConfig } from '../config/configuration';
 import { PrismaService } from '../prisma/prisma.service';
 import { distanceKm } from '../common/geo';
-import { zoneFor } from './zones';
+import { zoneFor, zoneForCell } from './zones';
+import { zoneCellFor } from './h3';
+import { loadHeldCells } from './zone-cells';
 import { ROAD_FACTOR } from './dispatch';
 import { allocateCodAmount } from './cod-split';
 import { payFor } from './rider-pay';
@@ -44,6 +48,7 @@ export class DeliveryJobsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly settings: RiderSettingsService,
+    private readonly config: ConfigService<AppConfig, true>,
   ) {}
 
   async createForOrder(orderId: string, vendorId: string): Promise<DeliveryJob[]> {
@@ -95,8 +100,20 @@ export class DeliveryJobsService {
     }));
     const codByAddress = allocateCodAmount(subtotalByAddress, vendorCodShare);
 
-    const zones = await this.prisma.deliveryZone.findMany({ where: { isActive: true } });
-    const zone = zoneFor({ lat: vendor.lat, lng: vendor.lng }, zones);
+    // R7. The pickup's res-7 cell is always written with the job (data has to
+    // accumulate before anybody flips the flag); which geometry decides the
+    // job's `zoneId` is `RIDER_ZONES_H3`. Off = the D5 circles, exactly as
+    // before. On = the zone holding the pickup's cell — and a cell nobody holds
+    // is no zone at all, which dispatch reads as "constrains nobody" (fail
+    // open) and the admin coverage panel lists.
+    const pickupCell = zoneCellFor({ lat: vendor.lat, lng: vendor.lng });
+    let zoneId: string | null;
+    if (this.config.get('rider.zonesH3', { infer: true }) === true) {
+      zoneId = zoneForCell(pickupCell, await loadHeldCells(this.prisma));
+    } else {
+      const zones = await this.prisma.deliveryZone.findMany({ where: { isActive: true } });
+      zoneId = zoneFor({ lat: vendor.lat, lng: vendor.lng }, zones)?.id ?? null;
+    }
     const paySettings = await this.settings.get();
 
     // Everything that reads is done before the lock is taken, so the
@@ -128,11 +145,13 @@ export class DeliveryJobsService {
           orderId,
           vendorId,
           addressId,
-          zoneId: zone?.id,
+          zoneId,
           pickupLat: vendor.lat,
           pickupLng: vendor.lng,
+          pickupCell,
           dropLat: address.lat,
           dropLng: address.lng,
+          dropCell: zoneCellFor({ lat: address.lat, lng: address.lng }),
           distanceKm: roadKm,
           codAmount: codAmount > 0 ? codAmount : null,
           basePay: quote.basePay / 100,

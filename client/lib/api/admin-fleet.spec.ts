@@ -20,7 +20,7 @@ jest.mock("./http", () => {
   return {
     ...actual,
     isMockMode: () => mockMode,
-    http: { get: jest.fn(), post: jest.fn(), patch: jest.fn() },
+    http: { get: jest.fn(), post: jest.fn(), patch: jest.fn(), put: jest.fn() },
   };
 });
 
@@ -36,17 +36,19 @@ import {
   reassignDelivery,
   searchMarketplaceOrders,
 } from "./admin-deliveries";
-import { createZone, listZones, updateZone } from "./admin-zones";
+import { createZone, getZoneCoverage, getZoneGrid, listZones, setZoneCells, updateZone } from "./admin-zones";
 
 const get = http.get as jest.MockedFunction<typeof http.get>;
 const post = http.post as jest.MockedFunction<typeof http.post>;
 const patch = http.patch as jest.MockedFunction<typeof http.patch>;
+const put = http.put as jest.MockedFunction<typeof http.put>;
 
 beforeEach(() => {
   mockMode = false;
   get.mockReset();
   post.mockReset();
   patch.mockReset();
+  put.mockReset();
 });
 
 describe("zones, real mode", () => {
@@ -80,6 +82,63 @@ describe("zones, real mode", () => {
   it("lets a validation refusal on an edit reach the screen too", async () => {
     patch.mockRejectedValueOnce(new ApiError(400, "BAD_REQUEST", "centerLat must not be greater than 32"));
     await expect(updateZone("z1", { centerLat: 90 })).rejects.toThrow("centerLat must not be greater than 32");
+  });
+});
+
+describe("zone cells, real mode (R7)", () => {
+  it("reads the grid from GET /admin/riders/zones/grid and hands back the server's outlines untouched", async () => {
+    const answer = {
+      cells: [{ cell: "861aaaaa1ffffff", center: { lat: 30.7, lng: 76.7 }, boundary: [{ lat: 30.71, lng: 76.7 }], zoneId: null }],
+    };
+    get.mockResolvedValueOnce(answer);
+    await expect(getZoneGrid()).resolves.toEqual(answer);
+    expect(get).toHaveBeenCalledWith("/admin/riders/zones/grid");
+  });
+
+  it("reads coverage from GET /admin/riders/zones/coverage", async () => {
+    const answer = {
+      cellsDecide: false,
+      activeZones: 2,
+      cellsHeld: 14,
+      kitchensOutside: [{ vendorId: "v1", name: "Sharma Kitchen", location: "Sector 22, Chandigarh" }],
+      kitchensOutsideTotal: 1,
+      unzonedOpenJobs: 0,
+    };
+    get.mockResolvedValueOnce(answer);
+    await expect(getZoneCoverage()).resolves.toEqual(answer);
+    expect(get).toHaveBeenCalledWith("/admin/riders/zones/coverage");
+  });
+
+  it("replaces a zone's cells with PUT to its own path, escaping the id and sending the whole set as { cells }", async () => {
+    put.mockResolvedValueOnce({ id: "z 1", cellCount: 2 });
+    await setZoneCells("z 1", ["861aaaaa1ffffff", "861aaaaa2ffffff"]);
+    expect(put).toHaveBeenCalledWith("/admin/riders/zones/z%201/cells", { cells: ["861aaaaa1ffffff", "861aaaaa2ffffff"] });
+  });
+
+  it("sends an empty list as an answer — taking every cell out is a real request, not a missing one", async () => {
+    put.mockResolvedValueOnce({ id: "z1", cellCount: 0 });
+    await setZoneCells("z1", []);
+    expect(put).toHaveBeenCalledWith("/admin/riders/zones/z1/cells", { cells: [] });
+  });
+
+  it("lets the 409 that names the holding zones reach the screen word for word", async () => {
+    const sentence = 'Some of those cells already belong to "Manimajra" and "Kharar". Take them out of those zones first.';
+    put.mockRejectedValueOnce(new ApiError(409, "CONFLICT", sentence));
+    await expect(setZoneCells("z1", ["861aaaaa1ffffff"])).rejects.toMatchObject({ status: 409, message: sentence });
+  });
+
+  it("lets a 400 and a 404 through too — a write that reports nothing has discarded the only explanation", async () => {
+    put.mockRejectedValueOnce(new ApiError(400, "BAD_REQUEST", "A zone can hold at most 250 cells."));
+    await expect(setZoneCells("z1", [])).rejects.toMatchObject({ status: 400 });
+    put.mockRejectedValueOnce(new ApiError(404, "NOT_FOUND", "Zone not found"));
+    await expect(setZoneCells("nope", [])).rejects.toMatchObject({ status: 404, message: "Zone not found" });
+  });
+
+  it("lets a failed read of the grid or coverage reject, so the screen can say it could not tell", async () => {
+    get.mockRejectedValueOnce(new ApiError(500, "ERROR", "Something went wrong."));
+    await expect(getZoneGrid()).rejects.toMatchObject({ status: 500 });
+    get.mockRejectedValueOnce(new ApiError(0, "NETWORK", "Could not reach the server."));
+    await expect(getZoneCoverage()).rejects.toMatchObject({ status: 0 });
   });
 });
 
@@ -263,6 +322,15 @@ describe("mock mode — no riders, and none invented", () => {
 
   it("answers every read empty without asking a server", async () => {
     await expect(listZones()).resolves.toEqual([]);
+    await expect(getZoneGrid()).resolves.toEqual({ cells: [] });
+    await expect(getZoneCoverage()).resolves.toEqual({
+      cellsDecide: false,
+      activeZones: 0,
+      cellsHeld: 0,
+      kitchensOutside: [],
+      kitchensOutsideTotal: 0,
+      unzonedOpenJobs: 0,
+    });
     await expect(listDeliveries()).resolves.toMatchObject({
       items: [],
       total: 0,
@@ -279,6 +347,7 @@ describe("mock mode — no riders, and none invented", () => {
     const writes: Array<() => Promise<unknown>> = [
       () => createZone({ name: "x", city: "y", centerLat: 30, centerLng: 76, radiusKm: 6 }),
       () => updateZone("z1", { isActive: false }),
+      () => setZoneCells("z1", ["861aaaaa1ffffff"]),
       () => createDelivery({ orderId: "o1", vendorId: "v1" }),
       () => reassignDelivery("d1", "r1"),
       () => cancelDelivery("d1", "x"),
@@ -289,5 +358,6 @@ describe("mock mode — no riders, and none invented", () => {
     }
     expect(post).not.toHaveBeenCalled();
     expect(patch).not.toHaveBeenCalled();
+    expect(put).not.toHaveBeenCalled();
   });
 });

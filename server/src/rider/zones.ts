@@ -42,3 +42,38 @@ export function zoneFor(point: Coords, zones: ZoneCircle[]): ZoneCircle | null {
       : nearest,
   );
 }
+
+/**
+ * Who holds a cell, as `zoneForCell` needs it — the `cell` id is the map key, so
+ * the value carries only the zone and whether it is open. Not the full Prisma
+ * row, for the same reason `ZoneCircle` is not: a test passes a plain object.
+ */
+export interface HeldCell {
+  zoneId: string;
+  isActive: boolean;
+}
+
+/**
+ * R7 — the zone an H3 res-7 cell belongs to, or `null`.
+ *
+ * The cell version of `zoneFor`, and the reason the tie-break is gone: a cell
+ * has at most one holder (`DeliveryZoneCell.cell` is unique), so there is
+ * nothing to choose between and no "nearest centre" to argue about. Everything
+ * else `zoneFor` guarantees carries over:
+ *
+ * - **A closed zone never matches.** Its cells are kept (reopening it loses
+ *   nothing) but they stop resolving — an admin who closes a zone must not have
+ *   it silently keep taking jobs.
+ * - **A hole is `null`, not an error.** A cell nobody holds, a `null` cell (a
+ *   coordinate that could not be placed) and an unknown id all answer `null`,
+ *   and the callers keep the fail-open rule for it: a job in a gap is
+ *   dispatched to everybody, and shows up in `/admin/riders/zones/coverage`.
+ *
+ * `zoneFor` stays, unchanged, until `RIDER_ZONES_H3` is deleted.
+ */
+export function zoneForCell(cell: string | null, held: ReadonlyMap<string, HeldCell>): string | null {
+  if (!cell) return null;
+  const holder = held.get(cell);
+  if (!holder || !holder.isActive) return null;
+  return holder.zoneId;
+}

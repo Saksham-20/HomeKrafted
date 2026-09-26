@@ -1970,7 +1970,32 @@ edit one with Name, City, Centre latitude, Centre longitude and a Radius in whol
 kilometres (the server accepts 3 to 10; the form warns under "Check before saving"
 when a value looks wrong). Closing a zone stops new riders choosing it and new
 deliveries being tagged with it; riders who already have it keep it. A zone is a
-circle today.
+circle that **decides who gets offers** until cells are switched on, and a set of hexagons
+underneath it (R7, below).
+
+**Zone cells (R7) — `/admin/zones` → Edit cells.** *Needs the live API — the mock
+has no zones and refuses a cell save with a sentence.* A banner at the top
+says which geometry decides — "Dispatch still uses the circles…" while `RIDER_ZONES_H3` is off,
+"Cells decide who gets offers." when it is on. Each row shows the zone's cell count with **Edit
+cells** and **Edit details**; a coverage panel lists the active zones, the cells they hold, the
+**kitchens no open zone covers** (names and the coarse area only — never an address) and the open
+deliveries that have no zone (a link to Rider deliveries).
+- Tab into the hexagon plot: **arrow keys** move to the neighbouring cell, **Space/Enter** adds or
+  removes it, **Escape** goes back (with unsaved edits you get an inline "Leave without saving?" step).
+  Every cell has a spoken name — "in ‹zone›, press to remove", "not in a zone, press to add", "held
+  by ‹other zone›" — and a cell is named by the **nearest landmark** ("1.2 km NE of Sector 17,
+  Chandigarh"), never by its id. A cell held by another zone is hatched and cannot be toggled;
+  this zone's are solid with a tick; unsaved additions have a gold ring and unsaved removals a dashed
+  outline. Zoom buttons and a live line ("14 cells · +2 −1 unsaved") sit beside it.
+- **Save** is enabled only when the set differs from what the server holds. Two windows: paint the
+  same cell in both — the second save is refused with the server's own sentence naming the first
+  zone, verbatim in a red notice, and the map re-reads.
+- A new zone starts with the cells inside its circle that nobody holds; **closing** a zone keeps its
+  cells (they stop counting and stay taken).
+- **Rider deliveries**: a delivery whose pickup no zone covers says **"No zone covers this pickup"**,
+  highlighted while it is open. It still dispatches — to everybody — which is the point of saying so.
+- Nothing changes for a rider until the flag is on; then a rider one hexagon outside a job's zone
+  gets the offer only when nobody inside is available.
 
 **Rider deliveries — `/admin/deliveries`.**
 

@@ -28,6 +28,8 @@ import type {
   AdminRiderPickerPage,
   AdminZone,
   KitchenCandidate,
+  ZoneCoverage,
+  ZoneGrid,
 } from "@/lib/types/rider-fleet";
 import type {
   AdminRiderDeposit,
@@ -295,8 +297,35 @@ export const zone: Check<AdminZone> = t.object({
   centerLng: t.number,
   radiusKm: t.integer,
   isActive: t.boolean,
+  // Optional in the client type only because a server older than R7 omits it; the
+  // server in this tree always sends it (list, create, patch and the cells write).
+  cellCount: t.integer,
   createdAt: t.isoDateTime,
   updatedAt: t.isoDateTime,
+});
+
+const latLng = t.object({ lat: t.number, lng: t.number });
+
+/** `GET /admin/riders/zones/grid` — the hexagons the cell editor draws. An id is an opaque 15-character key. */
+export const zoneGrid: Check<ZoneGrid> = t.object({
+  cells: t.arrayOf(
+    t.object({
+      cell: t.matching(/^[0-9a-f]{15}$/, "a 15-character lowercase hex cell id"),
+      center: latLng,
+      boundary: t.arrayOf(latLng),
+      zoneId: t.nullable(t.nonEmptyString),
+    }),
+  ),
+});
+
+/** `GET /admin/riders/zones/coverage` — what the panel says about the map. A kitchen carries a coarse label only. */
+export const zoneCoverage: Check<ZoneCoverage> = t.object({
+  cellsDecide: t.boolean,
+  activeZones: t.integer,
+  cellsHeld: t.integer,
+  kitchensOutside: t.arrayOf(t.object({ vendorId: id, name: t.nonEmptyString, location: t.string })),
+  kitchensOutsideTotal: t.integer,
+  unzonedOpenJobs: t.integer,
 });
 
 // ---------------------------------------------------------------------

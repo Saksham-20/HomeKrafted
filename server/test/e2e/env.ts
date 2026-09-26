@@ -86,4 +86,4 @@ process.env.SHADOWFAX_POLL_SECONDS = '0';
 // R1 — a private, disposable directory for a rider's KYC photos. Its own
 // path rather than the dev default so an e2e run never writes into a
 // developer's real `.private/rider-kyc`.
-process.env.RIDER_KYC_DIR = '.private/rider-kyc-e2e';
+process.env.RIDER_KYC_DIR = process.env.RIDER_KYC_DIR ?? '.private/rider-kyc-e2e';

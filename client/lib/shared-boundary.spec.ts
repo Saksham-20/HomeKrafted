@@ -1,4 +1,4 @@
-import { readFileSync, readdirSync, statSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 
 /*
@@ -45,6 +45,15 @@ import { stripComments } from "@/lib/testing/strip-comments";
  *    read answers `EMPTY_GIFT_INTENT` and every write is discarded — in
  *    silence, from inside a module whose comments promise the opposite.
  *    A ban with no scan is a comment.
+ *
+ * 6. **`h3-js`** (R7, `docs/RIDER-APP.md` D17) — a 464 KB Emscripten build with
+ *    no tree-shaking, so importing one function ships all of it. It is a
+ *    **server-only** dependency: the apps send `lat`/`lng` and the server
+ *    answers with a zone *name*, and the admin cell editor draws hexagon
+ *    outlines the server computed. Nothing on a phone or in a browser needs to
+ *    know what a cell is. Banned in `client/lib` (which the native app compiles),
+ *    in `components/` and `app/`, and absent from every package that is not the
+ *    server — a spec, not a comment, or the ban is decoration.
  *
  * The allowlists are registries with a stated reason per entry, so adding
  * one is a claim somebody has to write down — and every entry is asserted
@@ -236,5 +245,74 @@ describe("client/lib is importable by the native app", () => {
       }
     }
     expect(offenders).toEqual([]);
+  });
+});
+
+/**
+ * **`h3-js` is server-only** — see ban 6 in the header. Two halves: no source file
+ * on the client side names it (any quoted use — a static import, `require`, a
+ * dynamic `import()` — counts, because a bundler follows all three), and no
+ * package.json outside `server/` lists it, in any dependency block.
+ */
+describe("h3-js never reaches a browser or a phone", () => {
+  const REPO_ROOT = join(CLIENT_ROOT, "..");
+  /** Any quoted mention of the package or a path inside it, comments already stripped. */
+  const H3_IMPORT = /["']h3-js(?:\/[^"']*)?["']/;
+
+  it("is not named by anything in client/lib, client/components or client/app", () => {
+    const offenders: string[] = [];
+    for (const root of ["lib", "components", "app"]) {
+      for (const file of sourceFiles(join(CLIENT_ROOT, root))) {
+        if (H3_IMPORT.test(stripComments(readFileSync(file, "utf8")))) {
+          offenders.push(file.replace(CLIENT_ROOT + "/", ""));
+        }
+      }
+    }
+    expect(offenders).toEqual([]);
+  });
+
+  it("scans real files (guards against the scan silently matching nothing)", () => {
+    const scanned = ["lib", "components", "app"].flatMap((root) => sourceFiles(join(CLIENT_ROOT, root)));
+    expect(scanned.length).toBeGreaterThan(300);
+  });
+
+  it("recognises the ways a bundler would be told to include it", () => {
+    for (const line of [
+      'import { latLngToCell } from "h3-js";',
+      "const h3 = require('h3-js');",
+      'const h3 = await import("h3-js");',
+      'import h3 from "h3-js/dist/browser/h3-js.es.js";',
+    ]) {
+      expect(H3_IMPORT.test(line)).toBe(true);
+    }
+    // Not a mention: a package that merely starts the same way, or prose.
+    expect(H3_IMPORT.test('import x from "h3-js-extras";')).toBe(false);
+    expect(H3_IMPORT.test("// h3-js stays on the server")).toBe(false);
+  });
+
+  /** client, rider and mobile: not the server, whose dependency it is. */
+  const NON_SERVER_PACKAGES: { name: string; file: string; mustExist: boolean }[] = [
+    { name: "client", file: join(CLIENT_ROOT, "package.json"), mustExist: true },
+    { name: "rider", file: join(REPO_ROOT, "rider", "package.json"), mustExist: true },
+    { name: "mobile", file: join(REPO_ROOT, "mobile", "package.json"), mustExist: false },
+  ];
+
+  it("is in no dependency block of client, rider or mobile", () => {
+    const BLOCKS = ["dependencies", "devDependencies", "peerDependencies", "optionalDependencies"] as const;
+    const offenders: string[] = [];
+    for (const pkg of NON_SERVER_PACKAGES) {
+      if (!existsSync(pkg.file)) continue;
+      const manifest = JSON.parse(readFileSync(pkg.file, "utf8")) as Record<string, Record<string, string> | undefined>;
+      for (const block of BLOCKS) {
+        if (manifest[block] && "h3-js" in manifest[block]!) offenders.push(`${pkg.name} → ${block}`);
+      }
+    }
+    expect(offenders).toEqual([]);
+  });
+
+  it("checks the packages it names, so a rename of rider/ fails the build instead of quietly skipping the ban", () => {
+    for (const pkg of NON_SERVER_PACKAGES.filter((p) => p.mustExist)) {
+      expect(existsSync(pkg.file)).toBe(true);
+    }
   });
 });

@@ -18,6 +18,7 @@ import { isMockMode } from "@/lib/api/http";
 import { useAuth } from "@/lib/auth/AuthContext";
 import { formatAge } from "@/lib/fleet/delivery-age";
 import { formatRupees } from "@/lib/fleet/delivery-copy";
+import { isOpenDeliveryStatus, NO_ZONE_COVERS_PICKUP } from "@/lib/fleet/zone-cell-copy";
 import {
   DEFAULT_DELIVERY_FILTER,
   deliveryFilterOptions,
@@ -220,7 +221,11 @@ export function DeliveriesClient() {
                       label={deliveryStatusLabel(row.status)}
                       tone={deliveryStatusTone(row.status)}
                     />
-                    {row.zoneName ? <span className={styles.zone}>{row.zoneName}</span> : null}
+                    {row.zoneName ? (
+                      <span className={styles.zone}>{row.zoneName}</span>
+                    ) : (
+                      <span className={isOpenDeliveryStatus(row.status) ? styles.noZone : styles.zone}>{NO_ZONE_COVERS_PICKUP}</span>
+                    )}
                   </p>
                   <p className={styles.route}>
                     <span className="hk-sr-only">From </span>

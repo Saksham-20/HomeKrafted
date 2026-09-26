@@ -227,7 +227,7 @@ column changes meaning.
 
 ---
 
-## 3a. Zones are H3 hexagons (plan, 2026-09-25 — not built)
+## 3a. Zones are H3 hexagons (plan 2026-09-25; **built 2026-09-26 as R7, switched off** — §10 "R7 — as built")
 
 The owner asked whether Uber's H3 grid can replace the circles. It can, and
 it should, but **not by making a hexagon the zone** — by making a hexagon
@@ -453,7 +453,7 @@ action per screen, high contrast, works in Hindi/Punjabi.
 | **R4** ✅ | SOS, support tickets for riders, account deletion/data export requests, gig-worker CSV export, legal pages (`/rider/terms`, `/rider/privacy` on the website — Play needs public URLs). **Built 2026-09-25** (server, web, app, both contract harnesses; not deployed) — §10 "R4 — as built" | R1 |
 | **R5** | Rider app: auth, onboarding, home/duty with background location, offers, job flow with camera, cash, earnings, account/settings, help/SOS, i18n (en/hi/pa) | R1–R4 APIs |
 | **R6** | FCM ring + heads-up channel, call masking, Razorpay UPI deposit, admin web screens polish, Play Store: listing, data-safety form, background-location declaration video, internal → closed testing (Play requires 12 testers × 14 days for new personal accounts) | R5 |
-| **R7** | **H3 zones (§3a):** `DeliveryZoneCell`, cell columns, `latLngToCell` membership + `gridDisk` spillover ranking, the derive-from-circles migration behind `RIDER_ZONES_H3`, the admin cell editor, demand buckets on pings and jobs | R2 (schedulable any time after R4; **before** any heatmap or surge work) |
+| **R7** ✅ | **H3 zones (§3a) — built 2026-09-26, `RIDER_ZONES_H3` off, not deployed:** `DeliveryZoneCell`, cell columns, `latLngToCell` membership + `gridDisk` spillover ranking, the derive-from-circles migration behind `RIDER_ZONES_H3`, the admin cell editor, demand buckets on pings and jobs | R2 (schedulable any time after R4; **before** any heatmap or surge work) |
 | **W1** | Website: quick delivery for food at checkout (zone check against kitchen + buyer), COD at checkout with a per-order cap, live rider status on order page, seller handover photo in portal | R6 |
 
 ---
@@ -504,6 +504,10 @@ changes.
     six-cell zone (~31 km²) the right size for one rider pool?
 12. A map basemap for the admin cell editor: MapLibre against OSM tiles
     (usage policy applies), a paid tile key, or a committed static image?
+    **R7 shipped with none:** the editor is an SVG plot of the hexagons over the
+    21 curated `TRICITY_AREAS` landmarks, no tile server and no third-party
+    host. Still open: whether the people painting zones can do it well enough
+    without streets under the hexagons (11 and 12 are one question in practice).
 
 **Recorded in R4 — decisions taken and gaps found, to confirm, overturn or
 schedule.** The detail and the code that shows each is in §10 "R4 — as built".
@@ -1248,3 +1252,65 @@ the scratch DB; drift check clean but for the known `Product.allergens` line;
 script, `CHANGELOG.md`, and **`CLAUDE.md`'s Rider fleet section** — D5 is
 superseded and the file still says circles). Report: the derived cell set per
 seeded zone, every disagreement shadow mode logged, and the map tile decision.
+
+### R7 — as built (2026-09-26)
+
+Server and admin web, one migration, **`RIDER_ZONES_H3` off by default** — circles
+decide exactly as before until an operator has derived, reviewed and watched the
+cells. Committed, **not deployed**. Verified on a clean checkout of HEAD plus the
+commit: server unit 123 suites / 1,264 tests, the full server e2e 62 suites / 968 tests (the rider specs
+and `rider-zones-h3` among them), client jest 114 suites / 1,831 tests, and the admin contract
+harness 127 tests against the real built server.
+
+**What it is.** A zone is still a named thing a rider picks and a payout reports
+against; its geometry is now a set of res-7 H3 hexagons in `DeliveryZoneCell`, with
+`cell` **unique across every zone** (a second zone claiming one is a 409 naming the
+zone that holds it). `centerLat`/`centerLng`/`radiusKm` stay: where the map opens,
+the starter set a new zone is painted from, and the deciding geometry while the flag
+is off. `Rider.lastCell`, `DeliveryJob.pickupCell`/`dropCell` (res 7) and
+`RiderLocationPing.cell` (res 9, the demand bucket) are **caches** — every reader falls
+back to computing the cell from the stored latitude/longitude, so rows from before R7
+work with no backfill. The columns are written, and circles-vs-cells compared, **whichever
+way the flag is set**.
+
+**Dispatch with the flag on.** A job's zone is the zone holding its pickup cell. A rider
+is *in* it when their **home zone** matches **or** their live cell is one of the zone's
+(both tests, kept). A rider within `rider.spilloverRings` (default 1, clamped 0–3) cells
+of the pickup is *eligible* but sorts after every in-zone rider — `inZone` is
+`rankCandidates`' first key, then haversine × `ROAD_FACTOR`, then deliveries today.
+Adjacency never becomes an ETA. `rings: 0` is the hard edge, i.e. today's behaviour. A
+pickup in a cell **no open zone holds still fails open** (dispatched to everybody) and is
+listed on the admin coverage panel. Shadow mode logs `Zone shadow disagreement on job …:
+circles say "X", cells say "Y"` once per job per process.
+
+**Decisions, and where the brief was overridden** (`scratchpad` contract, recorded here):
+1. **No basemap** — SVG plot over the curated landmarks (owner question 12 stays open).
+2. **`h3-js` is server-only, with one import site** (`src/rider/h3.ts`,
+   `h3-import-boundary.spec.ts`), banned from `client/lib` and absent from the client,
+   rider and mobile manifests (`shared-boundary.spec.ts`). The server sends each hexagon's
+   `boundary`; nothing on the web computes one.
+3. **Spillover includes the pickup's own cell.** `neighbourCells` excludes it; a rider
+   standing on a pickup the job's zone no longer holds (closed, or repainted) must not be
+   the one rider a soft edge leaves out.
+4. **The PUT guard is distance, not a fixed box:** a cell whose centre is more than 40 km
+   from the zone's own centre is a 400, so the same rule works for Ambala as for Mohali.
+   The grid is the tricity box ∪ every held cell ∪ each zone's circle + 3 km, so a zone
+   outside the box still has unclaimed neighbours to paint.
+5. **A closed zone keeps its cells** — they stop matching but stay taken.
+6. **No cell id is ever shown to a person.** The editor names a cell by the nearest curated
+   landmark ("1.2 km NE of Sector 17, Chandigarh"); refusals name zones, never cells.
+
+**The pentagon check** (`node scripts/verify-h3-grid.mjs`): `PASS — no pentagon within two rings of any of the 149 res-7 cells of the tricity box or the 133 res-9 cells around the seven zone centres; the control (a disk around a real pentagon) comes out at 16 cells, not 19, so the check can fail; the nearest of the 12 res-7 pentagons is 2,956 km from the nearest zone centre.`
+
+**The seeded circles overlap heavily**, so `backfill-zone-cells.ts` is a review, not a
+formality: on the seven launch zones it derives 83 cells, 45 of them claimed by more than
+one circle (Central and South centres are ~3.2 km apart). The nearer centre wins, then
+name ascending, and an open zone beats a closed one; the script prints every contested cell
+with its position and both zone names. A res-7 tile is 5.16 km² on average, so once the
+contested cells are resolved the seven zones hold 8–16 cells each (not "six to eight" — that
+estimate assumed circles that do not overlap) — and the tricity is ~149 cells, not ~60.
+
+**Not built:** drag-paint, bulk clear and a `beforeunload` guard in the editor; a settings
+screen for `rider.spilloverRings`; a cell-level heatmap or surge (the demand column is
+written, nothing reads it); deleting the circle code path (only once the flag has been on
+and boring). `GET /rider/zones` (the app's list) is unchanged.

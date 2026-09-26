@@ -353,3 +353,53 @@ describe('rbac structure — R4 admin routes carry the right section', () => {
     expect(controllers.indexOf('AdminGigRegistryController')).toBeLessThan(controllers.indexOf('AdminRidersController'));
   });
 });
+
+/**
+ * R7 (docs/RIDER-APP.md §3a) — the zone-cell routes hang off the existing zones
+ * controller, so its class-level gates already cover them. What the folder scans
+ * cannot see is order and override: `GET /admin/riders/zones/grid` and `/coverage`
+ * must be declared before the parameterised routes, and the zones controller before
+ * the one that owns `GET /admin/riders/:id`, or "zones" is read as a rider id. And a
+ * cell write must not grow a narrower or a wider gate than the section it belongs to.
+ */
+describe('rbac structure — R7 zone-cell routes', () => {
+  const ZONES = 'admin/riders/zones.controller.ts';
+  const R7_HANDLERS = ['grid', 'coverage', 'setCells'];
+
+  it("the zones controller is @Roles('admin') + @RequireAdminScope('riders') on the class", () => {
+    const source = readFileSync(join(SRC_ROOT, ZONES), 'utf8');
+    expect(hasClassLevelRoles(source, 'admin')).toBe(true);
+    expect(classScopeOf(source)).toBe('riders');
+  });
+
+  it.each(R7_HANDLERS)('%s still exists and carries no method-level role or scope override', (handler) => {
+    const block = decoratorsAbove(readFileSync(join(SRC_ROOT, ZONES), 'utf8'), handler);
+    expect(block).not.toBeNull();
+    expect(block).not.toMatch(/@Roles\(/);
+    expect(block).not.toMatch(/@RequireAdminScope\(/);
+  });
+
+  it('the static GET routes are declared before every :id route in the controller', () => {
+    const code = stripComments(readFileSync(join(SRC_ROOT, ZONES), 'utf8'));
+    const firstParam = code.search(/@(?:Get|Patch|Put|Post|Delete)\('[^']*:id/);
+    expect(firstParam).toBeGreaterThan(-1);
+    for (const route of ["@Get('grid')", "@Get('coverage')"]) {
+      const at = code.indexOf(route);
+      expect(at).toBeGreaterThan(-1);
+      expect(at).toBeLessThan(firstParam);
+    }
+  });
+
+  it('the cell write is a PUT to :id/cells — a full replacement, not a PATCH that could be read as a merge', () => {
+    const code = stripComments(readFileSync(join(SRC_ROOT, ZONES), 'utf8'));
+    expect(code).toMatch(/@Put\(':id\/cells'\)/);
+    expect(code).not.toMatch(/@Patch\(':id\/cells'\)/);
+  });
+
+  it('the zones controller is declared before the controller that owns GET /admin/riders/:id', () => {
+    const module = stripComments(readFileSync(join(SRC_ROOT, 'admin/admin.module.ts'), 'utf8'));
+    const controllers = module.slice(module.indexOf('controllers: ['));
+    expect(controllers.indexOf('AdminRiderZonesController')).toBeGreaterThan(-1);
+    expect(controllers.indexOf('AdminRiderZonesController')).toBeLessThan(controllers.indexOf('AdminRidersController'));
+  });
+});

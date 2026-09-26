@@ -22,6 +22,7 @@ import {
   type ZoneFormField,
   type ZoneFormValues,
 } from "@/lib/fleet/zone-form";
+import { zoneDetailsDescription } from "@/lib/fleet/zone-copy";
 import { isDirty } from "@/lib/portal/dirty";
 import type { AdminZone } from "@/lib/types/rider-fleet";
 import styles from "./ZoneForm.module.css";
@@ -29,13 +30,21 @@ import styles from "./ZoneForm.module.css";
 export interface ZoneFormProps {
   /** Present for an edit; absent for a create. */
   zone?: AdminZone;
+  /** Whether cells or circles decide who is offered work — the server's flag, `undefined` until it is known. Only changes what the description says. */
+  cellsDecide?: boolean;
   onBack: () => void;
   /** `created` tells the list whether to say "created" or stay quiet (an edit reports through the save bar). */
   onSaved: (zone: AdminZone, created: boolean) => void;
 }
 
 /**
- * The zone editor — a circle: a name, a city, a centre and a radius.
+ * The zone's details — a name, a city, and the circle it opens the map on.
+ *
+ * **The circle is not the zone any more.** A zone is a set of cells (R7); the
+ * circle is where the cell editor opens and the starter set a *new* zone is
+ * created with. Editing it moves the map and never the cells, and the
+ * description says so (`zoneDetailsDescription`). The cells themselves are
+ * `ZoneCellEditor`, one press away from the list.
  *
  * **Create is `alwaysEnabled`; an edit is enabled by `isDirty`, and the
  * baseline is reset from the server's answer** (the portal kit's rule), so
@@ -48,11 +57,8 @@ export interface ZoneFormProps {
  * server's, and where this file knows them it says so as a warning that
  * never blocks the save. Whatever the server refuses comes back verbatim in
  * the save bar.
- *
- * This is the stopgap editor. R7 replaces the circle with a set of map
- * cells (`docs/RIDER-APP.md` §3a); the list and the two-step around it stay.
  */
-export function ZoneForm({ zone, onBack, onSaved }: ZoneFormProps) {
+export function ZoneForm({ zone, cellsDecide, onBack, onSaved }: ZoneFormProps) {
   const editing = Boolean(zone);
   const [values, setValues] = useState<ZoneFormValues>(() => (zone ? toZoneForm(zone) : EMPTY_ZONE_FORM));
   const [baseline, setBaseline] = useState<ZoneFormValues>(() => (zone ? toZoneForm(zone) : EMPTY_ZONE_FORM));
@@ -128,12 +134,8 @@ export function ZoneForm({ zone, onBack, onSaved }: ZoneFormProps) {
     <FormPage>
       <FormSection
         id="zone"
-        title={zone ? `Edit ${zone.name}` : "Add a zone"}
-        description={
-          zone
-            ? "Changes apply to deliveries created from now on. Deliveries already tagged with this zone keep it."
-            : "A zone is a circle on the map. Riders choose one as their home zone when they apply."
-        }
+        title={zone ? `Details of ${zone.name}` : "Add a zone"}
+        description={zoneDetailsDescription(editing, cellsDecide)}
       >
         <div className={styles.body}>
           <FieldGrid>

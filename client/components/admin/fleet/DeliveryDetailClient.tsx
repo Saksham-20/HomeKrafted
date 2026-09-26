@@ -16,6 +16,7 @@ import { useAuth } from "@/lib/auth/AuthContext";
 import { formatAge } from "@/lib/fleet/delivery-age";
 import { cancelSentence, formatRupees, payLine } from "@/lib/fleet/delivery-copy";
 import { vehicleLabel } from "@/lib/fleet/delivery-reassign";
+import { NO_ZONE_COVERS_PICKUP_DETAIL } from "@/lib/fleet/zone-cell-copy";
 import {
   deliveryActionsFor,
   deliveryStatusLabel,
@@ -389,7 +390,7 @@ export function DeliveryDetailClient({ deliveryId }: { deliveryId: string }) {
                 )}
               </Fact>
               {pingAge ? <Fact label="Last seen">{pingAge} ago (location ping)</Fact> : null}
-              <Fact label="Zone">{d.zoneName ?? "None — not held to a zone"}</Fact>
+              <Fact label="Zone">{d.zoneName ?? NO_ZONE_COVERS_PICKUP_DETAIL}</Fact>
               {d.distanceKm !== undefined ? <Fact label="Distance">About {d.distanceKm} km by road</Fact> : null}
               {payText ? <Fact label="Rider’s pay">{payText}</Fact> : null}
               {d.codAmount ? <Fact label="Cash to collect">{formatRupees(d.codAmount)}</Fact> : null}

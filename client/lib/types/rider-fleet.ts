@@ -15,7 +15,9 @@
  */
 
 // ---------------------------------------------------------------------------
-// Zones — D5's circles. Replaced by H3 cells in R7 (`docs/RIDER-APP.md` §3a).
+// Zones — a named set of map cells (R7, `docs/RIDER-APP.md` §3a). The circle
+// (centre + radius) stays as the map's opening view and the starter set a new
+// zone is created with; it decides nothing once cells are switched on.
 // ---------------------------------------------------------------------------
 
 /** One `DeliveryZone`, as `GET /admin/riders/zones` returns it. */
@@ -28,8 +30,75 @@ export interface AdminZone {
   /** A whole number of kilometres, straight-line. */
   radiusKm: number;
   isActive: boolean;
+  /**
+   * How many cells the zone holds (R7). **Optional on the wire — an older
+   * server does not send it — and missing means "unknown", never 0**: a zone
+   * with no cells and a server that did not say are different facts, and only
+   * the first should read as "no cells yet".
+   */
+  cellCount?: number;
   createdAt: string;
   updatedAt: string;
+}
+
+/** A point on the map. */
+export interface ZoneLatLng {
+  lat: number;
+  lng: number;
+}
+
+/**
+ * One candidate cell of `GET /admin/riders/zones/grid`.
+ *
+ * **`cell` is an opaque key and is never shown** — not in a title, a tooltip, a
+ * live region or an error (`docs/RIDER-APP.md` §3a: a cell id on a screen is the
+ * `Vendor.type` mistake with worse ergonomics). It is a 15-character string,
+ * never a number: the index is 64 bits and a JS number holds 53. The server
+ * sends the outline (`boundary`, vertices in order) because **`h3-js` never
+ * leaves the server** — nothing here computes a hexagon.
+ *
+ * `zoneId` is whichever zone holds the cell, **open or closed** (a cell has at
+ * most one holder, and a closed zone keeps its cells), or `null` for none.
+ */
+export interface ZoneGridCell {
+  cell: string;
+  center: ZoneLatLng;
+  boundary: ZoneLatLng[];
+  zoneId: string | null;
+}
+
+/** `GET /admin/riders/zones/grid` — the tricity's cells plus every held cell, in a stable order. */
+export interface ZoneGrid {
+  cells: ZoneGridCell[];
+}
+
+/** A kitchen no open zone covers. Name and the coarse area label only — never a pickup address, never coordinates. */
+export interface ZoneCoverageKitchen {
+  vendorId: string;
+  name: string;
+  location: string;
+}
+
+/**
+ * `GET /admin/riders/zones/coverage`.
+ *
+ * `cellsDecide` is the server's `RIDER_ZONES_H3` flag: which geometry decides
+ * who is offered a delivery. `cellsHeld` counts cells held by **open** zones.
+ * `kitchensOutside` is capped at 50 (name ascending) and `kitchensOutsideTotal`
+ * is the real count, so the screen can say "and N more".
+ */
+export interface ZoneCoverage {
+  cellsDecide: boolean;
+  activeZones: number;
+  cellsHeld: number;
+  kitchensOutside: ZoneCoverageKitchen[];
+  kitchensOutsideTotal: number;
+  unzonedOpenJobs: number;
+}
+
+/** `PUT /admin/riders/zones/:id/cells` — a **full replacement**: the array is the whole set. */
+export interface SetZoneCellsInput {
+  cells: string[];
 }
 
 /** `POST /admin/riders/zones`. `radiusKm` is optional on the wire (the server defaults it); the form always sends one. */

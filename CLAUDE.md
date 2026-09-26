@@ -753,7 +753,8 @@ Plan, decisions and per-milestone briefs: **`docs/RIDER-APP.md`**.
 | R1–R3 | riders, KYC, zones · deliveries, dispatch, proofs · cash, deposits, payouts | server built |
 | R4 | SOS, rider support, DPDP deletion + export, gig-worker registry, `/rider*` legal pages, the admin fleet screens | server, web and app wiring built — **uncommitted, not deployed** |
 | R5a–c | the rider app | committed (`7bfb4eb`); its R4 wiring is not |
-| R6 · R7 · W1 | FCM, call masking, live UPI deposit, Play listing · H3 zones · website quick delivery | not built |
+| R7 | H3 zones — cell editor, cell-aware dispatch behind `RIDER_ZONES_H3` (off) | server + admin web built, committed 2026-09-26, **not deployed** |
+| R6 · W1 | FCM, call masking, live UPI deposit, Play listing · website quick delivery | not built |
 
 R4's one migration, `20260925100000_rider_safety_support`, is additive
 (`RiderSosEvent.lat/lng` nullable, `acknowledgedById/At`,
@@ -781,12 +782,27 @@ cannot sign in on production: **no SMS provider is wired to the OTP**
   nothing masks them** — the policy and the app ask the rider to cover the
   first 8 digits, the reviewer's row says to reject a card that shows more.
   Never reword it as "masked".
-- **Zones are circles, planned to become H3 hexagons — read
-  `docs/RIDER-APP.md` §3a first (unbuilt).** `DispatchService.isZoneEligible`
-  deliberately **fails open** on an unzoned pickup, so a job in a gap is
-  dispatched, not stuck. Easy to undo: **`h3-js` never leaves the server**
-  (banned in `client/lib`, `mobile/`, `rider/`), **a cell id is a 15-character
-  string, never a number**, **hexagons order supply, never gate a buyer**.
+- **A zone is a set of H3 hexagons, and circles still decide until
+  `RIDER_ZONES_H3` is on (R7, built 2026-09-26, off).** Read `docs/RIDER-APP.md`
+  §3a and "R7 — as built". D5's "zones are circles" is superseded but **true while
+  the flag is off, which is the default**; the circle columns stay (the map's
+  opening view, the starter set, and the deciding geometry until the flip).
+  `DispatchService` **fails open** on an unzoned pickup either way, so a job in a
+  gap is dispatched, not stuck — and the admin coverage panel lists it. Easy to
+  undo: **`h3-js` has one import site, `src/rider/h3.ts`**, is server-only (banned in
+  `client/lib` and absent from `client/`, `mobile/`, `rider/` manifests;
+  `h3-import-boundary.spec.ts` and `shared-boundary.spec.ts`), and **never
+  `gridRingUnsafe`**; **a cell id is a 15-character string, never a number, and no
+  screen or sentence shows one** (the editor names a cell by the nearest landmark);
+  **keep BOTH eligibility tests** — home zone **and** live cell — or a rider loses
+  offers on a bad fix; **a cell belongs to one zone** (a second claim is a 409 naming
+  the holder) **and a closed zone keeps its cells**; **adjacency is not an ETA** —
+  spillover decides who may be offered (in-zone riders first), ranking stays
+  haversine × `ROAD_FACTOR`; **hexagons order supply, never gate a buyer**. Cell
+  columns are caches (readers compute from lat/lng when one is NULL) and are written
+  whichever way the flag is set; shadow mode compares circles and cells every tick.
+  The migration, the operator-run `prisma/backfill-zone-cells.ts` and the flip order
+  are in `docs/DEPLOY.md` "R7 ships with".
 - **D6's offer loop is `DispatchService`, off by default
   (`RIDER_DISPATCH_ENABLED`)**: one offer at a time to the nearest eligible
   online rider, 45 s to accept, then back to `unassigned`.
@@ -3158,7 +3174,8 @@ export reads nothing of anyone else's), `rider-legal-parity.spec.ts` (the
 consent version the server checks and the page prints is one string),
 `rider-throttle-ip-floor.spec.ts` (the safety routes keep the per-IP limit),
 `location-retention.spec.ts` (the purge owns its timer and reads no dispatch
-flag), `lib/admin-riders/kyc-privacy.spec.ts` and rider/'s
+flag), `h3-import-boundary.spec.ts` (`h3-js` has one import site),
+`lib/admin-riders/kyc-privacy.spec.ts` and rider/'s
 `testReferences.spec.ts` (a comment that cites a test cites one that
 exists). They scan source text,
 so two rules: **strip comments before scanning** — this repo quotes
