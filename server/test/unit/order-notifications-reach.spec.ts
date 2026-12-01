@@ -18,7 +18,7 @@ function serviceWith(order: unknown, addressPhone: string | null = '+91987650000
   return { service, deliver, findFirst };
 }
 
-const BUYER_ORDER = { id: 'ord-1', userId: 'buyer-1', orderNumber: 'HK-2001', deliveryMode: null, pickupSpot: null, shippingAddressIds: ['addr-1'] };
+const BUYER_ORDER = { id: 'ord-1', userId: 'buyer-1', orderNumber: 'HK-2001', deliveryMode: null, pickupSpot: null, shippingAddressIds: ['addr-1'], items: [] };
 const line = (userId: string, vendorId = `v-${userId}`) => ({ name: 'Ragi Cookies', quantity: 1, product: { vendor: { id: vendorId, seller: { userId } } }, hamper: null });
 
 describe('notifyHomeKraftersOfStatus', () => {

@@ -12,6 +12,7 @@
 - **Riders** hear deposit/payout decisions on WhatsApp (category `wallet`);
   **admins** hear "a delivery has no rider yet" on WhatsApp (category `order`).
 - No new templates: all ride `hk_order_notice` / `hk_wallet_notice`.
+- **Food and gift orders read differently**: status messages say *home kitchen* / *cooked fresh* for an all-food order, *maker* for craft and hampers, and name a gift's recipient ("on its way to Meera"). Same template, copy chosen in `order-status-copy.ts`.
 
 ## 2026-11-21 — WhatsApp through MSG91: templates only, and phone OTP on WhatsApp
 

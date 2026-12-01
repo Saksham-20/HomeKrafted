@@ -1,6 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { OrderStatus, Prisma } from '@prisma/client';
+import { OrderStatus, Prisma, ProductKind } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { AppConfig } from '../config/configuration';
 import { NotificationsDeliveryService } from '../notifications/notifications-delivery.service';
@@ -80,6 +80,14 @@ function makersOf(items: OrderItemWithMaker[], exceptVendorId?: string): Map<str
     if (vendor?.seller && (!exceptVendorId || vendor.id !== exceptVendorId) && !makers.has(vendor.seller.userId)) makers.set(vendor.seller.userId, vendor.profile?.pickupPhone ?? undefined);
   }
   return makers;
+}
+
+/** `food` when every line is food, `craft` when every line is craft or a hamper; otherwise unknown (plain copy). */
+export function orderKind(items: { hamperId: string | null; product: { kind: ProductKind } | null }[]): 'food' | 'craft' | undefined {
+  if (items.length === 0) return undefined;
+  if (items.every((i) => i.product?.kind === 'food')) return 'food';
+  if (items.every((i) => i.hamperId || i.product?.kind === 'craft')) return 'craft';
+  return undefined;
 }
 
 @Injectable()
@@ -171,6 +179,8 @@ export class OrderNotificationsService {
           // follows (2026-09-17).
           deliveryMode: true,
           pickupSpot: true,
+          giftRecipientName: true,
+          items: { select: { hamperId: true, product: { select: { kind: true } } } },
           ...BUYER_CONTACT_SELECT,
         },
       });
@@ -179,6 +189,8 @@ export class OrderNotificationsService {
       const message = buyerOrderMessage(status, order.orderNumber, {
         campus: isCampusDelivery(order.deliveryMode),
         pickupSpot: order.pickupSpot,
+        kind: orderKind(order.items),
+        giftRecipientName: order.giftIsGift ? order.giftRecipientName : null,
       });
       if (!message) return;
 

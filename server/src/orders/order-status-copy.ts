@@ -25,17 +25,28 @@ export interface OrderMessage {
  * indistinguishable from the receipt. Worse, a HomeKrafter who had not
  * yet accepted anything had already had "confirmed" sent in their name.
  *
- * **Rule 2 — every line must be true of a candle as well as a curry.**
- * One pipeline has carried food and craft since M20 (`CLAUDE.md`'s
- * `kitchen-copy.ts` rule). "Freshly made and boxed up" is wrong for a
- * pair of earrings, and "your order is with the kitchen" is wrong for
- * half the catalogue. The wording is deliberately plain.
+ * **Rule 2 — a line names food or craft only when it knows which.**
+ * One pipeline has carried both since M20. "Cooked fresh" is wrong for a
+ * pair of earrings and "the maker" reads oddly for a curry, so the caller
+ * passes `kind` (2026-12-01, owner: food and gifts read differently); with
+ * no `kind` the wording stays plain enough to be true of either. Every
+ * variant rides the same WhatsApp template (`hk_order_notice`) — the
+ * difference is copy, never a new template to get approved.
  */
 export interface BuyerMessageContext {
   /** Hand-delivery onto the ISB campus — we carry it, no courier. */
   campus?: boolean;
   /** Where to collect it, once an operator has named one (`Order.pickupSpot`). */
   pickupSpot?: string | null;
+  /** Every line is food (`food`), or craft/hampers (`craft`); unset for a mix or unknown. */
+  kind?: 'food' | 'craft';
+  /** A gift sent to somebody else — named in "on its way to"/"delivered to". */
+  giftRecipientName?: string | null;
+}
+
+/** Who makes it, in the words that fit the order. */
+function makerNoun(kind: BuyerMessageContext['kind']): string {
+  return kind === 'food' ? 'home kitchen' : kind === 'craft' ? 'maker' : 'HomeKrafter';
 }
 
 export function buyerOrderMessage(
@@ -61,6 +72,10 @@ export function buyerOrderMessage(
     };
   }
 
+  const who = makerNoun(context.kind);
+  const food = context.kind === 'food';
+  const recipient = context.giftRecipientName?.trim();
+
   switch (status) {
     // A COD order sits here, and so does a card order while the payment
     // sheet is open. What the buyer needs to hear is that the order
@@ -75,29 +90,37 @@ export function buyerOrderMessage(
     case 'placed':
       return {
         title: `Order ${orderNumber} is in`,
-        body: 'Paid, and sent to the HomeKrafter. They’ll accept it shortly and we’ll let you know.',
+        body: food
+          ? `Paid, and sent to the ${who}. Nothing is cooked until they accept it — we’ll let you know shortly.`
+          : `Paid, and sent to the ${who}. They’ll accept it shortly and we’ll let you know.`,
       };
     // A person on the other end has said yes. This is the one the buyer
     // is actually waiting for.
     case 'confirmed':
       return {
         title: `Order ${orderNumber} accepted`,
-        body: 'The HomeKrafter has accepted your order and started on it. We’ll message you when it’s packed.',
+        body: food
+          ? `The ${who} has accepted your order and will cook it fresh. We’ll message you when it’s packed.`
+          : `The ${who} has accepted your order and started on it. We’ll message you when it’s packed.`,
       };
     case 'packed':
       return {
         title: `Order ${orderNumber} is packed`,
-        body: 'Made and boxed up. It goes out for delivery next.',
+        body: food ? 'Cooked and packed. It goes out for delivery next.' : 'Made and boxed up. It goes out for delivery next.',
       };
     case 'shipped':
       return {
         title: `Order ${orderNumber} is on the way`,
-        body: 'Picked up and out for delivery now.',
+        body: recipient ? `Picked up and on its way to ${recipient}.` : 'Picked up and out for delivery now.',
       };
     case 'delivered':
       return {
         title: `Order ${orderNumber} delivered`,
-        body: 'Hope it was worth the wait. You can leave a review from your orders page — the HomeKrafter reads every one.',
+        body: recipient
+          ? `Delivered to ${recipient}. You can leave a review from your orders page — the ${who} reads every one.`
+          : food
+            ? `Enjoy! You can leave a review from your orders page — the ${who} reads every one.`
+            : `Hope it was worth the wait. You can leave a review from your orders page — the ${who} reads every one.`,
       };
     case 'cancelled':
       return {

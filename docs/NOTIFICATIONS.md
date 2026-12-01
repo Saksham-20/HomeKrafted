@@ -57,7 +57,7 @@ received it.
 
 | When | Code | Category |
 |---|---|---|
-| Order reaches `pending_payment`, `placed`, `confirmed`, `packed`, `shipped`, `delivered`, `cancelled`, `returned` — from checkout, the kitchen's portal, an admin override, or a courier callback | `orders/order-notifications.service.ts#notifyBuyerOfStatus` + `orders/order-status-copy.ts` | `order` |
+| Order reaches `pending_payment`, `placed`, `confirmed`, `packed`, `shipped`, `delivered`, `cancelled`, `returned` — from checkout, the kitchen's portal, an admin override, or a courier callback. **Worded for what was ordered** (2026-12-01): an all-food order hears of the *home kitchen* and *cooking fresh*, an all-craft/hamper order of the *maker*, a mix stays plain; a gift names its recipient on the way and at delivery ("on its way to Meera"). One template (`hk_order_notice`) carries every variant | `orders/order-notifications.service.ts#notifyBuyerOfStatus` (+ `orderKind`) + `orders/order-status-copy.ts` | `order` |
 | A courier booking succeeds and the parcel has a waybill | `#notifyBuyerOfDespatch` | `order` |
 | **An own-fleet rider picks up their parcel** (2026-12-01) — "Order X is on its way", with the **doorstep code** the rider will ask for (one per parcel; a multi-kitchen order has one per kitchen). Before this the code was only on the order page. A gift's code goes to the buyer, never the recipient | `#notifyBuyerOfDeliveryCode`, from `rider/rider-jobs.service.ts#pickedUp` | `order` |
 | An admin refunds an order | `#notifyBuyerOfRefund` | `wallet` |
