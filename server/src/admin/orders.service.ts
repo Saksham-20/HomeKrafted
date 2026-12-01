@@ -501,6 +501,7 @@ export class AdminOrdersService {
       // A support agent fixing a stuck order should not leave the customer
       // less informed than the normal path would have.
       void this.orderNotifications.notifyBuyerOfStatus(id, dbStatus);
+      void this.orderNotifications.notifyHomeKraftersOfStatus(id, dbStatus);
 
       return mapOrder(updated);
     }

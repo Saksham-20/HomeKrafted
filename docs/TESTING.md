@@ -815,6 +815,14 @@ Worth trying to break:
 ### 7. HomeKrafter dashboard
 Sign in as any of the three HomeKrafter accounts.
 
+**Order messages (2026-11-21).** Besides "New order" and "was cancelled",
+a HomeKrafter gets a notification (bell, email, and WhatsApp once it is
+live) when a rider or courier picks it up or delivers it, when an admin
+changes its status, when a return closes, and — on an order shared with
+another HomeKrafter — when the other one accepts or packs it (2026-12-01).
+Moving an order yourself sends you nothing. Report a status change on one
+of your orders that you were not told about.
+
 Every HomeKrafter now sees **one dashboard with the same full menu**:
 Dashboard, Analytics, Products, Snacks menu, Meal plans, Orders, Shop
 page, About you, Earnings & payouts, Reviews. (Pickups is off

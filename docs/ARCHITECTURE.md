@@ -309,10 +309,10 @@ mock/real branch to maintain, no silent pretend-success.
 (M8.3b, a snack seller moving an order received → accepted → out-for-
 delivery → delivered) calls `WhatsAppService.sendStatus(customer, orderId,
 nextStatus)` after the status transition commits. `WhatsAppService` always
-runs the real code path — `POST https://graph.facebook.com/{apiVersion}/{phoneNumberId}/messages`
-— but checks `WHATSAPP_TOKEN`/`WHATSAPP_PHONE_NUMBER_ID` first: still the
-`.env.example` placeholders → logs the exact rendered message + recipient
-at `warn` (`[WHATSAPP STUB]`) instead of calling Meta. The send is
+runs the real code path — an approved template through MSG91's outbound API
+— but checks `MSG91_AUTHKEY`/`MSG91_WHATSAPP_NUMBER` first: unset → logs the
+template + parameters + recipient at `warn` (`[WHATSAPP STUB]`) instead of
+calling MSG91. The send is
 best-effort and never rolls back or blocks the status advance itself — a
 seller's own order record is the source of truth, not the notification.
 This is the server-side analogue of `client/lib/messaging.ts`'s

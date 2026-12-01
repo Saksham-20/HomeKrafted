@@ -11,6 +11,7 @@ import * as crypto from 'crypto';
 import { PrismaService } from '../prisma/prisma.service';
 import { AppConfig } from '../config/configuration';
 import { SmsProviderService } from '../notifications/providers/sms.provider';
+import { WhatsAppService } from '../whatsapp/whatsapp.service';
 import { EmailProviderService } from '../notifications/providers/email.provider';
 import { OTP_HASH_OPTIONS } from './hashing';
 import { ParsedIdentifier } from './identifier.util';
@@ -62,6 +63,7 @@ export class OtpService {
     private readonly configService: ConfigService<AppConfig, true>,
     private readonly smsProvider: SmsProviderService,
     private readonly emailProvider: EmailProviderService,
+    private readonly whatsapp: WhatsAppService,
   ) {}
 
   /** Start of the rolling per-destination window the two caps below are counted over. */
@@ -108,8 +110,12 @@ export class OtpService {
     // the send (and the `result.mock` logging below) into a `void`
     // continuation, the way `continueWithPassword` already treats its
     // post-signup code.
-    const result =
-      target.kind === 'phone'
+    // A phone gets its code on WhatsApp once MSG91 is configured (no DLT
+    // needed); SMS stays the path until then, and is where DLT lands later.
+    const viaWhatsApp = target.kind === 'phone' && !this.whatsapp.isMockMode();
+    const result = viaWhatsApp
+      ? await this.whatsapp.sendOtp(destination, code)
+      : target.kind === 'phone'
         ? await this.smsProvider.send(
             destination,
             `Your Homekrafted verification code is ${code}. It expires in ${ttlMinutes} min. Don't share this code.`,
@@ -133,7 +139,7 @@ export class OtpService {
       );
     } else {
       this.logger.log(
-        `OTP sent via ${target.kind === 'phone' ? 'SMS' : 'email'} to ${destination} (purpose=${purpose})`,
+        `OTP sent via ${viaWhatsApp ? 'WhatsApp' : target.kind === 'phone' ? 'SMS' : 'email'} to ${destination} (purpose=${purpose})`,
       );
     }
   }

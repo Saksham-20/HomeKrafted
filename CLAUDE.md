@@ -124,10 +124,13 @@ assume is already handled.
   `server/scripts/send-test-email.mjs` got a **200 + message id** from it
   — which Resend does not give an unverified sending domain, so the
   DKIM/SPF task that stood here from 2026-09-04 is done. Prove it that
-  way, never by approving a real kitchen to find out. `TWILIO_*` and
-  `WHATSAPP_*` are **also set on the box, and that is not the same as
-  verified** — a revoked key looks exactly like a working one from here,
-  and nothing has sent a real SMS or WhatsApp message through them yet.
+  way, never by approving a real kitchen to find out. `TWILIO_*` is
+  **also set on the box, and that is not the same as verified** — a
+  revoked key looks exactly like a working one from here, and nothing has
+  sent a real SMS through it yet. WhatsApp moved to **MSG91** (2026-11-21):
+  templates only (`WA_TEMPLATES`; a new message = a new approved
+  template), `MSG91_*` not yet on the box; the old `WHATSAPP_*` keys are
+  read by nothing.
   `EmailProviderService` still speaks Resend (default) and SendGrid, and
   **no key is still a logged stub** — a *supported* state the admin
   approve screen reads, so never make it throw; local dev has no key and

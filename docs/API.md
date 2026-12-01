@@ -1005,23 +1005,29 @@ sending anything over SMS/WhatsApp/email, and WhatsApp Cloud API
 ingestion of inbound snack orders, is **real as of M9** — see "WhatsApp
 Cloud API (M9)" and "Notification delivery (M9)" below.
 
-## WhatsApp Cloud API (M9 — real, `server/src/whatsapp/`)
+## WhatsApp (M9; outbound via MSG91 since 2026-11-21, `server/src/whatsapp/`)
 
-Server-side WhatsApp Cloud API integration (`WhatsAppService`) — the real
-Meta Graph API call (`POST /{phoneNumberId}/messages`) always runs
-through the same code path; when `WHATSAPP_TOKEN`/`WHATSAPP_PHONE_NUMBER_ID`
-are still the `.env.example` placeholders, it degrades to an
-obviously-labeled logged stub (`[WHATSAPP STUB]`) instead of a silent
-pretend-success. `WhatsAppService.sendStatus(recipient, orderRef, state)`
-is the shared seam both the snack-seller status-advance
-(`SellerSnackOrdersService.advance`, M8.3b) and the inbound webhook's
-order-confirmation reply (below) call through — template-based
-(`WHATSAPP_STATUS_TEMPLATE`) when configured, else a plain-text session
-message.
+Outbound sends (`WhatsAppService`) go through **MSG91's** template API
+(`POST api.msg91.com/api/v5/whatsapp/whatsapp-outbound-message/bulk/`,
+`authkey` header) and are **template-only** — Meta drops free text outside
+the 24-hour window. The templates are the `WA_TEMPLATES` constants
+(`hk_order_update`, `hk_sos_alert`, `hk_otp`, `hk_order_notice`,
+`hk_wallet_notice`, language `en`), each approved on
+the WABA in MSG91. With `MSG91_AUTHKEY`/`MSG91_WHATSAPP_NUMBER` unset it is
+a logged stub (`[WHATSAPP STUB]`). `sendStatus(recipient, orderRef, state)`
+is the seam the snack-seller status advance and the inbound order reply
+call; `sendNotice` is `deliver()`'s (templates for `order` and `wallet`
+only — every other category is never sent on WhatsApp); `sendOtp` carries phone sign-in codes.
+
+**The inbound webhook below is still Meta's format.** With the number on
+MSG91, Meta delivers inbound messages to MSG91, not to us — inbound snack
+orders need MSG91's webhook (WhatsApp → Webhook) pointed at an adapter
+that does not exist yet.
 
 | Endpoint | Auth | Notes |
 |---|---|---|
 | `GET /whatsapp/webhook` | `@Public()` | Meta's one-time subscription verification handshake: `?hub.mode=subscribe&hub.verify_token=...&hub.challenge=...`. Echoes `hub.challenge` back verbatim (`200`) only if `hub.verify_token` exactly matches `WHATSAPP_VERIFY_TOKEN`; otherwise `403`, challenge never echoed. |
+| `POST /whatsapp/webhook/msg91` | `@Public()` | **MSG91's inbound webhook (2026-12-01) — the live path for snack orders.** MSG91 signs nothing, so the header `x-hk-webhook-token` must equal `MSG91_WEBHOOK_TOKEN` (constant-time; unset token = every call `403`). The flat MSG91 payload is read by `readMsg91Inbound` (customer text from the stringified `messages` array, else top-level `text`; outbound status reports and non-text messages are logged and ignored); a message to an `integratedNumber` other than `MSG91_WHATSAPP_NUMBER` is ignored. Then exactly the Meta path below: same snack-list parser, same `WebhookEvent` dedupe on the wamid, same `received` confirmation. Always `200` once authenticated. |
 | `POST /whatsapp/webhook` | `@Public()` | Inbound messages + outbound delivery/read statuses. **HMAC-verified**: `X-Hub-Signature-256` (`sha256=<hex>`) over the **raw** request body, keyed with `WHATSAPP_APP_SECRET`, constant-time compared (`whatsapp/whatsapp-signature.util.ts`, mirrors `payments/razorpay-signature.util.ts`'s pattern) — an invalid/missing signature is `400` with **zero state change** (nothing parsed, no `SnackOrder` written). A valid delivery is handed to `WhatsAppInboundService`, which: (1) logs any `statuses[]` entries (delivery/read receipts) for visibility; (2) for each inbound `messages[]` text entry, parses lines matching `client/lib/snacks/message.ts#buildSnackListMessage`'s exact shape (`"NNx Snack Name"` per line) — anything that doesn't match at least one such line is logged and ignored. Each matched line is looked up by `Snack.name` (case-insensitive); items are grouped by the matched `Snack.sellerId` and one `SnackOrder` (+ `SnackOrderItem`s) is created per seller referenced, `status: "received"`. After creation, `WhatsAppService.sendStatus(...)` sends the customer a "received" confirmation (real or stub). **Deduplicated by message id (M21):** the claim `WebhookEvent(provider: 'whatsapp', eventId: 'message:<wamid>')` is inserted inside the same transaction as the `SnackOrder`s, so Meta's delivery retries (it retries anything it doesn't get a timely `200` for) are acknowledged as duplicates instead of creating a second order for the same customer list. A message that matches no snack spends no claim, so a menu fixed a minute later can still accept the redelivery. Confirmations are sent *after* the commit, never inside it. Deliberately minimal per the M9 brief — a production integration would likely use an interactive WhatsApp list/flow instead of free-text parsing. |
 
 ## Notification delivery (M9 — real, `server/src/notifications/notifications-delivery.service.ts`)
@@ -2818,9 +2824,10 @@ client's sixteen reviewed documents, whose sentences are never paraphrased.
   stub. **The row is the source of truth:** a failed message changes nothing
   about it, and an SOS that reaches nobody is logged at `error` and still
   answers `201`. Meta delivers free-form WhatsApp text only inside the
-  24-hour customer-service window, which most admins are not in, so **until
-  `WHATSAPP_SOS_TEMPLATE` (an approved template with one body parameter) is
-  set, email and SMS are the channels an SOS reliably reaches an admin on.**
+  24-hour customer-service window, which most admins are not in, so the
+  WhatsApp leg is the `hk_sos_alert` template (one body parameter) — it
+  reaches an admin only once MSG91 is configured and the template approved;
+  until then **email and SMS are the channels an SOS reliably reaches an admin on.**
   The rider's own words (their name) go through as one plain line — no line
   break, link or control character, capped — so a name cannot pose as a
   message from the platform.

@@ -90,6 +90,7 @@ function build(opts: { codAmount: number | null; failCashInsert?: boolean; flipC
     {} as never,
     {} as never,
     reconcile as never,
+    {} as never,
   );
   jest.spyOn(service, 'active').mockResolvedValue(null);
   return { service, committed, prisma, reconcile, directFlip, directInsert };

@@ -5,6 +5,7 @@ import { UploadsService } from '../uploads/uploads.service';
 import { RiderOnboardingService } from './rider.service';
 import { RiderSettingsService } from './rider-settings.service';
 import { DeliveryOrderReconcileService } from './delivery-order-reconcile.service';
+import { OrderNotificationsService } from '../orders/order-notifications.service';
 import { payFor } from './rider-pay';
 import { recomputeDeliveredCount } from './rider-stats';
 import { distanceMetres } from './geofence';
@@ -33,6 +34,7 @@ export class RiderJobsService {
     private readonly uploads: UploadsService,
     private readonly settings: RiderSettingsService,
     private readonly reconcile: DeliveryOrderReconcileService,
+    private readonly orderNotifications: OrderNotificationsService,
   ) {}
 
   private async ownJob(riderId: string, jobId: string): Promise<JobWithRelations> {
@@ -131,6 +133,7 @@ export class RiderJobsService {
     if (result.count !== 1) throw new ConflictException('This delivery has already moved on.');
 
     await this.reconcile.reconcile(job.orderId);
+    void this.orderNotifications.notifyBuyerOfDeliveryCode(jobId);
     return this.active(user);
   }
 

@@ -30,7 +30,7 @@ function notificationRow(channel: string) {
 
 function serviceWith(prisma: Record<string, unknown>) {
   const sms = { send: jest.fn().mockResolvedValue(undefined) };
-  const whatsapp = { sendText: jest.fn().mockResolvedValue(undefined) };
+  const whatsapp = { sendNotice: jest.fn().mockResolvedValue({ mock: true }) };
   const email = { sendTemplate: jest.fn().mockResolvedValue(undefined) };
   const config = { get: jest.fn().mockReturnValue('https://homekrafted.in') };
   const service = new NotificationsDeliveryService(prisma as never, sms as never, whatsapp as never, email as never, config as never);
@@ -62,7 +62,7 @@ describe('NotificationsDeliveryService.deliver — a failed inbox-row write neve
     // Every enabled channel was still attempted — the failure to persist
     // the sms row must not have short-circuited whatsapp/inapp.
     expect(sms.send).toHaveBeenCalledTimes(1);
-    expect(whatsapp.sendText).toHaveBeenCalledTimes(1);
+    expect(whatsapp.sendNotice).toHaveBeenCalledTimes(1);
     expect(prisma.notification.create).toHaveBeenCalledTimes(3);
     // Only the two that actually persisted come back — the failed one is
     // logged and skipped, not thrown.
@@ -91,7 +91,7 @@ describe('NotificationsDeliveryService.deliver — a broken preference read degr
     // `account`'s documented default (defaultChannelsFor): sms off,
     // whatsapp/email/inapp on.
     expect(sms.send).not.toHaveBeenCalled();
-    expect(whatsapp.sendText).toHaveBeenCalledTimes(1);
+    expect(whatsapp.sendNotice).toHaveBeenCalledTimes(1);
     expect(email.sendTemplate).toHaveBeenCalledTimes(1);
     expect(result.map((r) => r.channel).sort()).toEqual(['email', 'inapp', 'whatsapp']);
     // Never attempted to persist a preference row off a lookup it couldn't trust.

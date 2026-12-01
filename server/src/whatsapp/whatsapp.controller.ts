@@ -1,5 +1,6 @@
-import { BadRequestException, Controller, Get, Headers, HttpCode, HttpStatus, Post, Query, RawBodyRequest, Req, Res } from '@nestjs/common';
+import { BadRequestException, Controller, ForbiddenException, Get, Headers, HttpCode, HttpStatus, Post, Query, RawBodyRequest, Req, Res } from '@nestjs/common';
 import { Request, Response } from 'express';
+import { createHash, timingSafeEqual } from 'crypto';
 import { ConfigService } from '@nestjs/config';
 import { SkipThrottle } from '@nestjs/throttler';
 import { Public } from '../common/decorators/public.decorator';
@@ -79,4 +80,44 @@ export class WhatsAppWebhookController {
     await this.inbound.handle(payload);
     return { received: true };
   }
+
+  /**
+   * MSG91's inbound webhook ("Webhook (New)" → On Inbound Request
+   * Received), `POST /whatsapp/webhook/msg91`. MSG91 signs nothing, so
+   * the configured custom header `x-hk-webhook-token` must equal
+   * `MSG91_WEBHOOK_TOKEN`; unset token = every call refused, never open.
+   * A 4xx pauses the webhook on MSG91's side — only a misconfiguration
+   * ever gets one.
+   */
+  @Public()
+  @SkipThrottle()
+  @Post('msg91')
+  @HttpCode(HttpStatus.OK)
+  async receiveMsg91(
+    @Req() req: RawBodyRequest<Request>,
+    @Headers('x-hk-webhook-token') token?: string,
+  ): Promise<{ received: boolean }> {
+    const expected = this.config.get('whatsapp.msg91WebhookToken', { infer: true });
+    if (!expected || !token || !sameSecret(token, expected)) {
+      throw new ForbiddenException('Invalid webhook token');
+    }
+
+    let payload: unknown = req.body;
+    if (req.rawBody?.length) {
+      try {
+        payload = JSON.parse(req.rawBody.toString('utf8'));
+      } catch {
+        throw new BadRequestException('Malformed webhook payload');
+      }
+    }
+
+    await this.inbound.handleMsg91(payload, this.config.get('whatsapp.integratedNumber', { infer: true }));
+    return { received: true };
+  }
+}
+
+/** Constant-time compare of two secrets of any length (hashing equalises the lengths). */
+function sameSecret(a: string, b: string): boolean {
+  const digest = (v: string) => createHash('sha256').update(v).digest();
+  return timingSafeEqual(digest(a), digest(b));
 }

@@ -113,3 +113,38 @@ export function buyerOrderMessage(
       return null;
   }
 }
+
+/**
+ * What a HomeKrafter is told when **somebody else** moves their order — the
+ * payment landing, a rider or courier, an admin override. Never sent for a
+ * change the HomeKrafter made themselves. `cancelled` is not here: that
+ * message is `notifyHomeKraftersOfCancellation`'s, which callers already use.
+ */
+export function makerOrderMessage(status: OrderStatus, orderNumber: string, byCoMaker = false): OrderMessage | null {
+  // A shared order (M37): another HomeKrafter can only record their own prep steps.
+  if (byCoMaker) {
+    if (status === 'confirmed') {
+      return { title: `Order ${orderNumber} accepted by another HomeKrafter`, body: 'This order has items from you and another HomeKrafter. They accepted it; your items still need you.' };
+    }
+    if (status === 'packed') {
+      return { title: `Order ${orderNumber} marked packed by another HomeKrafter`, body: 'It goes out for delivery next, so make sure your items are packed too.' };
+    }
+    return null;
+  }
+  switch (status) {
+    case 'placed':
+      return { title: `Order ${orderNumber} is paid`, body: 'Payment received. Go ahead and accept it in your orders.' };
+    case 'confirmed':
+      return { title: `Order ${orderNumber} marked accepted`, body: 'Homekrafted marked this order accepted on your behalf.' };
+    case 'packed':
+      return { title: `Order ${orderNumber} marked packed`, body: 'Homekrafted marked this order packed. It goes out for delivery next.' };
+    case 'shipped':
+      return { title: `Order ${orderNumber} picked up`, body: 'Your order is on its way to the customer.' };
+    case 'delivered':
+      return { title: `Order ${orderNumber} delivered`, body: 'The customer has received it.' };
+    case 'returned':
+      return { title: `Return closed for order ${orderNumber}`, body: 'The customer’s return on this order has been processed.' };
+    default:
+      return null;
+  }
+}

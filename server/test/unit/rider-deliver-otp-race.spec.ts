@@ -72,6 +72,7 @@ function serviceWith(opts: { outerJob: ReturnType<typeof jobRow>; txCurrent: Ret
     {} as never,
     {} as never,
     reconcile as never,
+    {} as never,
   );
   return { service, prisma, tx, txUpdate, txUpdateMany, reconcile };
 }

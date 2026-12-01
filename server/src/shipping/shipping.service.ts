@@ -995,7 +995,10 @@ export class ShippingService implements OnModuleInit, OnModuleDestroy {
     // Outside the transaction, and `void`: every path that writes
     // `Order.status` owes the buyer a message (M18), and a message that
     // fails must never roll back a delivery that happened.
-    if (target) void this.orderNotifications.notifyBuyerOfStatus(orderId, target);
+    if (target) {
+      void this.orderNotifications.notifyBuyerOfStatus(orderId, target);
+      void this.orderNotifications.notifyHomeKraftersOfStatus(orderId, target);
+    }
   }
 
   // -------------------------------------------------------------------------

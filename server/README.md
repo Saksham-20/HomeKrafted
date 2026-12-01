@@ -438,15 +438,10 @@ server/
   test-mode (then live-mode) keys, wired in M8.2.
 - **To go fully live on M9's integrations** (see `.env.example` for the
   full annotated list + where to get each one):
-  - **Meta WhatsApp Cloud API** — a Meta Business app with the WhatsApp
-    product added, a permanent System User access token
-    (`WHATSAPP_TOKEN`), the app's Phone Number ID
-    (`WHATSAPP_PHONE_NUMBER_ID`), a webhook verify token you choose
-    yourself (`WHATSAPP_VERIFY_TOKEN`, entered into the Meta App
-    Dashboard's webhook subscription form), the App Secret for HMAC
-    verification (`WHATSAPP_APP_SECRET`), and — for sends outside the 24h
-    customer-service window — an approved Message Template name
-    (`WHATSAPP_STATUS_TEMPLATE`).
+  - **WhatsApp via MSG91** — the MSG91 AuthKey (`MSG91_AUTHKEY`) and the
+    WABA number as MSG91 lists it (`MSG91_WHATSAPP_NUMBER`); the templates
+    in `WA_TEMPLATES` must be approved on that WABA. (`WHATSAPP_VERIFY_TOKEN`
+    / `WHATSAPP_APP_SECRET` belong to the old Meta inbound webhook.)
   - **SMS (Twilio-shaped)** — a Twilio account (or MSG91/any REST SMS
     provider, swapped behind `SmsProviderService`), its Account SID
     (`TWILIO_ACCOUNT_SID`) + Auth Token (`TWILIO_AUTH_TOKEN`) from the

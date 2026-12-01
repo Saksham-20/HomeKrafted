@@ -1,5 +1,38 @@
 # Changelog
 
+## 2026-12-01 — WhatsApp coverage: snack orders on MSG91, delivery codes, co-maker and rider notices
+
+- **Snack orders arrive again**: `POST /whatsapp/webhook/msg91` reads MSG91's
+  inbound payload (header-token auth, `MSG91_WEBHOOK_TOKEN`) into the
+  existing snack-list parser and dedupe. Needs the webhook created in MSG91.
+- **Doorstep code on WhatsApp**: when a rider picks up, the buyer gets
+  "Order X is on its way" with the code (`notifyBuyerOfDeliveryCode`).
+- **Shared orders**: when one HomeKrafter accepts or packs, the others on
+  the order are told.
+- **Riders** hear deposit/payout decisions on WhatsApp (category `wallet`);
+  **admins** hear "a delivery has no rider yet" on WhatsApp (category `order`).
+- No new templates: all ride `hk_order_notice` / `hk_wallet_notice`.
+
+## 2026-11-21 — WhatsApp through MSG91: templates only, and phone OTP on WhatsApp
+
+Outbound WhatsApp now goes through MSG91 (our BSP) instead of Meta's Graph
+API, and only as approved templates — Meta drops free text outside the
+24-hour window, so the old free-text fan-out would have reached almost
+nobody. Five templates on the WABA: `hk_order_update`, `hk_sos_alert`,
+`hk_otp` (authentication, copy-code, 5-minute expiry), `hk_order_notice`
+and `hk_wallet_notice`. Meta classed both generic "account update"
+templates as Marketing, so `account`, `meals` and `promo` notices are no
+longer sent on WhatsApp at all — email and in-app carry them. Phone sign-in codes go by WhatsApp once
+`MSG91_AUTHKEY` + `MSG91_WHATSAPP_NUMBER` are set; SMS (Twilio-shaped,
+DLT pending) stays the fallback. Retired env: `WHATSAPP_TOKEN`,
+`_PHONE_NUMBER_ID`, `_API_VERSION`, `_STATUS_TEMPLATE`, `_SOS_TEMPLATE`.
+HomeKrafters now hear about every change somebody else makes to their
+order — payment landed, picked up, delivered, an admin override, a return
+closed (`notifyHomeKraftersOfStatus`); before, they were told only "new
+order" and "cancelled". Buyers and HomeKrafters with no phone on their
+account are reached on their delivery-address / pickup phone (never a gift
+recipient's). Not done: inbound messages now reach MSG91, not our Meta-format webhook.
+
 ## 2026-09-26 — Rider fleet: R6a, push for riders, and the words made true
 
 Push notifications for riders (server sender, device registry, three triggers, the app's channel and

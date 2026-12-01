@@ -151,6 +151,8 @@ export class SellerOrdersService {
     // most often — a HomeKrafter tapping through packed, shipped,
     // delivered — and before M18 it was completely silent.
     void this.orderNotifications.notifyBuyerOfStatus(orderId, next);
+    // On a shared order the other kitchens hear it too (no-op when this kitchen is the only one).
+    void this.orderNotifications.notifyHomeKraftersOfStatus(orderId, next, vendorId);
 
     // `packed` is when a parcel exists, so it is when a rider can be
     // asked for. `void`, and the service swallows its own failures: a

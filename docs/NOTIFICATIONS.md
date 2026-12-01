@@ -17,12 +17,12 @@ The last row is the exception in kind — a safety alert, not a credential — a
 
 | When | To | Code | Notes |
 |---|---|---|---|
-| **Sign-in code requested** with an email identifier | that address | `auth/otp.service.ts` | Goes by SMS instead when the identifier is a phone number. The whole one-time-code door exists because a real kitchen may have no password (M17/M32). |
+| **Sign-in code requested** with an email identifier | that address | `auth/otp.service.ts` | Goes by WhatsApp (`hk_otp` template via MSG91) instead when the identifier is a phone number — or by SMS while MSG91 is unconfigured. The whole one-time-code door exists because a real kitchen may have no password (M17/M32). |
 | **Password reset requested** (`POST /auth/password/forgot`) | the account's email | `auth/auth.service.ts#forgotPassword` | Single-use, 60-minute link. Always answers `200`, whether or not the address exists — an enumeration guard. |
 | **Account created** with an email — register, `POST /auth/continue`, social | the new account | `auth/auth.service.ts#sendWelcomeEmail`, fired from `createUserWithAccounts` | Every signup route, because it hangs off the one place that mints a user. Never awaited: a mail outage must not fail a signup. A phone-OTP-only account has no address, so nothing is sent. |
 | **HomeKrafter application approved**, and **"resend invite"** | the applicant | `admin/seller-invite.service.ts#sendApprovalInvite` | Email **and** SMS. Carries the single-use, 7-day set-password link — never a password (a mailed password sits readable in an inbox forever and is the credential that can change payout details). The admin screen reports per-channel delivery and shows the link for hand-delivery when nothing landed. |
 | **Corporate quote sent** by an admin | the enquiry's contact | `admin/corporate.service.ts` | Total, validity date and a unique quote link. |
-| **A rider presses SOS** (`POST /rider/sos`, R4) | every admin who is not suspended and holds the `riders` scope (the 25 oldest accounts) | `rider/sos-notifier.service.ts#notifyAdmins`, called from `rider/rider-sos.service.ts#raise` | Direct although it is neither a credential nor a document: `NotificationPreference` is **never read**, because an admin who switched off "account" WhatsApp did not thereby ask not to hear that a rider is in danger. **First** an in-app inbox row per admin (`account`, `refType: riderSos`, `refId` the alert's id), written before the rider's request returns. **Then** email (shared shell, HTML and text, to admins with an address), SMS and WhatsApp (to admins with a phone), fired after the response and best effort: a channel with no provider key is a logged stub, a failure is logged and never thrown and stops no other channel, and the `RiderSosEvent` row is the record whatever happens. Free WhatsApp text reaches only an admin who messaged the business number in the last 24 hours, so until `WHATSAPP_SOS_TEMPLATE` is set **email and SMS are the reliable channels**. **Only the first press of a burst notifies:** a repeat while the rider's earlier alert is still `open` and under 10 minutes old refreshes its position and tells nobody — unless it arrives 15 seconds or more after the first and no inbox row exists for that alert (the first press reached nobody), in which case it tells again. An acknowledged alert absorbs nothing: the next press is a new emergency. An SOS that reaches nobody (no admin holds `riders`, or the lookup failed) is logged at `error` as `SOS <id> … reached NOBODY`. **Recipients are `riders`, not `support` as the R4 brief said** — an open owner decision; a support-only admin is neither paged nor able to open `/admin/sos`. |
+| **A rider presses SOS** (`POST /rider/sos`, R4) | every admin who is not suspended and holds the `riders` scope (the 25 oldest accounts) | `rider/sos-notifier.service.ts#notifyAdmins`, called from `rider/rider-sos.service.ts#raise` | Direct although it is neither a credential nor a document: `NotificationPreference` is **never read**, because an admin who switched off "account" WhatsApp did not thereby ask not to hear that a rider is in danger. **First** an in-app inbox row per admin (`account`, `refType: riderSos`, `refId` the alert's id), written before the rider's request returns. **Then** email (shared shell, HTML and text, to admins with an address), SMS and WhatsApp (to admins with a phone), fired after the response and best effort: a channel with no provider key is a logged stub, a failure is logged and never thrown and stops no other channel, and the `RiderSosEvent` row is the record whatever happens. WhatsApp is the `hk_sos_alert` template via MSG91, so until `MSG91_*` is set and the template approved **email and SMS are the reliable channels**. **Only the first press of a burst notifies:** a repeat while the rider's earlier alert is still `open` and under 10 minutes old refreshes its position and tells nobody — unless it arrives 15 seconds or more after the first and no inbox row exists for that alert (the first press reached nobody), in which case it tells again. An acknowledged alert absorbs nothing: the next press is a new emergency. An SOS that reaches nobody (no admin holds `riders`, or the lookup failed) is logged at `error` as `SOS <id> … reached NOBODY`. **Recipients are `riders`, not `support` as the R4 brief said** — an open owner decision; a support-only admin is neither paged nor able to open `/admin/sos`. |
 
 ## 2. `deliver()` — inbox row + the channels that recipient allows
 
@@ -32,6 +32,22 @@ fans out. Defaults (`defaultChannelsFor`): **WhatsApp + email + in-app
 on, SMS off** for every transactional category; **in-app only** for
 `promo`, because a WhatsApp block is per-sender and one marketing message
 costs every future order update to that person.
+
+**Which number.** SMS/WhatsApp go to the account's phone. When the account
+has none (an email-only buyer, or a HomeKrafter approved onto an email
+account), order messages fall back to `fallbackPhone`: the buyer's **own**
+delivery-address phone for that order — **never on a gift**, whose address
+is the recipient's — or the HomeKrafter's pickup phone
+(`VendorProfile.pickupPhone`).
+
+WhatsApp goes as a template (`WhatsAppService.sendNotice`, via MSG91):
+`order` → `hk_order_notice`, `wallet` → `hk_wallet_notice`, each `{{1}}`
+title + `{{2}}` body. **Every other category (`account`, `meals`, `promo`,
+…) is never sent on WhatsApp**, whatever the preference says — email and
+in-app carry it. Owner decision 2026-11-21: Meta classed every generic
+"account update" template as Marketing (~6× the cost), and a promo through
+a Utility template breaks Meta policy. Putting a category back on WhatsApp
+means a narrow, approved Utility template for it.
 
 Each email renders through the shared shell with a button whose
 destination comes from `refType`/`category`, and a line saying why they
@@ -43,6 +59,7 @@ received it.
 |---|---|---|
 | Order reaches `pending_payment`, `placed`, `confirmed`, `packed`, `shipped`, `delivered`, `cancelled`, `returned` — from checkout, the kitchen's portal, an admin override, or a courier callback | `orders/order-notifications.service.ts#notifyBuyerOfStatus` + `orders/order-status-copy.ts` | `order` |
 | A courier booking succeeds and the parcel has a waybill | `#notifyBuyerOfDespatch` | `order` |
+| **An own-fleet rider picks up their parcel** (2026-12-01) — "Order X is on its way", with the **doorstep code** the rider will ask for (one per parcel; a multi-kitchen order has one per kitchen). Before this the code was only on the order page. A gift's code goes to the buyer, never the recipient | `#notifyBuyerOfDeliveryCode`, from `rider/rider-jobs.service.ts#pickedUp` | `order` |
 | An admin refunds an order | `#notifyBuyerOfRefund` | `wallet` |
 | An admin credits or debits their wallet | `admin/wallet.service.ts` | `wallet` |
 | A support ticket is replied to, or resolved | `admin/support.service.ts` | `account` |
@@ -56,6 +73,7 @@ received it.
 |---|---|---|
 | A new order lands on their kitchen | `orders/order-notifications.service.ts#notifySellerOfNewOrder` | `order` |
 | A buyer cancels an order they may have started | `#notifySellerOfCancellation` | `order` |
+| **Somebody else moves their order** (2026-11-21) — an admin override to `placed` ("Order X is paid … go ahead and accept it" — a captured payment sends the itemised new-order message instead), a rider or courier picks it up or delivers it, an admin overrides the status (an admin cancel sends the stop-work message), or a return closes. **On a shared order, another HomeKrafter accepting or packing it** (2026-12-01) — "accepted by another HomeKrafter … your items still need you" / "marked packed by another HomeKrafter … make sure your items are packed too". Never to the HomeKrafter who made the move. One message per HomeKrafter, with a link to `/seller/orders` | `#notifyHomeKraftersOfStatus` (copy: `order-status-copy.ts#makerOrderMessage`), from `AdminOrdersService` override, `DeliveryOrderReconcileService` (rider), `ShippingService` (courier), `SellerOrdersService.advance` (with the acting vendor, so only the others hear) | `order` |
 | A listing is approved, rejected, hidden, taken down or flagged — the moderator's reason is carried **verbatim** | `admin/moderation-notifications.service.ts` | `account` |
 | A category/occasion they suggested is added or declined | `admin/taxonomy-suggestions.service.ts` | `account` |
 | A payout is approved, sent or declined | `admin/payouts.service.ts` | `wallet` |
@@ -69,12 +87,13 @@ received it.
 |---|---|---|
 | A corporate or bulk enquiry is submitted | `corporate/corporate.service.ts#notifyAdmins` | `account` |
 | **A rider asks to close their account** (`POST /rider/me/deletion-request`, R4) — to every admin who is not suspended and holds `riders` (25 at most). Carries the rider's optional reason, which is stored nowhere else. **Once per rider per 24 hours**, however often they ask and take the ask back (recognised by an inbox row for that rider with this title in the last 24 hours; the request itself is recorded every time) | `rider/rider-deletion.service.ts#tellAdmins`, after the request commits; never throws | `account` |
-| **A delivery has had no rider for a while** — a job unassigned for `rider.unassignedAlertMin` (default 10) minutes with nobody to offer it to. Only while `RIDER_DISPATCH_ENABLED` is on, once per job **per API process** (an in-memory set: a restart forgets and can alert again), to every admin holding `riders` (suspended ones are not filtered out here, and there is no cap) | `rider/dispatch.service.ts#alertAdminsOfNoCandidate` | `account` |
+| **A delivery has had no rider for a while** — a job unassigned for `rider.unassignedAlertMin` (default 10) minutes with nobody to offer it to. Only while `RIDER_DISPATCH_ENABLED` is on, once per job **per API process** (an in-memory set: a restart forgets and can alert again), to every admin holding `riders` (suspended ones are not filtered out here, and there is no cap). **`order`, not `account`** (2026-12-01), so it reaches WhatsApp (`hk_order_notice`) — it is time-critical | `rider/dispatch.service.ts#alertAdminsOfNoCandidate` | `order` |
 
 ### Rider
 
-Everything a rider is told goes through `deliver()`, category `account`: their preferences apply, and
-WhatsApp + email + in-app are on by default. `refType` is `rider` (`riderDeposit` and `riderPayout` for
+Everything a rider is told goes through `deliver()`, category `account` — except deposit and payout
+decisions, which are `wallet` (2026-12-01) so they reach WhatsApp (`hk_wallet_notice`): their preferences apply, and
+WhatsApp + email + in-app are on by default (`account` never actually reaches WhatsApp — see the template mapping). `refType` is `rider` (`riderDeposit` and `riderPayout` for
 money), and the email's button lands on `/account/notifications`, because `linkFor` knows no rider ref.
 Each is sent after the decision commits and never throws into the admin's action.
 

@@ -15,6 +15,8 @@ export interface DeliverNotificationInput {
   body: string;
   refType?: string;
   refId?: string;
+  /** Used for SMS/WhatsApp only when the account itself has no phone — e.g. an email-only buyer's own delivery-address phone. */
+  fallbackPhone?: string;
 }
 
 type ChannelKey = 'sms' | 'whatsapp' | 'email' | 'inapp';
@@ -110,19 +112,20 @@ export class NotificationsDeliveryService {
     user: { id: string; name: string; phone: string | null; email: string | null },
     input: DeliverNotificationInput,
   ): Promise<boolean> {
+    const phone = user.phone ?? input.fallbackPhone ?? null;
     try {
       if (channel === 'inapp') return true;
 
       if (channel === 'sms') {
-        if (!user.phone) return this.skipNoContact(channel, user.id);
-        await this.sms.send(user.phone, `${input.title}: ${input.body}`);
+        if (!phone) return this.skipNoContact(channel, user.id);
+        await this.sms.send(phone, `${input.title}: ${input.body}`);
         return true;
       }
 
       if (channel === 'whatsapp') {
-        if (!user.phone) return this.skipNoContact(channel, user.id);
-        await this.whatsapp.sendText(user.phone, `${input.title}: ${input.body}`);
-        return true;
+        if (!phone) return this.skipNoContact(channel, user.id);
+        // `null` = no WhatsApp template for this category (only order/wallet have one) — nothing sent, so no row.
+        return (await this.whatsapp.sendNotice(phone, input.category, input.title, input.body)) !== null;
       }
 
       if (channel === 'email') {

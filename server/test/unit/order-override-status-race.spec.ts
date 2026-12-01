@@ -63,7 +63,7 @@ function serviceWith(options: { updateManyCount: number; currentStatus?: string 
     {} as never,
     {} as never,
     { log: auditSpy } as never,
-    { notifyBuyerOfStatus: notifySpy } as never,
+    { notifyBuyerOfStatus: notifySpy, notifyHomeKraftersOfStatus: jest.fn() } as never,
   );
   return { service, prisma, notifySpy, auditSpy };
 }

@@ -4,7 +4,7 @@ import { OrderStatus, Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { AppConfig } from '../config/configuration';
 import { NotificationsDeliveryService } from '../notifications/notifications-delivery.service';
-import { buyerOrderMessage } from './order-status-copy';
+import { buyerOrderMessage, makerOrderMessage } from './order-status-copy';
 import { isCampusDelivery } from '../common/delivery/isb-campus';
 
 /**
@@ -47,19 +47,39 @@ const CARRIER_LABEL: Record<string, string> = { shadowfax: 'Shadowfax' };
  * before it can ever reach a cart (`CartService.addHamperItem`), so its
  * first item's maker is every item's maker.
  */
+/** What `buyerFallbackPhone` needs from an order. */
+const BUYER_CONTACT_SELECT = { giftIsGift: true, shippingAddressIds: true } as const;
+
+// `profile.pickupPhone` is the fallback number for a HomeKrafter whose account has no phone (approved onto an email account).
+const MAKER_VENDOR_INCLUDE = { include: { seller: true, profile: { select: { pickupPhone: true } } } } as const;
+
 const ORDER_ITEM_MAKER_INCLUDE = {
-  product: { include: { vendor: { include: { seller: true } } } },
+  product: { include: { vendor: MAKER_VENDOR_INCLUDE } },
   hamper: {
     include: {
-      items: { take: 1, include: { product: { include: { vendor: { include: { seller: true } } } } } },
+      items: { take: 1, include: { product: { include: { vendor: MAKER_VENDOR_INCLUDE } } } },
     },
   },
 } satisfies Prisma.OrderItemInclude;
 
 type OrderItemWithMaker = Prisma.OrderItemGetPayload<{ include: typeof ORDER_ITEM_MAKER_INCLUDE }>;
 
+function makerVendorFor(item: OrderItemWithMaker) {
+  return item.product?.vendor ?? item.hamper?.items[0]?.product?.vendor;
+}
+
 function makerSellerFor(item: OrderItemWithMaker) {
-  return item.product?.vendor?.seller ?? item.hamper?.items[0]?.product?.vendor?.seller;
+  return makerVendorFor(item)?.seller;
+}
+
+/** Each HomeKrafter in an order (by user id) with their pickup phone as the fallback number. */
+function makersOf(items: OrderItemWithMaker[], exceptVendorId?: string): Map<string, string | undefined> {
+  const makers = new Map<string, string | undefined>();
+  for (const item of items) {
+    const vendor = makerVendorFor(item);
+    if (vendor?.seller && (!exceptVendorId || vendor.id !== exceptVendorId) && !makers.has(vendor.seller.userId)) makers.set(vendor.seller.userId, vendor.profile?.pickupPhone ?? undefined);
+  }
+  return makers;
 }
 
 @Injectable()
@@ -97,7 +117,7 @@ export class OrderNotificationsService {
           awbNumber: true,
           provider: true,
           trackingUrl: true,
-          order: { select: { id: true, userId: true, orderNumber: true } },
+          order: { select: { id: true, userId: true, orderNumber: true, ...BUYER_CONTACT_SELECT } },
         },
       });
       // No waybill means the booking failed and an operator is dealing
@@ -110,6 +130,7 @@ export class OrderNotificationsService {
       const carrier = CARRIER_LABEL[consignment.provider] ?? 'Our courier partner';
       await this.delivery.deliver({
         userId: consignment.order.userId,
+        fallbackPhone: await this.buyerFallbackPhone(consignment.order),
         category: 'order',
         // "A parcel", not "your order". A courier carries the gift half of
         // this platform and never the food half (`courier-eligibility.ts`),
@@ -150,6 +171,7 @@ export class OrderNotificationsService {
           // follows (2026-09-17).
           deliveryMode: true,
           pickupSpot: true,
+          ...BUYER_CONTACT_SELECT,
         },
       });
       if (!order) return;
@@ -162,6 +184,7 @@ export class OrderNotificationsService {
 
       await this.delivery.deliver({
         userId: order.userId,
+        fallbackPhone: await this.buyerFallbackPhone(order),
         category: 'order',
         title: message.title,
         body: `${message.body} ${this.trackLink()}`,
@@ -208,16 +231,50 @@ export class OrderNotificationsService {
    * walk, and a notification layer paraphrasing them is how a buyer ends
    * up at the wrong gate.
    */
+  /**
+   * The doorstep code for one own-fleet parcel, sent when the rider picks
+   * it up (2026-12-01). Until then the buyer only saw it on the order
+   * page, and nobody opens a website at the door. One message per job: a
+   * multi-kitchen order has a parcel, and a code, per kitchen. A gift's
+   * code still goes to the buyer — the recipient's number is never used.
+   */
+  async notifyBuyerOfDeliveryCode(jobId: string): Promise<void> {
+    try {
+      const job = await this.prisma.deliveryJob.findUnique({
+        where: { id: jobId },
+        select: {
+          deliveryOtp: true,
+          order: { select: { id: true, userId: true, orderNumber: true, ...BUYER_CONTACT_SELECT } },
+        },
+      });
+      if (!job?.deliveryOtp) return;
+      const { order } = job;
+
+      await this.delivery.deliver({
+        userId: order.userId,
+        fallbackPhone: await this.buyerFallbackPhone(order),
+        category: 'order',
+        title: `Order ${order.orderNumber} is on its way`,
+        body: `Give the rider code ${job.deliveryOtp} when it reaches you. Never share it before. ${this.trackLink()}`,
+        refType: 'order',
+        refId: order.id,
+      });
+    } catch (err) {
+      this.logger.warn(`Could not send the delivery code for job ${jobId}: ${String(err)}`);
+    }
+  }
+
   async notifyBuyerOfPickupSpot(orderId: string): Promise<void> {
     try {
       const order = await this.prisma.order.findUnique({
         where: { id: orderId },
-        select: { id: true, userId: true, orderNumber: true, pickupSpot: true },
+        select: { id: true, userId: true, orderNumber: true, pickupSpot: true, ...BUYER_CONTACT_SELECT },
       });
       if (!order?.pickupSpot) return;
 
       await this.delivery.deliver({
         userId: order.userId,
+        fallbackPhone: await this.buyerFallbackPhone(order),
         category: 'order',
         title: `Where to collect order ${order.orderNumber}`,
         body: `${order.pickupSpot} ${this.trackLink()}`,
@@ -233,12 +290,13 @@ export class OrderNotificationsService {
     try {
       const order = await this.prisma.order.findUnique({
         where: { id: orderId },
-        select: { id: true, userId: true, orderNumber: true },
+        select: { id: true, userId: true, orderNumber: true, ...BUYER_CONTACT_SELECT },
       });
       if (!order) return;
 
       await this.delivery.deliver({
         userId: order.userId,
+        fallbackPhone: await this.buyerFallbackPhone(order),
         category: 'wallet',
         title: `Refund for order ${order.orderNumber}`,
         body:
@@ -279,11 +337,13 @@ export class OrderNotificationsService {
       }
 
       const portal = `${this.siteUrl()}/seller/orders`;
+      const makers = makersOf(order.items);
 
       await Promise.all(
         [...byUser.entries()].map(([userId, { lines, count }]) =>
           this.delivery.deliver({
             userId,
+            fallbackPhone: makers.get(userId),
             category: 'order',
             title: `New order ${order.orderNumber}`,
             body:
@@ -313,16 +373,11 @@ export class OrderNotificationsService {
       });
       if (!order) return;
 
-      const userIds = new Set<string>();
-      for (const item of order.items) {
-        const seller = makerSellerFor(item);
-        if (seller) userIds.add(seller.userId);
-      }
-
       await Promise.all(
-        [...userIds].map((userId) =>
+        [...makersOf(order.items)].map(([userId, fallbackPhone]) =>
           this.delivery.deliver({
             userId,
+            fallbackPhone,
             category: 'order',
             title: `Order ${order.orderNumber} was cancelled`,
             body: 'Stop work on this one if you had started. Nothing is owed for it.',
@@ -334,6 +389,61 @@ export class OrderNotificationsService {
     } catch (err) {
       this.logger.warn(`Could not notify HomeKrafters of cancelled order ${orderId}: ${String(err)}`);
     }
+  }
+
+  /**
+   * Tell each HomeKrafter in an order that **somebody else** moved it — the
+   * payment landed, a rider/courier picked it up or delivered it, or an admin
+   * overrode it. The HomeKrafter's own advance does not call this.
+   * `cancelled` reuses the stop-work message.
+   */
+  /** `actingVendorId`: a HomeKrafter moved it themselves — tell only the others on the order. */
+  async notifyHomeKraftersOfStatus(orderId: string, status: OrderStatus, actingVendorId?: string): Promise<void> {
+    if (status === 'cancelled') return this.notifyHomeKraftersOfCancellation(orderId);
+    try {
+      const order = await this.prisma.order.findUnique({
+        where: { id: orderId },
+        include: { items: { include: ORDER_ITEM_MAKER_INCLUDE } },
+      });
+      if (!order) return;
+      const message = makerOrderMessage(status, order.orderNumber, actingVendorId !== undefined);
+      if (!message) return;
+
+      await Promise.all(
+        [...makersOf(order.items, actingVendorId)].map(([userId, fallbackPhone]) =>
+          this.delivery.deliver({
+            userId,
+            fallbackPhone,
+            category: 'order',
+            title: message.title,
+            body: `${message.body} ${this.siteUrl()}/seller/orders`,
+            refType: 'order',
+            refId: order.id,
+          }),
+        ),
+      );
+    } catch (err) {
+      this.logger.warn(`Could not notify HomeKrafters of ${status} on order ${orderId}: ${String(err)}`);
+    }
+  }
+
+  /**
+   * The phone to message a buyer on when their account has none (an
+   * email-only signup): the phone on **their own** delivery address for this
+   * order. Never on a gift — that address is the recipient's, and they must
+   * not get the buyer's order updates (or learn the surprise).
+   */
+  private async buyerFallbackPhone(order: {
+    userId: string;
+    giftIsGift: boolean;
+    shippingAddressIds: string[];
+  }): Promise<string | undefined> {
+    if (order.giftIsGift || order.shippingAddressIds.length === 0) return undefined;
+    const address = await this.prisma.address.findFirst({
+      where: { id: { in: order.shippingAddressIds }, userId: order.userId },
+      select: { phone: true },
+    });
+    return address?.phone || undefined;
   }
 
   private siteUrl(): string {

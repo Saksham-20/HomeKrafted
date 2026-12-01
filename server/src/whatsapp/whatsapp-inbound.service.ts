@@ -19,6 +19,51 @@ interface MetaWebhookPayload {
   }>;
 }
 
+/**
+ * MSG91's "Webhook (New)" inbound report — one flat object per event.
+ * `messages`/`contacts` arrive as **stringified** JSON arrays (Meta's
+ * shape inside); `text` mirrors the body. Outbound status reports carry
+ * `direction: "1"` and no `messages`.
+ */
+type InboundMessage = { from?: string; id?: string; type?: string; text?: { body?: string } };
+
+interface Msg91InboundPayload {
+  customerNumber?: string;
+  integratedNumber?: string;
+  customerName?: string;
+  contentType?: string;
+  text?: string;
+  uuid?: string;
+  direction?: string | number;
+  eventName?: string;
+  messages?: string | InboundMessage[];
+}
+
+function parseJsonArray<T>(value: unknown): T[] {
+  if (Array.isArray(value)) return value as T[];
+  if (typeof value !== 'string') return [];
+  try {
+    const parsed: unknown = JSON.parse(value);
+    return Array.isArray(parsed) ? (parsed as T[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+/** The one customer text in an MSG91 inbound payload, or null for a status report / non-text message. */
+export function readMsg91Inbound(
+  payload: unknown,
+): { from: string; name?: string; text: string; id?: string; integratedNumber?: string } | null {
+  if (!payload || typeof payload !== 'object') return null;
+  const p = payload as Msg91InboundPayload;
+  if (String(p.direction ?? '') === '1' || String(p.direction ?? '').toLowerCase() === 'outbound') return null;
+  const message = parseJsonArray<InboundMessage>(p.messages)[0];
+  const text = message?.type === 'text' ? message.text?.body : p.contentType === 'text' ? p.text : undefined;
+  const from = message?.from ?? p.customerNumber;
+  if (!text || !from) return null;
+  return { from: from.replace(/\D/g, ''), name: p.customerName || undefined, text, id: message?.id ?? p.uuid, integratedNumber: p.integratedNumber };
+}
+
 /** Matches a `buildSnackListMessage` line ("2x Masala Mathri") — see doc comment below. */
 const ITEM_LINE = /^(\d+)\s*x\s+(.+)$/i;
 
@@ -84,6 +129,22 @@ export class WhatsAppInboundService {
         }
       }
     }
+  }
+
+  /** MSG91's inbound webhook (our BSP since 2026-11-21) — same parser, same dedupe as Meta's. */
+  async handleMsg91(payload: unknown, ourNumber: string): Promise<void> {
+    const inbound = readMsg91Inbound(payload);
+    if (!inbound) {
+      const p = (payload ?? {}) as Msg91InboundPayload;
+      this.logger.log(`[WHATSAPP STATUS] msg91 event=${p.eventName} uuid=${p.uuid} customer=${p.customerNumber}`);
+      return;
+    }
+    // One MSG91 account can hold several numbers (the test one too); only ours takes orders.
+    if (ourNumber && inbound.integratedNumber && inbound.integratedNumber.replace(/\D/g, '') !== ourNumber.replace(/\D/g, '')) {
+      this.logger.log(`[WHATSAPP INBOUND] message to ${inbound.integratedNumber}, not ${ourNumber} — ignored`);
+      return;
+    }
+    await this.handleTextMessage(inbound.from, inbound.name, inbound.text, inbound.id);
   }
 
   private async handleTextMessage(

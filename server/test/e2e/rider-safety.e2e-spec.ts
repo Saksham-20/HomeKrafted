@@ -62,7 +62,7 @@ describe('rider safety, support and compliance (R4)', () => {
     await resetDatabase(h);
     emailSpy = jest.spyOn(h.app.get(EmailProviderService), 'sendTemplate').mockResolvedValue({ mock: true });
     smsSpy = jest.spyOn(h.app.get(SmsProviderService), 'send').mockResolvedValue({ mock: true });
-    whatsappSpy = jest.spyOn(h.app.get(WhatsAppService), 'sendText').mockResolvedValue({ mock: true } as never);
+    whatsappSpy = jest.spyOn(h.app.get(WhatsAppService), 'sendSosAlert').mockResolvedValue({ mock: true } as never);
   });
 
   afterEach(() => {

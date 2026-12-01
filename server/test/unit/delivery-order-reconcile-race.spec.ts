@@ -28,7 +28,7 @@ function serviceWith(opts: { orderStatus: string; updateCount: number }) {
       updateMany: update,
     },
   };
-  const orderNotifications = { notifyBuyerOfStatus: jest.fn().mockResolvedValue(undefined) };
+  const orderNotifications = { notifyBuyerOfStatus: jest.fn().mockResolvedValue(undefined), notifyHomeKraftersOfStatus: jest.fn().mockResolvedValue(undefined) };
   const service = new DeliveryOrderReconcileService(prisma as never, orderNotifications as never);
   return { service, prisma, update, orderNotifications };
 }

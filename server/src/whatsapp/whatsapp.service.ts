@@ -12,7 +12,7 @@ export type WhatsAppStatusState =
   | 'cancelled';
 
 export interface WhatsAppRecipient {
-  /** Any format — non-digits are stripped before calling the Graph API, same as `buildWhatsAppLink`. */
+  /** Any format — non-digits are stripped before calling MSG91, same as `buildWhatsAppLink`. */
   phone: string;
   name?: string;
 }
@@ -32,24 +32,43 @@ const STATUS_COPY: Record<string, string> = {
   cancelled: 'your order has been cancelled',
 };
 
-const PLACEHOLDER_TOKEN = 'placeholder_whatsapp_token';
-const PLACEHOLDER_PHONE_NUMBER_ID = 'placeholder_phone_number_id';
+/**
+ * The approved templates on our WABA in MSG91 (2026-11-21). Each name is
+ * coupled to the number and order of `{{n}}` parameters its body takes, so
+ * they are constants, not env: renaming one is a code change either way.
+ * Business-initiated WhatsApp is template-only — Meta drops free text to
+ * anybody who has not messaged us in the last 24 hours.
+ */
+export const WA_TEMPLATES = {
+  /** {{1}} name, {{2}} order ref, {{3}} status line. */
+  orderUpdate: 'hk_order_update',
+  /** {{1}} the whole SOS alert line. */
+  sosAlert: 'hk_sos_alert',
+  /** Authentication: {{1}} the code, repeated as the copy-code button's value. */
+  otp: 'hk_otp',
+  /** {{1}} title, {{2}} body — only `order` and `wallet` have one; Meta classed every generic "account update" wording as Marketing. */
+  orderNotice: 'hk_order_notice',
+  walletNotice: 'hk_wallet_notice',
+} as const;
+
+const MSG91_URL = 'https://api.msg91.com/api/v5/whatsapp/whatsapp-outbound-message/bulk/';
+const PLACEHOLDER_AUTHKEY = 'placeholder_msg91_authkey';
+
+/** Meta refuses a template parameter that is empty or carries newlines/tabs/runs of spaces. */
+function param(value: string): string {
+  const flat = value.replace(/\s+/g, ' ').trim();
+  return flat || '-';
+}
 
 /**
- * Server-side WhatsApp Cloud API client — the real code path Meta's Graph
- * API `POST /{phoneNumberId}/messages` always runs through; when
- * `WHATSAPP_TOKEN`/`WHATSAPP_PHONE_NUMBER_ID` are still the
- * `.env.example` placeholders, it degrades to a **clearly marked logged
- * stub** instead (same "degrade gracefully, obviously a stub" convention
- * as `PaymentsService.isMockMode`/`RazorpayClient`) — no silent
- * pretend-success that could be mistaken for a real send.
+ * Outbound WhatsApp through MSG91 (our BSP) — template sends only. With
+ * `MSG91_AUTHKEY`/`MSG91_WHATSAPP_NUMBER` unset it degrades to a **clearly
+ * marked logged stub** (same convention as `PaymentsService.isMockMode`), so
+ * no pretend-success can be mistaken for a real send.
  *
- * This is the server-side sibling of `client/lib/messaging.ts`'s
- * `Messaging` interface (that one is click-to-chat only, with no
- * server-side send capability) — `sendStatus` is the one seam both
- * `SellerSnackOrdersService.advance` (snack-seller status timeline) and
- * `NotificationsDeliveryService` (generic per-preference fan-out) call
- * through.
+ * Callers: `SellerSnackOrdersService.advance` + `WhatsAppInboundService`
+ * (`sendStatus`), `SosNotifierService` (`sendSosAlert`),
+ * `NotificationsDeliveryService` (`sendNotice`), `OtpService` (`sendOtp`).
  */
 @Injectable()
 export class WhatsAppService {
@@ -58,111 +77,108 @@ export class WhatsAppService {
   constructor(private readonly config: ConfigService<AppConfig, true>) {}
 
   isMockMode(): boolean {
-    const token = this.config.get('whatsapp.token', { infer: true });
-    const phoneNumberId = this.config.get('whatsapp.phoneNumberId', { infer: true });
-    return !token || !phoneNumberId || token === PLACEHOLDER_TOKEN || phoneNumberId === PLACEHOLDER_PHONE_NUMBER_ID;
+    const authKey = this.config.get('whatsapp.msg91AuthKey', { infer: true });
+    const number = this.config.get('whatsapp.integratedNumber', {
+      infer: true,
+    });
+    return !authKey || !number || authKey === PLACEHOLDER_AUTHKEY;
   }
 
-  /** Sends a status-update message about `orderRef` to `recipient` — template-based when `WHATSAPP_STATUS_TEMPLATE` is set, else a plain-text session message. */
+  /** A status update about `orderRef` to `recipient`. */
   async sendStatus(recipient: WhatsAppRecipient, orderRef: string, state: WhatsAppStatusState): Promise<WhatsAppSendResult> {
     const statusText = STATUS_COPY[state] ?? state;
-    const greeting = recipient.name ? `Hi ${recipient.name}, ` : 'Hi, ';
-    const text = `${greeting}update on order ${orderRef}: ${statusText}.`;
+    return this.sendTemplate(
+      recipient.phone,
+      WA_TEMPLATES.orderUpdate,
+      { body: [recipient.name ?? 'there', orderRef, statusText] },
+      { orderRef, state },
+    );
+  }
 
-    const templateName = this.config.get('whatsapp.statusTemplate', { infer: true });
-    if (templateName) {
-      return this.sendTemplate(recipient.phone, templateName, [recipient.name ?? 'there', orderRef, statusText], {
-        orderRef,
-        state,
-      });
-    }
-    return this.sendText(recipient.phone, text, { orderRef, state });
+  /** A rider's SOS alert to an admin — one body parameter, the alert line. */
+  async sendSosAlert(to: string, text: string, meta?: Record<string, unknown>): Promise<WhatsAppSendResult> {
+    return this.sendTemplate(to, WA_TEMPLATES.sosAlert, { body: [text] }, meta);
+  }
+
+  /** A sign-in code. The code also fills the template's copy-code button. */
+  async sendOtp(to: string, code: string): Promise<WhatsAppSendResult> {
+    return this.sendTemplate(to, WA_TEMPLATES.otp, {
+      body: [code],
+      button: code,
+    });
   }
 
   /**
-   * A rider's SOS alert to an admin — template-based when `WHATSAPP_SOS_TEMPLATE` is set (one body parameter: the alert line), else a plain-text
-   * session message. The template matters: Meta refuses free-form text to somebody who has not messaged the business number in the last 24 hours, which
-   * is most admins, so without one WhatsApp is best-effort for this alert and email/SMS are what reach people.
+   * A `deliver()` notification. Only `order` and `wallet` have a template;
+   * every other category (account, meals, promo, …) returns `null` — not
+   * sent on WhatsApp, email and in-app carry it. Owner decision 2026-11-21:
+   * Meta classed the generic account template as Marketing (~6× the cost).
    */
-  async sendSosAlert(to: string, text: string, meta?: Record<string, unknown>): Promise<WhatsAppSendResult> {
-    const templateName = this.config.get('whatsapp.sosTemplate', { infer: true });
-    if (templateName) return this.sendTemplate(to, templateName, [text], meta);
-    return this.sendText(to, text, meta);
-  }
-
-  /** Plain-text session message — used for status fallback (no template configured) and generic notification fan-out bodies. */
-  async sendText(to: string, text: string, meta?: Record<string, unknown>): Promise<WhatsAppSendResult> {
-    const digits = to.replace(/\D/g, '');
-
-    if (this.isMockMode()) {
-      this.logger.warn(
-        `[WHATSAPP STUB — not sent, WHATSAPP_TOKEN/WHATSAPP_PHONE_NUMBER_ID unset] to=${digits} text="${text}"${
-          meta ? ` meta=${JSON.stringify(meta)}` : ''
-        }`,
-      );
-      return { mock: true };
-    }
-
-    return this.postMessage(digits, {
-      messaging_product: 'whatsapp',
-      to: digits,
-      type: 'text',
-      text: { body: text },
-    });
+  async sendNotice(to: string, category: string, title: string, body: string): Promise<WhatsAppSendResult | null> {
+    const name = category === 'order' ? WA_TEMPLATES.orderNotice : category === 'wallet' ? WA_TEMPLATES.walletNotice : null;
+    if (!name) return null;
+    return this.sendTemplate(to, name, { body: [title, body] }, { category });
   }
 
   private async sendTemplate(
     to: string,
     templateName: string,
-    bodyParams: string[],
+    params: { body: string[]; button?: string },
     meta?: Record<string, unknown>,
   ): Promise<WhatsAppSendResult> {
     const digits = to.replace(/\D/g, '');
 
     if (this.isMockMode()) {
+      // The OTP code is never logged here; `OtpService` logs its own stub line in dev.
+      const shown = templateName === WA_TEMPLATES.otp ? ['<code>'] : params.body;
       this.logger.warn(
-        `[WHATSAPP STUB — not sent, WHATSAPP_TOKEN/WHATSAPP_PHONE_NUMBER_ID unset] to=${digits} template="${templateName}" params=${JSON.stringify(
-          bodyParams,
+        `[WHATSAPP STUB — not sent, MSG91_AUTHKEY/MSG91_WHATSAPP_NUMBER unset] to=${digits} template="${templateName}" params=${JSON.stringify(
+          shown,
         )}${meta ? ` meta=${JSON.stringify(meta)}` : ''}`,
       );
       return { mock: true };
     }
 
-    return this.postMessage(digits, {
-      messaging_product: 'whatsapp',
-      to: digits,
-      type: 'template',
-      template: {
-        name: templateName,
-        language: { code: 'en_US' },
-        components: [
-          {
-            type: 'body',
-            parameters: bodyParams.map((text) => ({ type: 'text', text })),
-          },
-        ],
-      },
-    });
-  }
+    const components: Record<string, Record<string, string>> = {};
+    params.body.forEach((value, i) => (components[`body_${i + 1}`] = { type: 'text', value: param(value) }));
+    if (params.button !== undefined)
+      components.button_1 = {
+        subtype: 'url',
+        type: 'text',
+        value: params.button,
+      };
 
-  private async postMessage(to: string, body: Record<string, unknown>): Promise<WhatsAppSendResult> {
-    const token = this.config.get('whatsapp.token', { infer: true });
-    const phoneNumberId = this.config.get('whatsapp.phoneNumberId', { infer: true });
-    const apiVersion = this.config.get('whatsapp.apiVersion', { infer: true });
-
-    const res = await fetch(`https://graph.facebook.com/${apiVersion}/${phoneNumberId}/messages`, {
+    const res = await fetch(MSG91_URL, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-      body: JSON.stringify(body),
+      headers: {
+        'Content-Type': 'application/json',
+        authkey: this.config.get('whatsapp.msg91AuthKey', { infer: true }),
+      },
+      body: JSON.stringify({
+        integrated_number: this.config.get('whatsapp.integratedNumber', { infer: true }).replace(/\D/g, ''),
+        content_type: 'template',
+        payload: {
+          messaging_product: 'whatsapp',
+          type: 'template',
+          template: {
+            name: templateName,
+            language: { code: 'en', policy: 'deterministic' },
+            to_and_components: [{ to: [digits], components }],
+          },
+        },
+      }),
     });
 
-    if (!res.ok) {
-      const responseBody = await res.text().catch(() => '');
-      this.logger.error(`WhatsApp send to ${to} failed (${res.status}): ${responseBody}`);
+    // MSG91 can answer 200 with `{ status: "fail" }` / `hasError: true` — both are refusals.
+    const json = (await res.json().catch(() => null)) as {
+      status?: string;
+      hasError?: boolean;
+      request_id?: string;
+    } | null;
+    if (!res.ok || !json || json.status === 'fail' || json.hasError) {
+      this.logger.error(`WhatsApp send to ${digits} (${templateName}) failed (${res.status}): ${JSON.stringify(json)}`);
       throw new Error(`WhatsApp send failed (${res.status})`);
     }
-
-    const json = (await res.json()) as { messages?: { id: string }[] };
-    return { mock: false, messageId: json.messages?.[0]?.id };
+    return { mock: false, messageId: json.request_id };
   }
 }

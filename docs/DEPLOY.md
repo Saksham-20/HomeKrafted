@@ -604,7 +604,7 @@ because it is the only sentence saying what to fix.
 **What that costs, concretely, as of M18.** Order events now fan out to
 WhatsApp and email by default for both the buyer and the HomeKrafter
 (`defaultChannelsFor`), and password reset emails a link. All of it is
-wired and tested; none of it leaves the box until `WHATSAPP_*` and
+wired and tested; none of it leaves the box until `MSG91_*` and
 `SENDGRID_API_KEY` are real. Until then the messages land in
 `pm2 logs homekrafted-api` as `[WHATSAPP STUB]` / `[EMAIL STUB]` lines —
 which is also where to look to confirm the fan-out is firing.
@@ -628,7 +628,8 @@ admin screens for all of it.
 | `THROTTLE_SOS_LIMIT` | `POST /rider/sos` presses per **minute**, per rider. Default `5`. |
 | `THROTTLE_RIDER_EXPORT_LIMIT` | `GET /rider/me/export` per **hour**, per rider. Default `3`. |
 | `THROTTLE_RIDER_DELETION_LIMIT` | `POST /rider/me/deletion-request` and `…/cancel` **share one budget**, per **hour**, per rider. Default `6`. Every ask that is not already standing tells every `riders` admin, so asking and cancelling in a loop would be a way to page the team. |
-| `WHATSAPP_SOS_TEMPLATE` | Name of an approved WhatsApp message template for the SOS alert an admin is sent: one body parameter, `{{1}}` = the whole alert line, sent in language `en_US` (hard-coded in `WhatsAppService`). Empty (the default) sends the alert as free text, and **Meta delivers free text only to someone who has messaged the business number in the last 24 hours** — most admins have not — so until a template is approved and named here, **email and SMS are what reliably reach an admin** and WhatsApp is best-effort. |
+| `MSG91_WEBHOOK_TOKEN` | Inbound WhatsApp — **snack orders** (2026-12-01). A long random secret. In MSG91: WhatsApp → Webhook (New) → Create Webhook, event **On Inbound Request Received**, URL `https://homekrafted.in/api/v1/whatsapp/webhook/msg91`, JSON, custom header `x-hk-webhook-token: <the secret>`. Unset = the route refuses every call (403), so no snack order can arrive. Messages to any number other than `MSG91_WHATSAPP_NUMBER` are ignored. |
+| `MSG91_AUTHKEY`, `MSG91_WHATSAPP_NUMBER` | Outbound WhatsApp (2026-11-21) — the MSG91 AuthKey and the WABA number as MSG91 lists it (digits, country code). Both set = order updates, notices, the SOS alert (`hk_sos_alert`) and phone sign-in codes (`hk_otp`, which then replaces SMS for OTP) go out as approved templates; either unset = `[WHATSAPP STUB]` log lines, a supported state. Restart with `--update-env`; no rebuild. **Top up the WhatsApp prepaid balance in MSG91** or every send is refused. Replaces `WHATSAPP_TOKEN`/`_PHONE_NUMBER_ID`/`_API_VERSION`/`_STATUS_TEMPLATE`/`_SOS_TEMPLATE`, which nothing reads any more. |
 
 The three `THROTTLE_*` limits are read from `process.env` when the API boots
 (`pm2 restart homekrafted-api --update-env`; no rebuild). Each is a bucket per

@@ -323,7 +323,8 @@ export class DispatchService implements OnModuleInit, OnModuleDestroy {
       try {
         await this.delivery.deliver({
           userId: admin.id,
-          category: 'account',
+          // `order`, not `account`: it is time-critical, and only order/wallet reach WhatsApp (hk_order_notice).
+          category: 'order',
           title: 'A delivery has no rider yet',
           body: `Job ${job.jobNumber} has had no eligible rider to offer it to for a while — check the dispatch queue.`,
           refType: 'deliveryJob',

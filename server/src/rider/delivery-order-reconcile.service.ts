@@ -71,6 +71,7 @@ export class DeliveryOrderReconcileService {
     });
     if (result.count !== 1) return;
     void this.orderNotifications.notifyBuyerOfStatus(orderId, next);
+    void this.orderNotifications.notifyHomeKraftersOfStatus(orderId, next);
   }
 
   private async uncoveredLineCount(orderId: string, jobs: { vendorId: string; addressId: string }[]): Promise<number> {

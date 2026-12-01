@@ -1,5 +1,5 @@
 import { OrderStatus } from '@prisma/client';
-import { buyerOrderMessage } from '../../src/orders/order-status-copy';
+import { buyerOrderMessage, makerOrderMessage } from '../../src/orders/order-status-copy';
 
 /**
  * The copy a buyer actually reads as their order moves. Both rules here
@@ -89,5 +89,20 @@ describe('buyerOrderMessage', () => {
     for (const status of ['placed', 'confirmed', 'packed', 'shipped', 'delivered'] as OrderStatus[]) {
       expect(buyerOrderMessage(status, N)!.title).toContain(N);
     }
+  });
+});
+
+describe('makerOrderMessage — what a HomeKrafter hears when somebody else moves their order', () => {
+  it('has a message for every status a payment, rider, courier or admin can set, naming the order', () => {
+    for (const status of ['placed', 'confirmed', 'packed', 'shipped', 'delivered', 'returned'] as const) {
+      const message = makerOrderMessage(status, 'HK-1042');
+      expect(message?.title).toContain('HK-1042');
+      expect(message?.body.length).toBeGreaterThan(0);
+    }
+  });
+
+  it('stays silent for pending payment, and leaves cancelled to the stop-work message', () => {
+    expect(makerOrderMessage('pending_payment', 'HK-1042')).toBeNull();
+    expect(makerOrderMessage('cancelled', 'HK-1042')).toBeNull();
   });
 });

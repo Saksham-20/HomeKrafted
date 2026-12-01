@@ -216,7 +216,7 @@ export class AdminRiderDepositsService {
     try {
       const rider = await this.prisma.rider.findUnique({ where: { id: riderId }, select: { userId: true } });
       if (!rider) return;
-      await this.delivery.deliver({ userId: rider.userId, category: 'account', title, body, refType: 'riderDeposit', refId });
+      await this.delivery.deliver({ userId: rider.userId, category: 'wallet', title, body, refType: 'riderDeposit', refId });
     } catch (err) {
       this.logger.warn(`Failed to notify rider about deposit ${refId}: ${String(err)}`);
     }

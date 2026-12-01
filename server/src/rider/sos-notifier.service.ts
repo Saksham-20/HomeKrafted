@@ -160,10 +160,9 @@ export class SosNotifierService {
   }
 
   /**
-   * Best-effort until `WHATSAPP_SOS_TEMPLATE` is set: Meta only delivers
-   * free-form text to somebody who messaged the business number in the last
-   * 24 hours, which most admins have not, so email and SMS are the channels
-   * an SOS reliably reaches an admin on (`WhatsAppService.sendSosAlert`).
+   * The `hk_sos_alert` template via MSG91 (`WhatsAppService.sendSosAlert`) —
+   * best-effort until MSG91 is configured, so email and SMS are the channels
+   * an SOS reliably reaches an admin on.
    */
   private async sendWhatsApp(alert: SosAlert, message: SosMessage, admin: Recipient): Promise<void> {
     if (!admin.phone) return;
