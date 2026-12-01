@@ -96,11 +96,12 @@ export function CorporateInquiryClient({ occasions, budgetRanges }: CorporateInq
   return (
     <section className={clsx("container", styles.page)}>
       <div className={styles.header}>
-        <span className={styles.eyebrow}>Corporate &amp; bulk gifting</span>
-        <h1 className={styles.title}>Gifting for teams, clients &amp; celebrations</h1>
+        <span className={styles.eyebrow}>Corporate gifting</span>
+        <h1 className={styles.title}>Corporate &amp; Bulk Orders</h1>
         <p className={styles.subtitle}>
-          Curated hampers at volume — festive kits, onboarding boxes, client thank-yous. Tell us
-          what you need and our team will put a proposal together.
+          Gifting for teams, clients and celebrations — festive hampers, onboarding boxes, client
+          thank-yous and party-size food orders, made by home entrepreneurs. Tell us what you need and
+          our team will put a proposal together.
         </p>
 
         <div className={styles.benefits}>

@@ -1,6 +1,7 @@
 import {
   DESTINATIONS,
   DESTINATION_OPEN,
+  doorstepDeliveryOpen,
   isDestinationOpen,
   resolveDestination,
   type DestinationAvailability,
@@ -67,5 +68,19 @@ describe("resolveDestination — food checkout", () => {
   it("keeps me and gift, and does not consult the gift checkout's switch", () => {
     expect(resolveDestination("me", "food", ONLY_ISB)).toBe("me");
     expect(resolveDestination("gift", "food", ONLY_ISB)).toBe("gift");
+  });
+});
+
+describe("doorstepDeliveryOpen — may the home page promise a delivery slot?", () => {
+  const ONLY_CAMPUS = { me: false, gift: false, isb: true } as const;
+
+  it("is closed while food is closed and gifts only go to campus", () => {
+    expect(doorstepDeliveryOpen(false, ONLY_CAMPUS)).toBe(false);
+  });
+
+  it("opens with food, or with either doorstep gift destination", () => {
+    expect(doorstepDeliveryOpen(true, ONLY_CAMPUS)).toBe(true);
+    expect(doorstepDeliveryOpen(false, { ...ONLY_CAMPUS, me: true })).toBe(true);
+    expect(doorstepDeliveryOpen(false, { ...ONLY_CAMPUS, gift: true })).toBe(true);
   });
 });

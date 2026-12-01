@@ -23,6 +23,8 @@ export interface SlotPickerProps {
   columns?: number;
   disabled?: boolean;
   className?: string;
+  /** The group's accessible name — "Delivery date", "Time slot". */
+  ariaLabel?: string;
 }
 
 /**
@@ -38,6 +40,7 @@ export function SlotPicker({
   columns,
   disabled = false,
   className,
+  ariaLabel,
 }: SlotPickerProps) {
   const [internalValue, setInternalValue] = useState(
     defaultValue ?? options[0]?.id,
@@ -56,6 +59,7 @@ export function SlotPicker({
         columns ? { gridTemplateColumns: `repeat(${columns}, 1fr)` } : undefined
       }
       role="radiogroup"
+      aria-label={ariaLabel}
     >
       {options.map((option) => {
         const isSelected = option.id === selected;

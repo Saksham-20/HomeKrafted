@@ -10,6 +10,8 @@ import { FOOTER_COLUMNS } from "@/lib/policies";
 export interface NavLink {
   label: string;
   href: string;
+  /** Announced, not open (2026-11-29) — drawn with a "Soon" tag, and grouped under the Coming soon tab on a desktop. */
+  soon?: boolean;
 }
 
 export interface FooterColumn {
@@ -66,23 +68,33 @@ export interface FooterColumn {
  * has. `MobileDrawer` drops the duplicates, because there both groups
  * are the same kind of list.
  */
+/**
+ * **2026-11-29: the client's thirteen-item menu.** Home, Winter Edit (added
+ * by `Header.tsx` while the season is dressed), Food, Gifting, Occasions,
+ * The Salt Magic, Home Services, Become a Home Entrepreneur, Corporate
+ * Gifting, Franchise, About Us, Contact Us, Download App — in the client's
+ * order, which the phone drawer keeps.
+ *
+ * Thirteen labels do not fit the 1352px strip (measured ~1,500px), so on a
+ * desktop the three `soon` items sit under one **Coming soon** tab — a
+ * plain link to `/coming-soon` with the three in its dropdown, the same
+ * shape as every other tab (M56); `Header.tsx` builds it. Meal Plans and Bulk Orders left the top
+ * row: meal plans live in the Food dropdown, bulk orders are Corporate
+ * Gifting.
+ */
 export const primaryNav: NavLink[] = [
-  { label: "Homemade Food", href: "/shop" },
-  { label: "Handcrafted Gifts", href: "/gifts" },
-  // M35: this slot held "Gift Hampers" while /hamper listed exactly one
-  // product — a top-3 nav destination has to carry a catalogue worth the
-  // slot. Occasions is one (every occasion, every guide), and the label
-  // is narrower, so the search field's budget only gains. Hampers moved
-  // to the quick-entry strip; put them back here when the catalogue is
-  // deep enough to deserve it (~6+ live hampers).
+  { label: "Home", href: "/" },
+  { label: "Food", href: "/shop" },
+  { label: "Gifting", href: "/gifts" },
   { label: "Occasions", href: "/collections" },
-  // The three added on 2026-09-05 (owner). "Subscription Plans" and
-  // "Bulk & Party Orders" are the owner's words for `/meal-plans` and
-  // `/corporate`; `secondaryNav` keeps its own shorter labels for the
-  // quick-entry tiles, which have a blurb underneath to carry the rest.
-  { label: "Subscription Plans", href: "/meal-plans" },
-  { label: "Bulk & Party Orders", href: "/corporate" },
+  { label: "The Salt Magic", href: "/salt-magic", soon: true },
+  { label: "Home Services", href: "/home-services", soon: true },
+  { label: "Become a Home Entrepreneur", href: "/become-a-home-entrepreneur" },
+  { label: "Corporate Gifting", href: "/corporate" },
+  { label: "Franchise", href: "/franchise" },
   { label: "About Us", href: "/about" },
+  { label: "Contact Us", href: "/contact" },
+  { label: "Download App", href: "/app", soon: true },
 ];
 
 /**
@@ -159,6 +171,50 @@ export const footerColumns: FooterColumn[] = FOOTER_COLUMNS.map((column) => ({
   title: column.title,
   links: [...column.links],
 }));
+
+/**
+ * The footer's three link columns, as the client's seasonal mockup draws
+ * them (2026-11-24): what to explore, help, and the company. The policy
+ * documents are not here — they keep their own row under these, from
+ * `FOOTER_COLUMNS` (`lib/policies`), so every one of the sixteen stays in
+ * the footer of every page (Razorpay requires them published).
+ *
+ * Only pages that exist: the mockup's "Blog" is the occasions-and-guides
+ * hub, since `/guides` has no index of its own.
+ */
+export const footerNav: FooterColumn[] = [
+  {
+    title: "Explore",
+    links: [
+      { label: "Homemade Food", href: "/shop" },
+      { label: "Handcrafted Gifts", href: "/gifts" },
+      { label: "Gift Hampers", href: "/hamper" },
+      { label: "Meal Plans", href: "/meal-plans" },
+      { label: "Bulk Orders", href: "/corporate" },
+    ],
+  },
+  {
+    title: "Customer Care",
+    links: [
+      { label: "FAQs", href: "/support" },
+      { label: "Contact Us", href: "/contact" },
+      { label: "Delivery & Returns", href: "/shipping-delivery" },
+      { label: "Payment Policy", href: "/payment-policy" },
+      { label: "Track an Order", href: "/account/orders" },
+    ],
+  },
+  {
+    title: "About Homekrafted",
+    links: [
+      { label: "Our Story", href: "/about" },
+      { label: "Become a Home Entrepreneur", href: "/become-a-home-entrepreneur" },
+      { label: "Corporate Gifting", href: "/corporate" },
+      { label: "Franchise", href: "/franchise" },
+      { label: "Occasions & Guides", href: "/collections" },
+      { label: "Coming Soon", href: "/coming-soon" },
+    ],
+  },
+];
 
 /**
  * Home page's two promo bands (M11b CMS, `/admin/collections`'s "Home

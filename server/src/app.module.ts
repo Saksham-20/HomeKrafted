@@ -24,6 +24,7 @@ import { ReferralsModule } from './referrals/referrals.module';
 import { NotificationsModule } from './notifications/notifications.module';
 import { SupportModule } from './support/support.module';
 import { CorporateModule } from './corporate/corporate.module';
+import { InterestModule } from './interest/interest.module';
 import { SellerModule } from './seller/seller.module';
 import { AdminModule } from './admin/admin.module';
 import { WhatsAppModule } from './whatsapp/whatsapp.module';
@@ -91,6 +92,7 @@ import { AllExceptionsFilter } from './common/filters/all-exceptions.filter';
     NotificationsModule,
     SupportModule,
     CorporateModule,
+    InterestModule,
     // M8.3b (seller portal) — owner-scoped endpoints for all 3 seller
     // types (maker/laundry/snack) + payouts, gated by `@Roles('seller')`
     // plus per-request ownership re-derivation from the JWT (never a

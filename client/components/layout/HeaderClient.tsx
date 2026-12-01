@@ -6,6 +6,8 @@ import { usePathname, useRouter } from "next/navigation";
 import clsx from "clsx";
 import { Heart, Menu, ShieldCheck, ShoppingCart, Store, User, Wallet } from "lucide-react";
 import { SearchForm } from "@/components/search/SearchForm";
+import { SEASON } from "@/lib/season";
+import { DeliveryLine } from "./DeliveryLine";
 import { formatCurrency } from "@/lib/format";
 import type { NavLink } from "@/lib/data";
 import { useAuth } from "@/lib/auth/AuthContext";
@@ -14,17 +16,22 @@ import { useWallet } from "@/lib/wallet/WalletContext";
 import { useWishlist } from "@/lib/wishlist/WishlistContext";
 import { MobileDrawer } from "./MobileDrawer";
 import { FoodComingSoonTag } from "@/components/food/FoodComingSoonBanner";
+import { SoonTag } from "@/components/ui/SoonTag";
 import styles from "./Header.module.css";
 
 /** One row of a tab's dropdown panel (M56). */
 export interface NavMenuLink {
   href: string;
   label: string;
+  /** Not open yet — drawn with a "Soon" tag (2026-11-29). */
+  soon?: boolean;
 }
 
 export interface HeaderClientProps {
-  /** The catalogue destinations — the only ones the desktop row renders (M34). */
+  /** The desktop tab strip — the client's menu with its `soon` items folded under "Coming soon" (2026-11-29). */
   navItems: NavLink[];
+  /** The phone drawer's list: every item, in the client's order, `soon` ones tagged. */
+  drawerItems: NavLink[];
   /** The non-catalogue ways in; drawer-only up here, since the desktop row has no width for them. See `secondaryNav` in `lib/data/site.ts`. */
   secondaryItems: NavLink[];
   /** Dropdown rows per tab, keyed by the tab's href — built server-side in `Header.tsx` from the live category/occasion tables. */
@@ -51,7 +58,7 @@ export interface HeaderClientProps {
  * itself) and offers the reverse switch back to their dashboard — see
  * `SellerShell`'s matching "Switch to shopping" for the other direction.
  */
-export function HeaderClient({ navItems, secondaryItems, navMenus }: HeaderClientProps) {
+export function HeaderClient({ navItems, drawerItems, secondaryItems, navMenus }: HeaderClientProps) {
   const router = useRouter();
   const pathname = usePathname();
   /**
@@ -59,36 +66,23 @@ export function HeaderClient({ navItems, secondaryItems, navMenus }: HeaderClien
    * M52): no search field, no wallet chip — only the profile icons,
    * floating over the hero — and the tabs are centred. It is
    * `position: fixed` and transparent at the top, so the hero can be one
-   * full screen with nothing above it. The logo is in the row from first
-   * paint but invisible until the hero lockup (the page's `<h1>`) has
-   * scrolled past — then it fades in as the bar turns solid, so the
-   * wordmark reads as moving into the bar (owner, 2026-08-31, M56). The
-   * same `data-revealed` drives both; see Header.module.css. Every other
+   * full screen with nothing above it. The logo shows from first paint
+   * (owner, 2026-11-21); `data-revealed` turns the bar solid once the
+   * hero's marker has scrolled under it; see Header.module.css. Every other
    * route keeps the ordinary row: logo, tabs, search, wallet, icons,
    * static. `usePathname` is known on the server, so the two renders
    * agree.
    */
   const onLanding = pathname === "/";
   const [revealed, setRevealed] = useState(false);
-  const [heroExpanded, setHeroExpanded] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
 
   useEffect(() => {
     if (!onLanding) return;
-    const onHeroState = (e: Event) => {
-      const custom = e as CustomEvent<{ expanded: boolean }>;
-      if (custom.detail) {
-        setHeroExpanded(Boolean(custom.detail.expanded));
-      }
-    };
-    window.addEventListener("hk-hero-state", onHeroState);
-    return () => window.removeEventListener("hk-hero-state", onHeroState);
-  }, [onLanding]);
-
-  useEffect(() => {
-    if (!onLanding) return;
-    // Watch the hero section; the navbar logo appears when the user scrolls past the hero section
-    const target = document.getElementById("hk-hero-section") || document.getElementById("hk-hero-brand");
+    // Watch the hero's own wordmark (`#hk-hero-brand`, HeroTable); the bar
+    // turns solid and takes the logo over once it has scrolled past the
+    // bar's 64px band. The campaign banner is the fallback target.
+    const target = document.getElementById("hk-hero-brand") || document.getElementById("hk-hero-section");
     if (target && "IntersectionObserver" in window) {
       const observer = new IntersectionObserver(
         ([entry]) => {
@@ -103,7 +97,7 @@ export function HeaderClient({ navItems, secondaryItems, navMenus }: HeaderClien
     }
     // Fallback if IntersectionObserver is unavailable
     const onScroll = () => {
-      const hero = document.getElementById("hk-hero-section") || document.getElementById("hk-hero-brand");
+      const hero = document.getElementById("hk-hero-brand") || document.getElementById("hk-hero-section");
       if (!hero) {
         setRevealed(window.scrollY > 400);
         return;
@@ -183,6 +177,7 @@ export function HeaderClient({ navItems, secondaryItems, navMenus }: HeaderClien
                       className={styles.navMenuLink}
                     >
                       {link.label}
+                      {link.soon && <SoonTag className={styles.navMenuSoon} />}
                     </Link>
                   ))}
                 </div>
@@ -194,72 +189,18 @@ export function HeaderClient({ navItems, secondaryItems, navMenus }: HeaderClien
     </nav>
   );
 
-  const landingNav = (
-    <nav className={styles.nav} aria-label="Primary">
-      {navItems
-        .filter((item) => item.href === "/shop" || item.href === "/gifts" || item.href === "/about" || item.href === "/meal-plans" || item.href === "/corporate")
-        .map((item) => {
-          const menu = navMenus?.[item.href];
-          return (
-            <div key={item.href + item.label} className={styles.navItem}>
-              <Link href={item.href} className={styles.navLink}>
-                {item.label}
-                {item.href === "/shop" && <FoodComingSoonTag className={styles.navSoonTag} />}
-              </Link>
-              {menu && menu.length > 0 && (
-                <div className={styles.navMenu}>
-                  <div className={styles.navMenuPanel}>
-                    {menu.map((link) => (
-                      <Link
-                        key={link.href + link.label}
-                        href={link.href}
-                        className={styles.navMenuLink}
-                      >
-                        {link.label}
-                      </Link>
-                    ))}
-                  </div>
-                </div>
-              )}
-            </div>
-          );
-        })}
-    </nav>
-  );
-
-  /*
-   * The M52/M56 "logo hands over" reveal (hidden until the hero's own
-   * brand lockup scrolls past, then fades in) assumed a photographic
-   * hero carrying its own wordmark moment. The ISB Mohali campaign
-   * banner (`IsbCrochetBanner`, 2026-09-16, owner) replaced that hero
-   * with a flat graphic that carries no Homekrafted mark of its own, so
-   * waiting for a "hand-over" that never visually happens just left the
-   * landing page with no logo whatsoever. Always show it while this
-   * banner stands in for the hero; restore `!onLanding || revealed ||
-   * heroExpanded` if the split hero (`SplitPanels`) comes back.
-   */
-  const showLogo = true;
+  // The logo is in the bar from first paint on every route, `/` included
+  // (owner, 2026-11-21 — this retires the M56/D8 hero-to-bar handover).
 
   return (
     <header
-      className={clsx(styles.header, onLanding && styles.landing)}
+      className={clsx(styles.header, onLanding && styles.landing, SEASON.theme && styles.seasonal)}
       data-revealed={onLanding ? String(revealed) : undefined}
-      data-logo-visible={onLanding ? String(showLogo) : "true"}
-      data-hero-expanded={onLanding ? String(heroExpanded) : undefined}
     >
       <div className={clsx("container", "container-wide", styles.row)}>
-        {onLanding ? (
-          <div className={styles.brandCluster}>
-            <Link href="/" className={styles.logo} aria-label="Homekrafted — home">
-              <img src="/images/site/logo.svg" alt="Homekrafted" className={styles.logoMark} />
-            </Link>
-            {landingNav}
-          </div>
-        ) : (
-          <Link href="/" className={styles.logo} aria-label="Homekrafted — home">
-            <img src="/images/site/logo.svg" alt="Homekrafted" className={styles.logoMark} />
-          </Link>
-        )}
+        <Link href="/" className={styles.logo} aria-label="Homekrafted — home">
+          <img src="/images/site/logo.svg" alt="Homekrafted" className={styles.logoMark} />
+        </Link>
 
         {/* Was a `<Link href="/shop">` dressed as a search box — a dead
             affordance, since nothing in the app could search. Real form
@@ -274,13 +215,21 @@ export function HeaderClient({ navItems, secondaryItems, navMenus }: HeaderClien
             every catalogue site uses and the reason it can now be wide
             enough to read a query back to you.
 
-            Not on the landing page (M52): search is a browsing tool, and
-            the drawer still carries one for a phone. */}
-        {!onLanding && (
-          <div className={styles.searchSlot}>
-            <SearchForm className={styles.searchPill} />
+            On `/` too since the client's seasonal mockup (2026-11-24),
+            which draws the field in the bar beside the tabs. */}
+        {/* Home, desktop (2026-12-01, client): where we deliver sits in the
+            right-hand run beside the search and the icons, instead of on a
+            line of its own — one row shorter. Below 1190px it keeps its
+            own line (`.deliveryRow`), where the row has no room. */}
+        {onLanding && (
+          <div className={styles.deliveryInline}>
+            <DeliveryLine />
           </div>
         )}
+
+        <div className={styles.searchSlot}>
+          <SearchForm className={styles.searchPill} />
+        </div>
 
         <div className={styles.actions}>
           {/* Icon-only, and the label is a real accessible name rather than
@@ -378,6 +327,12 @@ export function HeaderClient({ navItems, secondaryItems, navMenus }: HeaderClien
         </div>
       </div>
 
+      {onLanding && (
+        <div className={styles.deliveryRow}>
+          <DeliveryLine />
+        </div>
+      )}
+
       {/*
         The catalogue row (2026-09-05). Full-bleed ground, its own
         hairline, the same wide container as the row above so the tabs
@@ -391,16 +346,17 @@ export function HeaderClient({ navItems, secondaryItems, navMenus }: HeaderClien
         It is hidden at the same 1190px the tabs always were — below that
         the drawer is the navigation, and it now carries all six.
       */}
-      {!onLanding && (
-        <div className={styles.navBar}>
-          <div className={clsx("container", "container-wide", styles.navBarInner)}>{nav}</div>
-        </div>
-      )}
+      {/* On `/` too since 2026-11-29: the client's eleven tabs do not fit
+          beside the search field in one row, so the home bar keeps the
+          strip as its second row like every other page. */}
+      <div className={styles.navBar}>
+        <div className={clsx("container", "container-wide", styles.navBarInner)}>{nav}</div>
+      </div>
 
       <MobileDrawer
         open={drawerOpen}
         onClose={() => setDrawerOpen(false)}
-        navItems={navItems}
+        navItems={drawerItems}
         secondaryItems={secondaryItems}
         walletBalance={walletKnown ? walletBalance : undefined}
         onSwitchToSelling={isSeller ? handleSwitchToSelling : undefined}

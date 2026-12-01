@@ -1,0 +1,105 @@
+.root {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.heading {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--hp-muted, var(--hk-muted));
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 18px 20px 20px;
+  border: 1px solid var(--hp-line, var(--hk-border));
+  border-radius: var(--hp-radius, var(--hk-r-md));
+  background: var(--hp-card, var(--hk-surface));
+  box-shadow: var(--hp-shadow, none);
+}
+
+/* The same top row on every card — stat, mark or icon — so the claims
+   below line up across the grid. */
+.top {
+  display: flex;
+  align-items: center;
+  height: 56px;
+  margin-bottom: 6px;
+}
+
+.icon {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: var(--hp-ice, var(--hk-surface-2));
+  color: var(--hk-pine-deep);
+}
+
+.stat {
+  font-family: var(--hk-font-display);
+  font-weight: 600;
+  font-size: clamp(30px, 3vw, 40px);
+  line-height: 1;
+  letter-spacing: -0.02em;
+  color: var(--hp-pine, var(--hk-pine));
+}
+
+.label {
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--hp-ink, var(--hk-ink));
+}
+
+.detail {
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: var(--hp-muted, var(--hk-muted));
+}
+
+/* Marks at the widths `/about` gives them — optical differences only, never a recolour or crop. */
+.mark {
+  display: block;
+}
+
+.cuna {
+  width: 44px;
+}
+
+.isbAic {
+  width: 176px;
+  max-width: 100%;
+}
+
+.cgc {
+  width: 72px;
+}
+
+@media (max-width: 900px) {
+  .grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 560px) {
+  .grid {
+    grid-template-columns: 1fr;
+  }
+}

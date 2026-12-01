@@ -1,0 +1,50 @@
+/*
+ * The winter dress for an icon badge (2026-12-01): the same line icon in
+ * brand pine, on a frosted ice disc with a frost-blue edge and a little
+ * snow lying on top. Added beside a badge's own class while
+ * `SEASON.theme === "winter"`; size and shape stay the host's, so a 38px
+ * circle and a 46px rounded square both wear it. The fallbacks are the
+ * home page's `--hp-frost` / `--hp-ice`, for badges outside that page.
+ *
+ * The snow is one smooth drawing (soft cubics, like SnowCap's edge) laid
+ * over the top of the disc and clipped to it, sized in percent so it
+ * scales with the badge — on the badge, not above it, because snow white
+ * vanishes against the cream cards around it. The class is doubled
+ * (`.frost.frost`) so it beats the host's own background whichever
+ * stylesheet loads last. Decoration only: it sits on
+ * `::after`, never takes a pointer, and the glyph keeps its contrast
+ * against the ice.
+ */
+.frost.frost {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--hp-frost, #a9bdca) 60%, transparent);
+  background:
+    radial-gradient(circle at 32% 70%, rgb(255 255 255 / 0.7) 0 14%, transparent 60%),
+    var(--hp-ice, #e6eef1);
+  color: var(--hk-pine-deep);
+  box-shadow:
+    inset 0 -1px 0 rgb(52 77 92 / 0.06),
+    0 1px 2px rgb(52 77 92 / 0.12);
+}
+
+/* Snow settled over the top of the disc: clipped to the badge's own shape,
+   painted under the glyph (z-index -1 inside the isolated badge). */
+.frost.frost::after {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: -1;
+  height: 30%;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 10' preserveAspectRatio='none'%3E%3Cpath fill='%23fbf9f4' d='M0 0H40V5.5C37 5.5 36 8.6 32.5 8.6S28 6.4 24.5 6.4 19 9.4 14.5 9.4 9 6.2 6 6.2 2 7.2 0 6.8Z'/%3E%3C/svg%3E")
+    center / 100% 100% no-repeat;
+  filter: blur(0.3px) drop-shadow(0 1px 0.8px rgb(52 77 92 / 0.3));
+  pointer-events: none;
+}
+
+@media (prefers-contrast: more) {
+  .frost.frost {
+    border-color: var(--hk-pine-deep);
+  }
+}

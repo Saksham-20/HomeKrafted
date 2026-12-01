@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { SellerApplicationClient } from "@/components/sell/SellerApplicationClient";
 import { getSellerBenefits, getSellerSteps } from "@/lib/api";
+import { trackById } from "@/lib/entrepreneur-tracks";
 import { pageMetadata } from "@/lib/seo";
 
 /** `/sell` — seller onboarding info + application form. Real as of M9: submissions land in the admin approval queue (no longer future-flagged). */
@@ -14,11 +15,26 @@ export const metadata: Metadata = pageMetadata({
   path: "/sell",
 });
 
-export default async function SellPage() {
+export default async function SellPage({ searchParams }: { searchParams: Promise<{ track?: string }> }) {
   // `getSellerCategories()` is gone from this page (M22): the form no
   // longer asks applicants to file themselves as a maker/baker/artist
   // before saying what they make. The server derives it from specialties.
-  const [benefits, steps] = await Promise.all([getSellerBenefits(), getSellerSteps()]);
+  const [benefits, steps, { track }] = await Promise.all([getSellerBenefits(), getSellerSteps(), searchParams]);
+  // `?track=` from /become-a-home-entrepreneur ticks that track's
+  // specialties (2026-11-29). An unknown value is the plain form.
+  const chosen = trackById(track);
+  // "a Home Baker" / "an Event Decorator" from the plural track title.
+  const singular = chosen?.title.replace(/s$/, "");
+  const trackTitle = singular ? `${/^[aeiou]/i.test(singular) ? "an" : "a"} ${singular}` : undefined;
 
-  return <SellerApplicationClient benefits={benefits} steps={steps} />;
+  return (
+    <SellerApplicationClient
+      // A new track remounts the form, so its ticks follow the link.
+      key={chosen?.id ?? "any"}
+      benefits={benefits}
+      steps={steps}
+      initialSpecialties={chosen?.specialties}
+      trackTitle={trackTitle}
+    />
+  );
 }

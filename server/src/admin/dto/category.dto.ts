@@ -85,6 +85,11 @@ export class UpdateCategoryDto {
   @IsString({ each: true })
   @MaxLength(40, { each: true })
   synonyms?: string[];
+
+  /** 2026-11-29 — buyers pick a delivery date, time slot or express (cakes, flowers, combos). */
+  @IsOptional()
+  @BooleanField()
+  scheduledDelivery?: boolean;
 }
 
 /** G1 — retire a shelf without deleting it; every existing link keeps resolving. */

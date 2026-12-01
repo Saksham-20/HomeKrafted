@@ -1,0 +1,97 @@
+.form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--hk-s2);
+  width: 100%;
+  max-width: 440px;
+}
+
+.input {
+  flex: 1 1 200px;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 var(--hk-s3);
+  border: 1.5px solid var(--hk-border-2);
+  border-radius: var(--hk-r-pill);
+  background: var(--hk-surface);
+  color: var(--hk-ink);
+  /* 16px: no text control under 16px on phones (iOS zooms the page). */
+  font: inherit;
+  font-size: 16px;
+}
+
+.input:focus-visible {
+  outline: 2px solid var(--hk-focus-ring, var(--hk-pine));
+  outline-offset: 2px;
+}
+
+.input[aria-invalid="true"] {
+  border-color: var(--hk-terracotta-text);
+}
+
+.button {
+  min-height: 44px;
+  padding: 0 var(--hk-s5);
+  border: 0;
+  border-radius: var(--hk-r-pill);
+  background: var(--hk-pine);
+  color: #fff;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.button:hover:not(:disabled) {
+  background: var(--hk-pine-deep);
+}
+
+.button:focus-visible {
+  outline: 2px solid var(--hk-focus-ring, var(--hk-pine));
+  outline-offset: 2px;
+}
+
+.button:disabled {
+  opacity: 0.7;
+  cursor: wait;
+}
+
+.error {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: 13.5px;
+  color: var(--hk-terracotta-text);
+}
+
+.done {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--hk-s2);
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--hk-pine);
+}
+
+/* On a pine panel: gold ring, light button, light words. */
+.dark {
+  --hk-focus-ring: var(--hk-gold-bright);
+}
+
+.dark .button {
+  background: var(--hk-gold-bright);
+  color: var(--hk-pine-deep);
+}
+
+.dark .button:hover:not(:disabled) {
+  background: #fff;
+}
+
+.dark.done {
+  color: #fbf5ea;
+}
+
+.dark .error {
+  color: #ffd2c2;
+}

@@ -1,6 +1,7 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { MoreLink } from "@/components/ui/MoreLink";
+import { useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import clsx from "clsx";
@@ -25,6 +26,8 @@ import { describeEmptyBrowse } from "@/lib/browse-empty";
 import { sortGifts } from "@/lib/gift-sort";
 import { SortSelect } from "@/components/browse/SortSelect";
 import { useBrowseFilters } from "@/components/browse/useBrowseFilters";
+import { useScrollAwayBar } from "@/components/browse/useScrollAwayBar";
+import { useAuth } from "@/lib/auth/AuthContext";
 import { isOnSale, productMatchesFacets, SHIPPING_LABELS } from "@/lib/browse-facets";
 import { listingPrice } from "@/lib/kitchens";
 import type { Department } from "@/lib/api/catalog";
@@ -99,6 +102,10 @@ export function GiftsClient({
   vendorNameById,
   initialQuery,
 }: GiftsClientProps) {
+  const { ready: authReady, role } = useAuth();
+  const canCustomiseSequence = authReady && role === "admin";
+  const toolbarRef = useRef<HTMLDivElement>(null);
+  useScrollAwayBar(toolbarRef);
   const priceBounds = useMemo(() => {
     if (products.length === 0) return [0, 0] as [number, number];
     const prices = products.map(priceOf);
@@ -421,9 +428,7 @@ export function GiftsClient({
           This side of Homekrafted is just opening. HomeKrafters are being onboarded now — in the
           meantime, the gift hampers are ready to send today.
         </p>
-        <Link href="/hamper" className={styles.emptyLink}>
-          Browse gift hampers →
-        </Link>
+        <MoreLink href="/hamper">Browse gift hampers</MoreLink>
       </div>
     );
   }
@@ -538,7 +543,7 @@ export function GiftsClient({
           finder sentence above and two controls for one filter is how a
           page ends up disagreeing with itself.
         */}
-        <div className={styles.toolbar}>
+        <div ref={toolbarRef} className={styles.toolbar}>
           <span className={styles.resultCount}>
             {sorted.length} {sorted.length === 1 ? "gift" : "gifts"}
           </span>
@@ -585,6 +590,11 @@ export function GiftsClient({
             </span>
           </button>
           <SortSelect value={sort} onChange={setSort} hasDistance={hasDistance} defaultLabel="Recommended" />
+          {canCustomiseSequence && (
+            <Link href="/admin/catalog/featured" className={styles.customiseSequence}>
+              Customise sequence
+            </Link>
+          )}
         </div>
 
         {activeChips.length > 0 && (

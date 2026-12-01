@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Button } from "@/components/ui/Button";
-import { Field, Input, Select, TextArea } from "@/components/portal/Field";
+import { Field, Input, Select, Switch, TextArea } from "@/components/portal/Field";
 import { Notice } from "@/components/portal/Notice";
 import { ApiError } from "@/lib/api/http";
 import { mergeCategory, setCategoryArchived, updateCategory } from "@/lib/api/admin";
@@ -38,6 +38,7 @@ export function ShelfEditor({ shelf, mergeTargets, onChanged, onClose }: ShelfEd
   const [description, setDescription] = useState(shelf.description ?? "");
   const [synonyms, setSynonyms] = useState((shelf.synonyms ?? []).join(", "));
   const [icon, setIcon] = useState(shelf.icon ?? "");
+  const [scheduledDelivery, setScheduledDelivery] = useState(shelf.scheduledDelivery ?? false);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -66,6 +67,7 @@ export function ShelfEditor({ shelf, mergeTargets, onChanged, onClose }: ShelfEd
           .map((word) => word.trim())
           .filter(Boolean),
         icon: icon.trim() || null,
+        scheduledDelivery,
       });
       setSaved(true);
       onChanged();
@@ -189,6 +191,17 @@ export function ShelfEditor({ shelf, mergeTargets, onChanged, onClose }: ShelfEd
           </Select>
         </div>
       </Field>
+
+      {/* 2026-11-29 — cakes, flowers, gift combos. Covers the shelves under this one too. */}
+      <Switch
+        checked={scheduledDelivery}
+        onChange={(next) => {
+          setScheduledDelivery(next);
+          setSaved(false);
+        }}
+        label="Buyer picks a delivery slot"
+        help="Checkout asks for a day (tomorrow to a week ahead) and a time slot, and offers same-day express when its fee is set on Settings. For things delivered on the day — cakes, flowers, gift combos — not for made-to-order crafts."
+      />
 
       <div className={styles.actions}>
         <Button size="sm" onClick={() => void save()} disabled={saving}>

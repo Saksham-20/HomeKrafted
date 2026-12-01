@@ -24,215 +24,204 @@
   padding-block: 10px;
 }
 
-/* ---- The landing page's bar (M52) ----
+/* ---- Seasonal dress (`SEASON.theme`, 2026-11-24) ----
  *
- * Fixed and transparent at the top of `/`, so the hero is one full screen
- * with only the profile icons floating over it. `data-revealed="true"`
- * (set by an IntersectionObserver on the hero's brand block) turns it
- * into a bar — white wash, blur, hairline — and fades the centred tabs
- * in. Transform and opacity only, so nothing under it reflows; and
- * `scroll-padding-top` in globals.css keeps a focused control from
- * landing under it (WCAG 2.4.11). z-index 50: under the location prompt
- * (60) and the drawer (90). */
+ * The home page's paper on every shopper page's header while a season is
+ * on, so the site reads as one dressed place rather than a dressed home
+ * page with ordinary rooms behind it. The tab strip shares the ground.
+ * Declared before `.landing` so the home bar's scroll-edge rules win
+ * there. `SEASON.theme = null` removes it.
+ */
+.seasonal {
+  background: #f8f1e6;
+  border-bottom-color: #e8d8bd;
+}
+
+.seasonal .navBar {
+  background: transparent;
+  border-top-color: #e8d8bd;
+}
+
+/* ---- The home page's bar (2026-11-24, the client's seasonal mockup) ----
+ *
+ * Sticky, not fixed: the hero starts under the bar instead of behind it,
+ * so nothing in the hero has to be inked twice. The bar is a translucent
+ * paper material that content scrolls under (apple-design §12); its
+ * hairline and shadow appear only once the hero has scrolled past
+ * (`data-revealed`, from the observer in HeaderClient) — an edge effect
+ * where the bar actually overlaps content, not a permanent divider.
+ * z-index 50: under the location prompt (60) and the drawer (90).
+ */
 .landing {
-  position: fixed;
-  inset-inline: 0;
+  position: sticky;
   top: 0;
   z-index: 50;
-  background: transparent;
-  backdrop-filter: blur(0px);
-  -webkit-backdrop-filter: blur(0px);
+  background: rgb(248 241 230 / 0.9);
+  -webkit-backdrop-filter: blur(16px) saturate(160%);
+  backdrop-filter: blur(16px) saturate(160%);
   border-bottom: 1px solid transparent;
-  box-shadow: none;
   transition:
-    background-color 0.3s ease,
     border-color 0.3s ease,
-    box-shadow 0.3s ease,
-    backdrop-filter 0.3s ease;
+    box-shadow 0.3s ease;
 }
 
 .landing[data-revealed="true"] {
-  background: rgba(255, 255, 255, 0.96);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-  border-bottom-color: var(--hk-border, #eceae4);
-  box-shadow: 0 4px 20px -8px rgba(27, 51, 39, 0.15);
+  border-bottom-color: #e8d8bd;
+  box-shadow: 0 8px 22px -16px rgb(74 52 24 / 0.4);
 }
 
+@media (prefers-reduced-transparency: reduce) {
+  .landing {
+    background: #f8f1e6;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+/* Compact (2026-12-01, client): one row of logo, place, search and
+   icons over a slimmer tab strip — about 50px less chrome above the hero
+   than the three lines it replaced. */
 .landing .row {
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding-block: 14px;
-  min-height: 72px;
-}
-
-/*
-  The nav tabs: positioned on the left side of the row, matching the
-  editorial split reference (media_1789016382813.webp).
-*/
-.landing .nav {
-  display: flex;
-  align-items: center;
-  justify-content: flex-start;
-  gap: clamp(16px, 2.2vw, 32px);
-  z-index: 2;
-}
-
-.landing .navLink {
-  font-size: 14px;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  transition: color 0.25s ease;
-}
-
-/*
-  The brand logo: positioned on the left of the navbar (not in the middle).
-*/
-.landing .brandCluster {
-  display: flex;
-  align-items: center;
-  gap: clamp(20px, 2.5vw, 36px);
-  z-index: 2;
-}
-
-.landing .logo {
-  display: inline-flex;
-  align-items: center;
-  position: static;
-  transform: translateX(-4px);
-  opacity: 0;
-  visibility: hidden;
-  pointer-events: none;
-  z-index: 2;
-  transition: opacity 0.3s cubic-bezier(0.16, 1, 0.3, 1), visibility 0.3s ease, transform 0.3s ease;
-}
-
-.landing[data-logo-visible="true"] .logo {
-  opacity: 1;
-  visibility: visible;
-  pointer-events: auto;
-  transform: translateX(0);
+  gap: 8px;
+  padding-block: 8px 4px;
+  min-height: 56px;
 }
 
 .landing .logoMark {
-  height: clamp(28px, 3.2vw, 36px);
-  width: auto;
-  filter: drop-shadow(0 2px 8px rgba(0, 0, 0, 0.65));
-  transition: filter 0.3s ease;
+  height: clamp(32px, 2.8vw, 40px);
 }
 
-.landing[data-revealed="true"] .logoMark {
-  filter: none;
+.landing .navBar .navLink {
+  min-height: 38px;
+}
+
+/* The home bar's label colour on the tab strip; size and spacing are the
+   strip's own (`.navBar .navLink`), the same on every page. */
+.landing .navLink {
+  color: var(--hk-pine-deep);
+}
+
+.landing .navLink:hover {
+  color: var(--hk-pine);
+}
+
+/* The search is a round icon that opens into the field (2026-12-01,
+   client). CSS only: the magnifier is the input's `<label>`, so a click
+   puts the caret in the field, and `:focus-within` is what opens it — a
+   keyboard Tab opens it the same way, Escape (SearchForm) closes it, and
+   it stays open while it holds a query. The input is never removed, only
+   narrowed, so it stays reachable and named throughout. */
+.landing .searchSlot {
+  flex: none;
+  min-width: 0;
+  max-width: none;
+  margin: 0;
+}
+
+.landing .searchPill {
+  width: 38px;
+  min-width: 0;
+  min-height: 38px;
+  gap: 0;
+  padding: 0 10px;
+  border-color: transparent;
+  background: transparent;
+  border-radius: var(--hk-r-pill);
+  overflow: hidden;
+  transition:
+    width 260ms var(--hp-ease, cubic-bezier(0.2, 0.8, 0.2, 1)),
+    padding 260ms var(--hp-ease, cubic-bezier(0.2, 0.8, 0.2, 1)),
+    border-color var(--hk-dur) var(--hk-ease),
+    background-color var(--hk-dur) var(--hk-ease),
+    box-shadow var(--hk-dur) var(--hk-ease);
+}
+
+.landing .searchPill svg {
+  width: 21px;
+  height: 21px;
+  color: var(--hk-pine-deep);
+}
+
+.landing .searchPill input {
+  width: 0;
+  min-width: 0;
+  flex: 1 1 0;
+  font-size: 14px;
+  opacity: 0;
+  transition: opacity 160ms ease;
+}
+
+.landing .searchPill:hover {
+  border-color: transparent;
+  background: rgb(27 51 39 / 0.06);
+}
+
+.landing .searchPill:focus-within,
+.landing .searchPill:has(input:not(:placeholder-shown)) {
+  width: 280px;
+  gap: var(--hk-s2);
+  padding: 0 12px;
+  border-color: var(--hk-pine);
+  background: var(--hk-surface);
+}
+
+.landing .searchPill:focus-within input,
+.landing .searchPill:has(input:not(:placeholder-shown)) input {
+  opacity: 1;
+  transition-delay: 80ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .landing .searchPill,
+  .landing .searchPill input {
+    transition: none;
+  }
 }
 
 .landing .actions {
+  margin-left: 0;
+}
+
+/* The place, the search and the icons are one run at the right. */
+.deliveryInline {
   display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: var(--hk-s4, 16px);
   margin-left: auto;
-  z-index: 2;
 }
 
-/* ── Transparent Header over Hero at Top ── */
-.landing:not([data-revealed="true"]) {
-  background: linear-gradient(
-    180deg,
-    rgba(10, 20, 15, 0.6) 0%,
-    rgba(10, 20, 15, 0.25) 60%,
-    transparent 100%
-  );
-  border-bottom-color: transparent;
+.deliveryInline > button {
+  min-height: 38px;
 }
 
-
-.landing:not([data-revealed="true"]) .navLink {
-  color: #ffffff;
-  font-weight: 600;
-  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.7);
+.landing .utilityIcon {
+  color: var(--hk-pine-deep);
 }
 
-.landing:not([data-revealed="true"]) .navLink:hover {
-  color: var(--hk-gold-bright, #e4c874);
+/* Where the shopper is being delivered to, on its own line where the
+   row has no room for it (≤1190px); above that it is `.deliveryInline`. */
+.deliveryRow {
+  display: none;
+  justify-content: center;
+  padding-bottom: 8px;
 }
 
-.landing:not([data-revealed="true"]) .utilityIcon {
-  color: #ffffff;
-  filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.6));
-}
+@media (max-width: 1190px) {
+  .deliveryInline {
+    display: none;
+  }
 
-.landing:not([data-revealed="true"]) .utilityIcon:hover {
-  color: var(--hk-gold-bright, #e4c874);
-}
+  .deliveryRow {
+    display: flex;
+  }
 
-.landing:not([data-revealed="true"]) .hamburger {
-  color: #ffffff;
-  border: 1px solid rgba(228, 200, 116, 0.5);
-  background: rgba(18, 36, 26, 0.72);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
-}
-
-.landing:not([data-revealed="true"]) .hamburger:hover {
-  background: rgba(18, 36, 26, 0.9);
-  border-color: var(--hk-gold-bright, #e4c874);
-}
-
-/* ── Scrolled / Solid Header Past Hero ── */
-.landing[data-revealed="true"] .logoMark {
-  filter: none;
-}
-
-.landing[data-revealed="true"] .navLink {
-  color: var(--hk-ink, #2b241c);
-  font-weight: 500;
-}
-
-.landing[data-revealed="true"] .navLink:hover {
-  color: var(--hk-pine, #234233);
-}
-
-.landing[data-revealed="true"] .utilityIcon {
-  color: var(--hk-pine, #234233);
-}
-
-.landing[data-revealed="true"] .hamburger {
-  color: var(--hk-pine, #234233);
-  border: 1px solid var(--hk-border);
-  background: #ffffff;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.05);
+  .landing .actions {
+    margin-left: auto;
+  }
 }
 
 @media (max-width: 900px) {
   .landing .row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding-block: 8px;
     min-height: 54px;
-  }
-
-  .landing .nav {
-    display: none;
-  }
-
-  .landing .brandCluster {
-    display: flex;
-    align-items: center;
-  }
-
-  .landing .logo {
-    opacity: 1 !important;
-    visibility: visible !important;
-    pointer-events: auto !important;
-    transform: none !important;
-  }
-
-  .landing .actions {
-    display: flex;
-    align-items: center;
-    gap: var(--hk-s3, 12px);
+    padding-block: 8px 4px;
   }
 }
 
@@ -400,6 +389,24 @@
 .navBar .navLink {
   min-height: 44px;
   font-size: 15px;
+  /* Untracked on every page since 2026-11-29, as the home bar always was:
+     0.04em across eleven labels cost ~65px the strip does not have. */
+  letter-spacing: 0;
+}
+
+/* The client's eleven tabs (2026-11-29) measure 1,230px at 24px gaps and
+   15px labels, which only fits from ~1,320px. Between the 1190px collapse
+   and 1340px they step down to 16px gaps and 14px labels: 1,071px against
+   the 1,088px a 1191px window leaves (measured with the food "Coming soon"
+   tag showing, the widest case). Re-measure before adding a tab. */
+@media (max-width: 1340px) {
+  .navBar .nav {
+    gap: var(--hk-s4);
+  }
+
+  .navBar .navLink {
+    font-size: 14px;
+  }
 }
 
 /* ---- Primary nav (desktop) ---- */
@@ -437,8 +444,11 @@
      pointer floor, across every page on the site. Vertical padding would
      change the header's height; a min-height does not. */
   min-height: 24px;
-  font-size: 14.5px;
-  font-weight: 500;
+  /* The landing header's voice (`.landing .navLink`), carried to every
+     page so the nav reads the same before and after leaving `/`. */
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
   color: var(--hk-ink-2);
   /* A nav label is a name, not a sentence — it never breaks. */
   white-space: nowrap;
@@ -738,18 +748,6 @@
   }
 }
 
-/* ---- The landing bar (M53) ----
- *
- * It floats over the **canvas**, not over a photograph: the hero insets
- * its two panels from the viewport edge, so the strip the bar sits in is
- * `--hk-bg`. That is why there are no on-dark overrides here — an
- * earlier pass had the split running full-bleed under the bar and every
- * control in it needed re-inking. If the hero ever goes edge-to-edge
- * again, they come back: `--hk-ink-2` measured 2.1:1 on the photograph,
- * and the hamburger — the only navigation below 1190px — was a solid
- * white square pasted on it.
- */
-
 /* "Coming soon" beside Homemade Food while food orders are closed
    (2026-09-15). Small and inline so the tab row's width budget barely
    moves — re-measure against 1352px if the label ever grows. */
@@ -757,4 +755,10 @@
   margin-left: 6px;
   font-size: 10px;
   padding: 1px 6px;
+}
+
+/* "Soon" beside The Salt Magic, Home Services and Download App in the
+   Coming soon tab's panel (2026-11-29). */
+.navMenuSoon {
+  margin-left: 8px;
 }

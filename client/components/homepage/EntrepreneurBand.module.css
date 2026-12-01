@@ -1,0 +1,123 @@
+.panel {
+  /* A dark surface: every focus ring inside reads gold (a11y floor, M34). */
+  --hk-focus-ring: var(--hk-gold-bright);
+
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+  align-items: center;
+  gap: clamp(22px, 3vw, 48px);
+  padding: clamp(26px, 3.4vw, 48px);
+  border-radius: 20px;
+  background: var(--hk-pine-deep);
+  color: var(--hp-on-pine);
+}
+
+.copy {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 14px;
+}
+
+.title {
+  margin: 0;
+  font-family: var(--hk-font-display);
+  font-weight: 600;
+  font-size: clamp(28px, 3vw, 42px);
+  line-height: 1.06;
+  letter-spacing: -0.02em;
+  color: var(--hp-on-pine);
+}
+
+.body {
+  margin: 0;
+  max-width: 46ch;
+  font-size: 15.5px;
+  line-height: 1.55;
+  color: rgb(251 245 234 / 0.86);
+}
+
+.cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 22px;
+  border-radius: var(--hk-r-pill);
+  background: var(--hk-gold-bright);
+  color: var(--hk-pine-deep);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.cta:hover {
+  background: #fff;
+  color: var(--hk-pine-deep);
+}
+
+.cta:focus-visible,
+.track:focus-visible {
+  outline: 2px solid var(--hk-focus-ring);
+  outline-offset: 3px;
+}
+
+.tracks {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.track {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 54px;
+  padding: 10px 14px;
+  border: 1px solid rgb(251 245 234 / 0.22);
+  border-radius: 12px;
+  background: rgb(251 245 234 / 0.06);
+  color: var(--hp-on-pine);
+  transition:
+    background 0.2s var(--hp-ease),
+    border-color 0.2s var(--hp-ease),
+    transform 0.26s var(--hp-ease);
+}
+
+.track:hover {
+  background: rgb(251 245 234 / 0.14);
+  border-color: rgb(251 245 234 / 0.4);
+  color: var(--hp-on-pine);
+}
+
+/* Feedback on the press, not the release — the page's tile rule. */
+.track:active {
+  transform: scale(0.98);
+  transition-duration: 100ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .track:active {
+    transform: none;
+  }
+}
+
+.trackName {
+  flex: 1;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+@media (max-width: 900px) {
+  .panel {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 420px) {
+  .tracks {
+    grid-template-columns: 1fr;
+  }
+}

@@ -114,7 +114,10 @@
 */
 .toolbar {
   position: sticky;
-  top: 72px;
+  /* The header on /gifts scrolls away (it is not sticky), so the bar pins
+     just under the viewport's top edge — at 72px it left a strip above it
+     with products sliding through. */
+  top: var(--hk-s3);
   z-index: 20;
   display: flex;
   align-items: center;
@@ -129,6 +132,18 @@
   border-radius: var(--hk-r-lg);
   background: color-mix(in srgb, var(--hk-surface) 86%, transparent);
   backdrop-filter: blur(10px) saturate(180%);
+  will-change: opacity, transform;
+  /* Only the shadow animates here; the ride-along-then-fade is driven per
+     frame by `useScrollAwayBar`. */
+  transition: box-shadow 240ms ease;
+}
+
+/* Floating over the grid: a soft shadow says it is a layer above the
+   products. In its own place on the page it sits flat. */
+.toolbar[data-stuck] {
+  box-shadow:
+    0 12px 28px -14px rgb(27 51 39 / 0.28),
+    0 2px 6px rgb(27 51 39 / 0.06);
 }
 
 @media (prefers-reduced-transparency: reduce) {
@@ -193,12 +208,6 @@
   margin: 0;
 }
 
-.emptyLink {
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--hk-pine);
-}
-
 @media (max-width: 640px) {
   .controlCard {
     margin-top: calc(-1 * var(--hk-s4));
@@ -256,7 +265,7 @@
   gap: var(--hk-s2);
   padding: 8px 14px;
   border: 1px solid var(--hk-border);
-  border-radius: 999px;
+  border-radius: var(--hk-r-control);
   background: var(--hk-surface);
   color: var(--hk-ink);
   font: inherit;
@@ -291,6 +300,32 @@
   font-family: var(--hk-font-mono);
   font-size: 11px;
   opacity: 0.75;
+}
+
+.customiseSequence {
+  display: inline-flex;
+  align-items: center;
+  min-height: 38px;
+  padding: 7px 13px;
+  border: 1px solid var(--hk-gold);
+  border-radius: 999px;
+  background: var(--hk-gold-tint);
+  color: var(--hk-pine-deep);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: transform var(--hk-dur) var(--hk-ease), background var(--hk-dur) var(--hk-ease);
+}
+
+.customiseSequence:hover {
+  background: color-mix(in srgb, var(--hk-gold-tint) 72%, white);
+  color: var(--hk-pine-deep);
+}
+
+.customiseSequence:active {
+  transform: scale(0.97);
 }
 
 /* Shares the toolbar row with `.allBtn` and the sort `<select>` on a

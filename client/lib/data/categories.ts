@@ -42,6 +42,9 @@ export const categories: Category[] = [
     imagePlaceholder: "BAKERY",
     imageSrc: "/images/categories/bakery.jpg",
     productCount: 7,
+    // Cakes are delivered on the day (2026-11-29) — mock mode's
+    // scheduled-delivery shelf, so the slot picker can be tried offline.
+    scheduledDelivery: true,
   },
   {
     id: "ct5",
@@ -78,6 +81,8 @@ export const categories: Category[] = [
     imagePlaceholder: "HAMPERS",
     imageSrc: "/images/categories/hampers.jpg",
     productCount: 7,
+    // Gift combos — the craft side's scheduled-delivery shelf in mock mode.
+    scheduledDelivery: true,
   },
   {
     id: "ct13",

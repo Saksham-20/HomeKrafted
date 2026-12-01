@@ -1,0 +1,26 @@
+.hero {
+  position: relative;
+  overflow: hidden;
+  padding-block: calc(54px + 20px) 24px;
+  background: var(--lp-paper);
+  color: var(--lp-ink);
+}
+
+.stage {
+  position: relative;
+}
+
+.marker {
+  position: absolute;
+  top: 0;
+  width: 1px;
+  height: 1px;
+}
+
+@media (min-width: 900px) {
+  .hero {
+    padding-top: calc(72px + clamp(12px, 2svh, 24px));
+    padding-bottom: 56px;
+  }
+
+}

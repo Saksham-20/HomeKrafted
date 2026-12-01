@@ -271,6 +271,8 @@ export interface Category {
   /** Which side of the catalogue this belongs to. Absent reads as `"food"`. */
   group?: ProductKind;
   sortOrder?: number;
+  /** 2026-11-29 — buyers pick a delivery date, time slot or express for listings here (and under it). */
+  scheduledDelivery?: boolean;
   /**
    * M58. The shelf this sits under, `null` for a top-level one.
    *
@@ -749,6 +751,12 @@ export interface ServerCartLine extends CartItem {
   /** Who made it — name, slug and the coarse public area label. Never an address. */
   maker?: CartLineMaker;
   /**
+   * 2026-11-29 — the listing is on a shelf marked `Category.scheduledDelivery`
+   * (cakes, flowers, combos): one such line makes checkout ask for a date,
+   * a time slot and maybe express. Absent on an older server = no.
+   */
+  scheduledDelivery?: boolean;
+  /**
    * The commission markup split behind `unitPrice`, per unit (2026-09-17)
    * — see `server/src/common/pricing/resolve-cart-line.ts`. `unitGst` is 0
    * while the rate is off; checkout sums it across lines for the order
@@ -876,6 +884,12 @@ export interface OrderItem {
 export interface OrderShipment {
   addressId: ID;
   deliveryDate?: ISODateString;
+  /**
+   * 2026-11-29 — a `DELIVERY_SLOTS` id (`lib/delivery-slots.ts`) or
+   * `"express"`, only on a scheduled-delivery basket (cakes, flowers,
+   * combos). Absent = no time asked for.
+   */
+  deliverySlot?: string;
 }
 
 export interface OrderGift {
@@ -943,6 +957,8 @@ export interface Order {
    * "nobody has said yet", and no screen may invent a spot.
    */
   pickupSpot?: string;
+  /** 2026-11-29 — same-day express; its fee is already inside `shippingFee`. */
+  expressDelivery?: boolean;
 }
 
 /**
@@ -989,6 +1005,8 @@ export interface SellerOrder {
    * "nobody has said yet", and no screen may invent a spot.
    */
   pickupSpot?: string;
+  /** 2026-11-29 — the buyer paid for same-day express: today, `"express"` slot. */
+  expressDelivery?: boolean;
   /**
    * Another kitchen's items share this order. When true, `shipped` and
    * `delivered` are recorded by the Homekrafted team (admin override),

@@ -21,6 +21,7 @@ export * from "./referrals";
 export * from "./notifications";
 export * from "./support";
 export * from "./corporate";
+export * from "./interest";
 export * from "./sell";
 export * from "./seller";
 export * from "./admin";

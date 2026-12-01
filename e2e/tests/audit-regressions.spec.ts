@@ -518,47 +518,54 @@ test.describe('the food page opens on kitchens (M51)', () => {
   });
 });
 
-test.describe('the split landing screen (M51)', () => {
+test.describe('the seasonal home page (2026-11-24)', () => {
   test.use({ storageState: { cookies: [], origins: [] } });
 
-  const food = (page: import('@playwright/test').Page) =>
-    page.locator('a[href="/shop"]').filter({ hasText: 'Find a kitchen' }).first();
-  const gifts = (page: import('@playwright/test').Page) =>
-    page.locator('a[href="/gifts"]').filter({ hasText: 'Browse gifts' }).first();
-
-  test('keyboard focus opens a half, not only the mouse', async ({ page, viewport }) => {
-    // Below 780 the halves are stacked and driven by the scroll position
-    // instead (`hover: none` — see `SplitPanels.tsx`), so there is no
-    // width to grow and the observer, not focus, owns the attribute.
-    test.skip((viewport?.width ?? 0) < 780, 'the split is scroll-driven on a phone');
+  // Every "Winter Edit" door on the site lands on one anchor; if the band
+  // loses its id they all go nowhere, silently.
+  test('the hero button lands on the Winter Edit', async ({ page }) => {
     await skipLocationPrompt(page);
     await page.goto('/');
-
-    const even = await food(page).boundingBox();
-    const evenGifts = await gifts(page).boundingBox();
-    expect(Math.abs(even!.width - evenGifts!.width)).toBeLessThan(2);
-
-    // Focus, not hover: an expansion only a pointer can trigger is
-    // decoration, and this is the page's primary navigation.
-    await gifts(page).focus();
-    await page.waitForTimeout(900);
-    const opened = await gifts(page).boundingBox();
-    expect(opened!.width).toBeGreaterThan(even!.width * 1.3);
+    await page.getByRole('link', { name: /explore the winter edit/i }).click();
+    await expect(page).toHaveURL(/#winter-edit$/);
+    await expect(page.locator('#winter-edit')).toBeInViewport();
   });
 
-  test('reduced motion keeps both halves level', async ({ page }) => {
-    // The global reduced-motion floor removes the *transition*, so without
-    // the media guard in `SplitPanels.module.css` this would jump from half
-    // the screen to three quarters with no motion at all — worse than not
-    // moving.
-    await page.emulateMedia({ reducedMotion: 'reduce' });
+  // The card's photo lifts on hover with a transform; a transform makes a
+  // stacking context, and once it painted under the card's stretched link
+  // every arrow and heart click opened the product instead (2026-11-24).
+  // `click()` checks the arrow itself receives the pointer — the regression.
+  test('a card\'s photo arrow changes the photo and stays on the page', async ({ page }) => {
+    await skipLocationPrompt(page);
+    await page.goto('/search?q=a');
+    const card = page.locator('[data-testid="product-card"]:has(button[aria-label^="Next photo"])').first();
+    test.skip((await card.count()) === 0, 'no listing with more than one photo in this catalogue');
+    await card.hover();
+    const url = page.url();
+    // Which dot is lit — the photo's src can repeat (a gallery may point
+    // several slots at one file), the position cannot.
+    const lit = () =>
+      card.evaluate((node) =>
+        [...node.querySelectorAll('[class*="dot"]:not([class*="dots"])')].findIndex((dot) =>
+          /dotOn/.test(dot.className),
+        ),
+      );
+    expect(await lit()).toBe(0);
+    await card.getByRole('button', { name: /^Next photo/ }).click();
+    await expect(page).toHaveURL(url);
+    await expect.poll(lit).toBe(1);
+  });
+
+  // WCAG 2.2.2: the snow starts on its own, so one control must stop it
+  // everywhere, and the choice must hold on the next page.
+  test('pausing the snow holds across pages', async ({ page }) => {
     await skipLocationPrompt(page);
     await page.goto('/');
-
-    await food(page).hover();
-    await page.waitForTimeout(500);
-    const foodBox = await food(page).boundingBox();
-    const giftsBox = await gifts(page).boundingBox();
-    expect(Math.abs(foodBox!.width - giftsBox!.width)).toBeLessThan(2);
+    await page.getByRole('button', { name: 'Pause snow' }).first().click();
+    await expect(page.getByRole('button', { name: 'Pause snow' })).toHaveCount(0);
+    await expect(page.locator('html')).toHaveAttribute('data-snow', 'off');
+    await page.goto('/gifts');
+    await expect(page.getByRole('contentinfo').getByRole('button', { name: 'Let it snow' })).toBeVisible();
+    await expect(page.locator('html')).toHaveAttribute('data-snow', 'off');
   });
 });

@@ -32,6 +32,20 @@ export const DESTINATION_OPEN: DestinationAvailability = {
   isb: true,
 };
 
+/**
+ * Whether any checkout can reach a buyer's own door today (2026-11-29) —
+ * the only place a delivery date, time slot, express or add-on means
+ * anything. A food basket always goes to a door, so open food is enough;
+ * a gift basket needs "me" or "gift" open (campus orders take no slot).
+ * The home page reads this before promising any of them.
+ */
+export function doorstepDeliveryOpen(
+  foodOrdersOpen: boolean,
+  open: DestinationAvailability = DESTINATION_OPEN,
+): boolean {
+  return foodOrdersOpen || open.me || open.gift;
+}
+
 export function isDestinationOpen(
   destination: Destination,
   open: DestinationAvailability = DESTINATION_OPEN,

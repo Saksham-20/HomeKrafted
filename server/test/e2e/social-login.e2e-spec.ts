@@ -1,7 +1,7 @@
 import * as http from 'http';
 import * as argon2 from 'argon2';
 import { SignJWT, exportJWK, generateKeyPair, type JWK, type KeyLike } from 'jose';
-import { API_PREFIX, Harness, createHarness, errorOf, resetDatabase } from './harness';
+import { API_PREFIX, Actor, Harness, auth, createActor, createHarness, errorOf, resetDatabase } from './harness';
 import { validateEnv } from '../../src/config/env.validation';
 
 /**
@@ -295,40 +295,88 @@ describe('POST /auth/social/:provider', () => {
      * Google", and a link-by-email implementation signs them into the
      * account you control — password still yours.
      */
-    it('seizes an unverified account instead of joining it', async () => {
-      const victimEmail = 'victim@example.test';
-      const attackerPassword = await argon2.hash('attacker-password-123');
-      const squatted = await h.prisma.user.create({
+    const squat = async (overrides: Record<string, unknown> = {}) =>
+      h.prisma.user.create({
         data: {
           name: 'Squatted',
-          email: victimEmail,
-          passwordHash: attackerPassword,
+          email: 'victim@example.test',
+          passwordHash: await argon2.hash('attacker-password-123'),
           // Never proved — `register` does not set this, which is the
           // whole basis of the attack.
           emailVerified: false,
-          referralCode: 'SQUAT1',
-        },
-      });
-      const attackerSession = await h.prisma.refreshToken.create({
-        data: {
-          userId: squatted.id,
-          tokenHash: 'attacker-session-hash',
-          expiresAt: new Date(Date.now() + 7 * 24 * 3600 * 1000),
+          referralCode: `SQ${Math.random().toString(36).slice(2, 8)}`,
+          ...overrides,
         },
       });
 
+    it('does not join an unproven self-signup — it asks for that account\'s password', async () => {
+      const squatted = await squat();
+      const res = await post('google', {
+        idToken: await mintToken({ sub: 'google-victim', email: 'victim@example.test' }),
+      }).expect(409);
+      expect(errorOf(res).code).toBe('SOCIAL_LINK_NEEDS_PASSWORD');
+      // Nothing linked, nothing wiped, no second account for the address.
+      expect(await h.prisma.socialAccount.count()).toBe(0);
+      const after = await h.prisma.user.findUnique({ where: { id: squatted.id } });
+      expect(after?.passwordHash).toBe(squatted.passwordHash);
+      expect(await h.prisma.user.count({ where: { email: 'victim@example.test' } })).toBe(1);
+    });
+
+    it('refuses the wrong password — the takeover stays closed', async () => {
+      await squat();
       await post('google', {
-        idToken: await mintToken({ sub: 'google-victim', email: victimEmail }),
+        idToken: await mintToken({ sub: 'google-victim', email: 'victim@example.test' }),
+        password: 'a-guess-123',
+      }).expect(401);
+      expect(await h.prisma.socialAccount.count()).toBe(0);
+    });
+
+    it('joins with the right password, keeping it and every session', async () => {
+      const mine = await squat();
+      const session = await h.prisma.refreshToken.create({
+        data: { userId: mine.id, tokenHash: 'own-session-hash', expiresAt: new Date(Date.now() + 86_400_000) },
+      });
+      const res = await post('google', {
+        idToken: await mintToken({ sub: 'google-mine', email: 'victim@example.test' }),
+        password: 'attacker-password-123',
       }).expect(200);
 
-      const after = await h.prisma.user.findUnique({ where: { id: squatted.id } });
-      // The attacker's password is gone, so they cannot sign back in.
-      expect(after?.passwordHash).toBeNull();
+      expect(res.body.user.id).toBe(mine.id);
+      const after = await h.prisma.user.findUnique({ where: { id: mine.id } });
+      expect(after?.passwordHash).toBe(mine.passwordHash);
       expect(after?.emailVerified).toBe(true);
-      // And their existing session is revoked rather than left live.
-      expect(
-        await h.prisma.refreshToken.findUnique({ where: { id: attackerSession.id } }),
-      ).toBeNull();
+      expect(after?.authProviders).toContain('google');
+      expect(await h.prisma.refreshToken.findUnique({ where: { id: session.id } })).not.toBeNull();
+
+      // And from now on Google alone is enough: no password asked again.
+      const again = await post('google', {
+        idToken: await mintToken({ sub: 'google-mine', email: 'victim@example.test' }),
+      }).expect(200);
+      expect(again.body.user.id).toBe(mine.id);
+    });
+
+    it('joins an approved HomeKrafter straight away, password kept', async () => {
+      // 78 of production's sellers carry an unverified email: it was typed
+      // on an application a person approved, and the old "seize" rule
+      // would have wiped every one of their passwords on first Google use.
+      const seller = await squat({ role: 'seller', email: 'kitchen@example.test' });
+      const res = await post('google', {
+        idToken: await mintToken({ sub: 'google-kitchen', email: 'kitchen@example.test' }),
+      }).expect(200);
+      expect(res.body.user.id).toBe(seller.id);
+      const after = await h.prisma.user.findUnique({ where: { id: seller.id } });
+      expect(after?.passwordHash).toBe(seller.passwordHash);
+      expect(after?.role).toBe('seller');
+    });
+
+    it('sends a passwordless, unproven account to its own sign-in first', async () => {
+      // A phone account whose profile email was typed, never proved.
+      await squat({ passwordHash: null, phone: '+919876500001', email: 'typed@example.test' });
+      const res = await post('google', {
+        idToken: await mintToken({ sub: 'google-typed', email: 'typed@example.test' }),
+      }).expect(409);
+      expect(errorOf(res).code).toBe('SOCIAL_LINK_SIGN_IN_FIRST');
+      expect(await h.prisma.socialAccount.count()).toBe(0);
     });
 
     it('joins a verified account without disturbing its password', async () => {
@@ -401,6 +449,108 @@ describe('POST /auth/social/:provider', () => {
       await post('google', {
         idToken: await mintToken({ sub: 'google-susp', email: 'suspended@example.test' }),
       }).expect(401);
+    });
+  });
+
+  describe('connecting Google to a signed-in account', () => {
+    const link = (actor: Actor, body: Record<string, unknown>) =>
+      h.api().post(`${API_PREFIX}/auth/social/google/link`).set(auth(actor)).send(body);
+    const unlink = (actor: Actor) =>
+      h.api().delete(`${API_PREFIX}/auth/social/google/link`).set(auth(actor));
+
+    it('links a Google identity whose email differs, and that identity then signs in here', async () => {
+      const me = await createActor(h);
+      const res = await link(me, {
+        idToken: await mintToken({ sub: 'google-link-1', email: 'other-address@example.test' }),
+      }).expect(200);
+      expect(res.body.providers).toEqual(['google']);
+
+      const signIn = await post('google', {
+        idToken: await mintToken({ sub: 'google-link-1', email: 'other-address@example.test' }),
+      }).expect(200);
+      // The point of the feature: no second account was minted for that address.
+      expect(signIn.body.user.id).toBe(me.userId);
+      expect(await h.prisma.user.count({ where: { email: 'other-address@example.test' } })).toBe(0);
+
+      const links = await h.api().get(`${API_PREFIX}/auth/social/links`).set(auth(me)).expect(200);
+      expect(links.body.providers).toEqual(['google']);
+    });
+
+    it('is idempotent for the same identity', async () => {
+      const me = await createActor(h);
+      await link(me, { idToken: await mintToken({ sub: 'google-twice' }) }).expect(200);
+      await link(me, { idToken: await mintToken({ sub: 'google-twice' }) }).expect(200);
+      expect(await h.prisma.socialAccount.count({ where: { userId: me.userId } })).toBe(1);
+    });
+
+    it('refuses an identity that already belongs to another account, and moves nothing', async () => {
+      const owner = await post('google', {
+        idToken: await mintToken({ sub: 'google-owned', email: 'owner@example.test' }),
+      }).expect(200);
+      const me = await createActor(h);
+
+      const res = await link(me, {
+        idToken: await mintToken({ sub: 'google-owned', email: 'owner@example.test' }),
+      }).expect(409);
+      expect(errorOf(res).message).toMatch(/different Homekrafted account/i);
+      const row = await h.prisma.socialAccount.findFirst({ where: { providerAccountId: 'google-owned' } });
+      expect(row?.userId).toBe(owner.body.user.id);
+    });
+
+    it('refuses a second, different Google account', async () => {
+      const me = await createActor(h);
+      await link(me, { idToken: await mintToken({ sub: 'google-first' }) }).expect(200);
+      const res = await link(me, { idToken: await mintToken({ sub: 'google-second' }) }).expect(409);
+      expect(errorOf(res).message).toMatch(/disconnect it first/i);
+    });
+
+    it('needs a session — a token alone links nothing', async () => {
+      await h
+        .api()
+        .post(`${API_PREFIX}/auth/social/google/link`)
+        .send({ idToken: await mintToken({ sub: 'google-anon' }) })
+        .expect(401);
+      expect(await h.prisma.socialAccount.count()).toBe(0);
+    });
+
+    it('needs a real token — a session alone links nothing', async () => {
+      const me = await createActor(h);
+      await link(me, {
+        idToken: await mintToken({ sub: 'google-forged', signWith: { privateKey: untrusted.privateKey, kid: trusted.kid } }),
+      }).expect(401);
+      expect(await h.prisma.socialAccount.count()).toBe(0);
+    });
+
+    it('disconnects, after which that identity no longer reaches the account', async () => {
+      const me = await createActor(h);
+      await link(me, { idToken: await mintToken({ sub: 'google-gone', email: 'gone@example.test' }) }).expect(200);
+      const res = await unlink(me).expect(200);
+      expect(res.body.providers).toEqual([]);
+
+      const signIn = await post('google', {
+        idToken: await mintToken({ sub: 'google-gone', email: 'gone@example.test' }),
+      }).expect(200);
+      expect(signIn.body.user.id).not.toBe(me.userId);
+    });
+
+    it('refuses to disconnect the only way in', async () => {
+      // A Google-created account whose address Google would not vouch for
+      // has no email, no phone and no password — Google is the only door.
+      const created = await h.prisma.user.create({
+        data: { name: 'Only Google', referralCode: 'ONLYG1', authProviders: ['google'] },
+      });
+      await h.prisma.socialAccount.create({
+        data: { userId: created.id, provider: 'google', providerAccountId: 'google-only' },
+      });
+      const signIn = await post('google', { idToken: await mintToken({ sub: 'google-only', email: null, emailVerified: true }) }).expect(200);
+
+      const res = await h
+        .api()
+        .delete(`${API_PREFIX}/auth/social/google/link`)
+        .set({ Authorization: `Bearer ${signIn.body.accessToken}` })
+        .expect(400);
+      expect(errorOf(res).message).toMatch(/no way to sign in/i);
+      expect(await h.prisma.socialAccount.count({ where: { userId: created.id } })).toBe(1);
     });
   });
 
