@@ -27,6 +27,7 @@ import {
   deliveryModeFromWire,
   isCampusDelivery,
 } from '../common/delivery/isb-campus';
+import { planDelivery } from '../common/delivery/slots';
 
 const ORDER_INCLUDE = { items: true, shipments: true } satisfies Prisma.OrderInclude;
 
@@ -233,20 +234,26 @@ export class OrdersService {
     // Zero for a campus order whatever the platform charges — "no
     // delivery cost" is the offer, not a side effect of `deliveryFee`
     // happening to be 0 today (`common/delivery/isb-campus.ts`).
-    const shippingFee = campusAwareShippingFee(
-      deliveryMode,
-      computeShipping(subtotal, await this.settings.get()),
-    );
+    const platform = await this.settings.get();
+    // Date, slot and express (2026-11-29). Validated before the
+    // transaction opens, like stock: a refused slot costs no lock.
+    const deliveryPlan = planDelivery({
+      scheduled: resolvedLines.some((line) => line.scheduledDelivery),
+      campus: isCampusDelivery(deliveryMode),
+      express: dto.express ?? false,
+      shipments: dto.shipments ?? [],
+      addressIds: distinctAddressIds,
+      expressFee: platform.expressDeliveryFee,
+      now: new Date(),
+    });
+    const shippingFee =
+      campusAwareShippingFee(deliveryMode, computeShipping(subtotal, platform)) + deliveryPlan.expressFee;
     // 0 since 2026-09-19 (`CASHBACK_RATE`). Still snapshotted onto the order
     // so the credit and reversal paths keep reading one stored figure.
     const cashbackEarned = computeCashback(subtotal);
     const total = subtotal + shippingFee;
     const walletApplied = dto.paymentMethod === 'wallet' ? total : 0;
 
-    const deliveryDateByAddress = new Map<string, string | undefined>();
-    for (const shipment of dto.shipments ?? []) {
-      deliveryDateByAddress.set(shipment.addressId, shipment.deliveryDate);
-    }
 
     // With no key this is exactly the previous behaviour — `run` falls
     // through to a plain `$transaction`.
@@ -290,6 +297,7 @@ export class OrdersService {
           cashbackEarned,
           paymentMethod: dto.paymentMethod,
           deliveryMode,
+          expressDelivery: deliveryPlan.express,
           items: {
             create: rawItems.map((item, index) => {
               const resolved = resolvedLines[index];
@@ -319,8 +327,8 @@ export class OrdersService {
           },
           shipments: {
             create: distinctAddressIds.map((addressId) => {
-              const deliveryDate = deliveryDateByAddress.get(addressId);
-              return { addressId, deliveryDate: deliveryDate ? new Date(deliveryDate) : undefined };
+              const { deliveryDate, deliverySlot } = deliveryPlan.byAddress.get(addressId) ?? {};
+              return { addressId, deliveryDate: deliveryDate ? new Date(deliveryDate) : undefined, deliverySlot };
             }),
           },
         },

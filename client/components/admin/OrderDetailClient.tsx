@@ -24,6 +24,7 @@ import {
   type AdminOrderType,
 } from "@/lib/api";
 import { formatCurrency, formatDate } from "@/lib/format";
+import { orderDeliveryWhen } from "@/lib/delivery-slots";
 import type { LaundryBooking, Order, SnackOrder } from "@/lib/types";
 import styles from "./OrderDetailClient.module.css";
 
@@ -303,7 +304,13 @@ export function OrderDetailClient({ type, id }: OrderDetailClientProps) {
           ))}
           <div className={styles.grid}>
             <Fact label="Subtotal" value={formatCurrency(marketplaceOrder.subtotal)} />
-            <Fact label="Shipping" value={formatCurrency(marketplaceOrder.shippingFee)} />
+            <Fact
+              label="Shipping"
+              value={`${formatCurrency(marketplaceOrder.shippingFee)}${marketplaceOrder.expressDelivery ? " (incl. express)" : ""}`}
+            />
+            {orderDeliveryWhen(marketplaceOrder) && (
+              <Fact label="Deliver" value={orderDeliveryWhen(marketplaceOrder) ?? ""} />
+            )}
             <Fact label="Wallet applied" value={formatCurrency(marketplaceOrder.walletApplied)} />
             <Fact label="Cashback earned" value={formatCurrency(marketplaceOrder.cashbackEarned)} />
             <Fact label="Payment method" value={marketplaceOrder.paymentMethod} />

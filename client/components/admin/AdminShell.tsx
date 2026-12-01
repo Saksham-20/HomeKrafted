@@ -8,6 +8,7 @@ import clsx from "clsx";
 import {
   Banknote,
   BarChart3,
+  BellRing,
   Building2,
   Flame,
   FolderOpen,
@@ -91,6 +92,8 @@ const NAV: AdminNavItem[] = [
   // M20. Until then `CorporateInquiry` had a live public form writing
   // rows that nothing anywhere read.
   { label: "Corporate", href: "/admin/corporate", icon: Building2, group: "Inbox", scope: "orders", queue: "corporate" },
+  // 2026-11-29 — app waitlist, The Salt Magic, Home Services, franchise.
+  { label: "Waitlists", href: "/admin/waitlist", icon: BellRing, group: "Inbox", scope: "support" },
   // M27. The rows have been written since M8 and read by nobody — the
   // endpoint existed with no screen in front of it, while the production
   // audit listed an audit log as a feature of this panel.

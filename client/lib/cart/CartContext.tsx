@@ -49,6 +49,7 @@ import {
   updateCartItemQty,
 } from "@/lib/api/cart";
 import { getProducts } from "@/lib/api/products";
+import { getCategories } from "@/lib/api/catalog";
 import { FOOD_COMING_SOON, FOOD_COMING_SOON_MESSAGE, mockFoodOrdersOpen } from "@/lib/food-launch";
 import { getVendors } from "@/lib/api/vendors";
 import { getHamperBoxes } from "@/lib/api/site";
@@ -105,6 +106,8 @@ export interface CartLineInfo {
    */
   unitGst?: number;
   gstPct?: number;
+  /** On a scheduled-delivery shelf (cakes, flowers, combos) — see `ServerCartLine.scheduledDelivery`. */
+  scheduledDelivery?: boolean;
 }
 
 export interface CartContextValue {
@@ -201,6 +204,8 @@ export function CartProvider({ children }: { children: ReactNode }) {
   const [catalog, setCatalog] = useState<Product[]>([]);
   /** Mock mode only — so the one-maker refusal can name the maker. */
   const [makers, setMakers] = useState<Record<string, string>>({});
+  /** Mock mode only: shelves marked `scheduledDelivery`, with their subshelves. */
+  const [scheduledShelves, setScheduledShelves] = useState<ReadonlySet<string>>(new Set());
   const [boxes, setBoxes] = useState<HamperBox[]>([]);
   const [ready, setReady] = useState(false);
   const hydrated = useRef(false);
@@ -216,8 +221,12 @@ export function CartProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!mock) return;
     const stored = readStorage();
-    Promise.all([getProducts(), getHamperBoxes(), getVendors()])
-      .then(([products, hamperBoxes, vendors]) => {
+    Promise.all([getProducts(), getHamperBoxes(), getVendors(), getCategories()])
+      .then(([products, hamperBoxes, vendors, categories]) => {
+        const flagged = new Set(categories.filter((c) => c.scheduledDelivery).map((c) => c.id));
+        setScheduledShelves(
+          new Set(categories.filter((c) => flagged.has(c.id) || (c.parentId && flagged.has(c.parentId))).map((c) => c.id)),
+        );
         setItems(stored.items);
         setHampers(stored.hampers);
         setCatalog(products);
@@ -457,6 +466,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
           maker: line?.maker,
           unitGst: line?.unitGst,
           gstPct: line?.gstPct,
+          scheduledDelivery: line?.scheduledDelivery,
         };
       }
 
@@ -502,9 +512,12 @@ export function CartProvider({ children }: { children: ReactNode }) {
         kind: product?.kind,
         dietary: product?.dietary,
         maker: product && makers[product.vendorId] ? { name: makers[product.vendorId] } : undefined,
+        scheduledDelivery: product
+          ? [product.categoryId, ...(product.categoryIds ?? [])].some((id) => scheduledShelves.has(id))
+          : false,
       };
     },
-    [mock, serverLines, catalog, boxes, hampers, makers],
+    [mock, serverLines, catalog, boxes, hampers, makers, scheduledShelves],
   );
 
   const count = useMemo(() => items.reduce((sum, item) => sum + item.quantity, 0), [items]);

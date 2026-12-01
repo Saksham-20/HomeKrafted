@@ -2033,6 +2033,8 @@ export interface PlatformSettings {
   deliveryFee?: number;
   /** Orders at or above this subtotal deliver free, ₹. 0 = no free-delivery offer. */
   freeDeliveryThreshold?: number;
+  /** Same-day express fee for a scheduled-delivery basket, ₹ (2026-11-29). 0 = express not offered. */
+  expressDeliveryFee?: number;
 }
 
 export async function getPlatformSettings(): Promise<PlatformSettings | undefined> {
@@ -2047,6 +2049,7 @@ export async function getPlatformSettings(): Promise<PlatformSettings | undefine
       foodOrdersOpen: false,
       deliveryFee: 0,
       freeDeliveryThreshold: 999,
+      expressDeliveryFee: 149,
     };
   try {
     return await http.get<PlatformSettings>("/admin/settings");
@@ -2069,6 +2072,7 @@ export async function updatePlatformSettings(
         foodOrdersOpen: false,
         deliveryFee: 0,
         freeDeliveryThreshold: 999,
+        expressDeliveryFee: 149,
         ...patch,
       };
   return http.patch<PlatformSettings>("/admin/settings", patch);
@@ -2734,6 +2738,8 @@ export interface UpdateCategoryInput extends Partial<CreateCategoryInput> {
   icon?: string | null;
   description?: string | null;
   synonyms?: string[];
+  /** 2026-11-29 — checkout asks for a date, time slot or express (cakes, flowers, combos). */
+  scheduledDelivery?: boolean;
 }
 
 export async function updateCategory(

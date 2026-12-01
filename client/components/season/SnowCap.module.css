@@ -4,21 +4,45 @@
  * The host must be positioned; a rounded host clips it with
  * `overflow: hidden`.
  *
- * Soft mounds hanging over the edge, tiled so they keep their size at any
- * width (a stretched path would flatten on a wide screen). Snow white, a
+ * Soft drifts hanging over the edge, tiled so they keep their size at any
+ * width (a stretched path would flatten on a wide screen). The tile is
+ * 600px of uneven drifts (2026-12-01; it was 160px of even scallops that
+ * read as a pattern): every bump is a cubic with flat tangents at its
+ * crest and trough, so the edge has no corners and the tile's two ends
+ * meet seamlessly. Snow lies on top edges only (2026-12-01, client: the
+ * hero's sill was dropped). Each host starts at its own `--snow-shift` on the
+ * tile, so no two snowy edges on a page match. Snow white, a
  * shade brighter than the paper, so it reads as lying on the green rather
  * than as the page's edge. The tile keeps a clear row top and bottom
  * (viewBox from y=-1): at a fractional y a repeating tile's edge rows
  * sample each other and drew a seam above the cap and a hairline under
  * it. Starts 1px over the paper so the snow meets it without a gap.
+ *
+ * Shadows (2026-11-28): snow white on warm paper is nearly one colour, so
+ * the host's snowy top edge melted into the page. `--snow-shadow` is a
+ * shadow cast up onto the paper; each host adds it to its own
+ * `box-shadow` in its winter rule (a rounded host clips anything drawn
+ * here, and a `box-shadow` set here would win or lose by stylesheet
+ * order). The drawing itself casts a little shadow down onto the green,
+ * so the mounds read as lying on it.
  */
+.cap {
+  --snow-shadow: 0 -1px 2px rgb(74 52 24 / 0.12), 0 -8px 18px -8px rgb(74 52 24 / 0.34);
+}
+
 .cap::before {
   content: "";
   position: absolute;
   inset: -2px 0 auto;
   z-index: 1;
-  height: 20px;
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='20' viewBox='0 -1 160 20'%3E%3Cpath fill='%23fbf9f4' d='M0 0h160v7c-9 0-12 9-22 9s-12-7-21-7-11 5-20 5-11-8-21-8-12 10-24 10S39 8 29 8 17 13 9 12 2 7 0 7z'/%3E%3C/svg%3E")
-    repeat-x top left / 160px 20px;
+  /* 28px of drift, then a 20px haze under it: cold air off the snow. */
+  height: 48px;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='600' height='28' viewBox='0 -1 600 28'%3E%3Cpath fill='%23fbf9f4' d='M0 0h600v9.8C581 9.8 581 18.3 562 18.3C546 18.3 546 12.9 530 12.9C504 12.9 504 22.2 478 22.2C446 22.2 446 9.8 414 9.8C398 9.8 398 16 382 16C367 16 367 12.1 352 12.1C326 12.1 326 20.7 300 20.7C268 20.7 268 10.6 236 10.6C220 10.6 220 16.8 204 16.8C190 16.8 190 12.9 176 12.9C152 12.9 152 23.8 128 23.8C99 23.8 99 11.3 70 11.3C54 11.3 54 17.6 38 17.6C19 17.6 19 9.8 0 9.8z'/%3E%3C/svg%3E")
+      repeat-x var(--snow-shift, 0px) top / 600px 28px,
+    linear-gradient(rgb(251 249 244 / 0.26), rgb(251 249 244 / 0.1) 45%, transparent) 0 10px / 100% 38px no-repeat;
+  /* A breath of blur takes the vector edge off the drifts, so they read as
+     soft snow rather than a cut-out; the shadow lays them on the green. */
+  filter: blur(0.45px) drop-shadow(0 2px 2px rgb(6 20 14 / 0.4));
   pointer-events: none;
 }

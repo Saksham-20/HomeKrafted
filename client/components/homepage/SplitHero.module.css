@@ -1,0 +1,716 @@
+/*
+  The hero: the season's sentence, then the food/gifts split as one winter
+  window. `SplitHero.tsx` says what each layer is for; this file is the
+  mechanism.
+
+  `--hp-seam` is the boundary as a percentage of the stage and `--skew`
+  how far it leans. Both halves clip against the same two numbers, so
+  there is one thing to animate and the edges cannot drift apart. The
+  spring in `SplitHero.tsx` writes `--hp-seam` inline; 58% here is where
+  it rests before (and without) script.
+*/
+
+.hero {
+  padding-top: clamp(14px, 1.6vw, 22px);
+}
+
+/* ---- the sentence ---- */
+
+/* Set on the glass (2026-12-01, third pass): no panel. The sentence sits
+   in the window's top-left, over the lit gift half, lined up with the
+   door titles below it, and a soft night-dark fade spreads from that
+   corner behind the words only — enough to lift cream type off a
+   photograph without covering the doors. Upright Fraunces: a shop
+   window's lettering, not a book's title page. Decoration for the pointer:
+   it passes through to the door under it. */
+.band {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 2;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  max-width: min(46%, 620px);
+  /* Clears the snow cap (28px of drift) above the words. */
+  padding: 48px 0 0 clamp(24px, 3.2vw, 52px);
+  color: var(--hp-on-pine);
+  pointer-events: none;
+}
+
+.band::before {
+  content: "";
+  position: absolute;
+  /* Short of the door titles below, which it would grey. */
+  inset: 0 -60% -35% 0;
+  z-index: -1;
+  background: radial-gradient(farthest-side at 0 0, rgb(11 25 31 / 0.88), rgb(11 25 31 / 0.72) 50%, transparent);
+}
+
+.title {
+  margin: 0;
+  font-family: var(--hk-font-display);
+  font-weight: 600;
+  font-variation-settings: "SOFT" 50;
+  font-size: clamp(32px, 3.4vw, 50px);
+  line-height: 1.04;
+  letter-spacing: -0.024em;
+  color: var(--hp-on-pine);
+  text-wrap: balance;
+  text-shadow: 0 2px 18px rgb(6 16 20 / 0.45);
+}
+
+.lede {
+  max-width: 48ch;
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.45;
+  color: var(--hp-on-pine);
+  text-wrap: pretty;
+  text-shadow: 0 1px 10px rgb(6 16 20 / 0.55);
+}
+
+/* A short laptop screen (1366×768, 1280×720 at 150%): smaller lettering,
+   so it stays clear of the gift door's words at the foot. */
+@media (min-width: 901px) and (max-height: 760px) {
+  .band {
+    gap: 6px;
+    /* Under the snow cap's haze (48px), which would sit behind the cap
+       height of the letters. */
+    padding-top: 50px;
+  }
+
+  .title {
+    font-size: clamp(28px, 2.6vw, 36px);
+  }
+
+  .lede {
+    font-size: 14px;
+  }
+}
+
+/* 1280×720 at 150% and shorter: the lede would crowd the gift door's
+   words, which say much the same; it stays for screen readers. */
+@media (min-width: 901px) and (max-height: 680px) {
+  .lede {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+/* ---- the window ---- */
+
+.split {
+  position: relative;
+  /* One screen (2026-12-01): the window, sentence included, takes what the
+     viewport leaves after the compact header (96px: logo row and tab
+     strip) and a margin — Windows laptops too: 1366×768 leaves Chrome
+     ~640px → 498px; 1536×864 ~735px → 593px; 1440×900 → 700px. */
+  height: clamp(400px, calc(100svh - 142px), 700px);
+  overflow: hidden;
+  border-radius: var(--hk-r-xl);
+  isolation: isolate;
+  /* What shows through the gap between the halves: the white mullion. */
+  background: #f6f8f8;
+  box-shadow: var(--hp-shadow-lift);
+  --hp-seam: 58%;
+  --skew: 3.2%;
+  --gutter: 0.34%;
+  /* Pine focus rings vanish on a night photograph (M34). */
+  --hk-focus-ring: var(--hk-gold-bright);
+}
+
+.panel {
+  grid-area: stage;
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  overflow: hidden;
+  color: #fff;
+  isolation: isolate;
+  text-decoration: none;
+}
+
+/* The global link hover would turn the copy gold over a photograph. */
+.panel:hover,
+.panel:focus-visible {
+  color: #fff;
+}
+
+/* A clipped element clips its own outline; the disc carries focus. */
+.panel:focus-visible {
+  outline: none;
+}
+
+/* Gifts on the left, food on the right (2026-12-01, client). */
+.gifts {
+  --glow-x: 30%;
+  clip-path: polygon(
+    0 0,
+    calc(var(--hp-seam) + var(--skew) - var(--gutter)) 0,
+    calc(var(--hp-seam) - var(--skew) - var(--gutter)) 100%,
+    0 100%
+  );
+}
+
+.food {
+  --glow-x: 78%;
+  clip-path: polygon(
+    calc(var(--hp-seam) + var(--skew) + var(--gutter)) 0,
+    100% 0,
+    100% 100%,
+    calc(var(--hp-seam) - var(--skew) + var(--gutter)) 100%
+  );
+}
+
+/* The window's snowy top edge lifted off the paper (SnowCap.module.css),
+   on top of its own lift. Side by side only: stacked, the cap is gone. */
+@media (min-width: 901px) {
+  .split.winter {
+    box-shadow: var(--snow-shadow), var(--hp-shadow-lift);
+  }
+
+  /* The snow lies over the lettering's corner too. */
+  .split.winter::before {
+    z-index: 3;
+  }
+}
+
+/* The doors: the whole pane, the sentence lettered over them. */
+.stage {
+  position: relative;
+  height: 100%;
+  display: grid;
+  grid-template-areas: "stage";
+}
+
+/* No tab strip under the header here, so ~46px more to spend. */
+@media (max-width: 1190px) and (min-width: 901px) {
+  .split {
+    height: clamp(400px, calc(100svh - 150px), 700px);
+  }
+}
+
+/* ---- the photograph ---- */
+
+.photo {
+  position: absolute;
+  z-index: -4;
+  border-radius: 0;
+  box-shadow: none;
+  /* ImageSlot sets aspect-ratio inline; the insets have to decide the
+     box instead, or a slice lays out as a whole-stage photograph. */
+  aspect-ratio: auto !important;
+  width: auto;
+  height: auto;
+}
+
+/* Each photograph is as wide as its half ever opens (gifts to 76%, food
+   to 63%: `SEAM` in SplitHero.tsx) and pinned to its outer edge. The box never
+   changes, so moving the seam uncovers more of the scene — a window
+   opening — instead of re-cropping, and so zooming, the picture on
+   every frame. */
+.gifts .photo {
+  inset: 0 auto 0 0;
+  width: calc(76% + var(--skew));
+}
+
+.food .photo {
+  inset: 0 0 0 auto;
+  width: calc(63% + var(--skew));
+}
+
+.gifts .photo img {
+  /* The foot of the frame: tea, yarn and the hoop, not the wall. */
+  object-position: 45% 88%;
+}
+
+/* ---- temperature ---- */
+
+/* Cold: a frost-blue colour layer. `color` keeps the photograph's light
+   and swaps its hue, so a cooled half reads as the same scene seen
+   through an icy pane, not as a darkened one. */
+.panel::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -3;
+  background: linear-gradient(165deg, #c6d7e0 0%, #6f8ea3 100%);
+  mix-blend-mode: color;
+  opacity: 0;
+}
+
+/* Warm: lamp light from inside the room, over the upper middle of the
+   half, clear of the words. */
+.glow {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  background: radial-gradient(42% 58% at var(--glow-x) 34%, rgb(255 176 96 / 0.6), transparent 72%);
+  mix-blend-mode: soft-light;
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* The scrim, cooled to a winter night. Deep enough at the foot to carry
+   white type (title ≥ 12:1, blurb ≥ 8:1 against its 0.9 stop). */
+.panel::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(
+    180deg,
+    rgb(14 30 38 / 0.1) 0%,
+    rgb(14 30 38 / 0.5) 52%,
+    rgb(11 25 31 / 0.9) 100%
+  );
+}
+
+/* Hoarfrost on the glass. Frost is a material, not a print: the pane
+   diffuses what is behind it (backdrop blur, the colour drained and the
+   light lifted), a few crystals catch the light on top, and its edge is
+   ragged — a cloudy turbulence mask cut into the corner gradient, so it
+   creeps rather than ending on a circle. Gathered in the half's outer
+   top corner and along the top of the pane, never down by the words.
+   SVG turbulence throughout, no image file. */
+.frost {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='c'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 3.1 0 0 0 -1.55'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23c)'/%3E%3C/svg%3E") 0 0 / 220px 220px,
+    rgb(226 238 244 / 0.32);
+  -webkit-backdrop-filter: blur(10px) saturate(0.55) brightness(1.16);
+  backdrop-filter: blur(10px) saturate(0.55) brightness(1.16);
+  mask-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='640' height='640'%3E%3Cfilter id='h'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.014' numOctaves='5' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 2.7 0 0 0 -0.5'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23h)'/%3E%3C/svg%3E"),
+    linear-gradient(180deg, #000 0%, transparent 20%),
+    radial-gradient(60% 88% at var(--frost-x) 0%, #000 0%, rgb(0 0 0 / 0.6) 42%, transparent 78%);
+  mask-size: 640px 640px, 100% 100%, 100% 100%;
+  mask-composite: intersect, add, add;
+  opacity: 0;
+}
+
+.gifts .frost {
+  --frost-x: 0%;
+  transform-origin: 0 0;
+}
+
+.food .frost {
+  --frost-x: 100%;
+  transform-origin: 100% 0;
+}
+
+/* Frost with the see-through taken out: a flat pale wash. */
+@media (prefers-reduced-transparency: reduce) {
+  .frost {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    background: rgb(226 238 244 / 0.5);
+  }
+}
+
+/* The four states. `rest` is food untouched: frosted over and cold
+   until it opens. `lead` is gifts untouched: lit. `open` thaws, `shut`
+   freezes. Without the winter dress only the photo filters apply. */
+.panel[data-state="rest"] .photo {
+  filter: saturate(0.78) brightness(0.9);
+}
+
+.panel[data-state="rest"]::before {
+  opacity: 0.6;
+}
+
+.panel[data-state="rest"] .frost {
+  opacity: 0.95;
+}
+
+.panel[data-state="lead"] .glow {
+  opacity: 0.85;
+}
+
+.panel[data-state="lead"] .frost {
+  opacity: 0.38;
+}
+
+.panel[data-state="open"] .glow {
+  opacity: 1;
+}
+
+.panel[data-state="open"] .frost {
+  opacity: 0.16;
+  transform: scale(0.9);
+}
+
+.panel[data-state="shut"] .photo {
+  filter: saturate(0.6) brightness(0.8);
+}
+
+.panel[data-state="shut"]::before {
+  opacity: 0.8;
+}
+
+.panel[data-state="shut"] .frost {
+  opacity: 1;
+  transform: scale(1.06);
+}
+
+/* Warming and cooling are light, not movement, so they cross-fade even
+   under reduced motion; only the scaling waits for motion to be allowed.
+   Frost is slower than the thaw it answers: ice gives way, it does not
+   blink. */
+.photo {
+  transition: filter 0.7s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.panel::before,
+.glow {
+  transition: opacity 0.7s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.frost {
+  transition: opacity 1.1s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .photo {
+    transition:
+      transform 0.9s cubic-bezier(0.16, 1, 0.3, 1),
+      filter 0.7s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .frost {
+    transition:
+      opacity 1.1s cubic-bezier(0.16, 1, 0.3, 1),
+      transform 1.1s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .panel[data-state="open"] .photo {
+    transform: scale(1.04);
+  }
+}
+
+/* ---- snow ---- */
+
+/* Over both photographs, fading out before the words at the foot. */
+.snow {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  -webkit-mask-image: linear-gradient(180deg, #000 0%, #000 34%, transparent 60%);
+  mask-image: linear-gradient(180deg, #000 0%, #000 34%, transparent 60%);
+}
+
+/* The snowflake on the mullion. The seam's midpoint is exactly
+   `--hp-seam` (the clip runs from seam + skew at the top to seam − skew at
+   the foot), so `left` from the same number keeps it on the line as the
+   spring moves it. A small disc of the mullion's own white, lifted off
+   the photographs; it turns a little as the line moves. */
+.catch {
+  position: absolute;
+  top: 50%;
+  left: var(--hp-seam);
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #fff, #eef4f6 70%);
+  box-shadow:
+    0 0 0 4px rgb(246 248 248 / 0.45),
+    0 6px 16px -6px rgb(6 20 14 / 0.55);
+  color: var(--hk-pine-deep);
+  pointer-events: none;
+  transform: translate(-50%, -50%);
+}
+
+.catchIcon {
+  width: 24px;
+  height: 24px;
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) and (min-width: 901px) {
+  .catchIcon {
+    transition: transform 0.9s cubic-bezier(0.32, 0.72, 0, 1);
+  }
+
+  .split:has(.gifts[data-state="open"]) .catchIcon {
+    transform: rotate(60deg);
+  }
+
+  .split:has(.food[data-state="open"]) .catchIcon {
+    transform: rotate(-60deg);
+  }
+}
+
+.snowSwitch {
+  position: absolute;
+  /* Under the snow cap's drift. */
+  top: 44px;
+  right: clamp(16px, 1.8vw, 26px);
+  z-index: 3;
+}
+
+/* ---- copy ---- */
+
+.body {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--hk-s3);
+  /* The column is the slice, from the same `--hp-seam` the clip uses, so
+     the words never cross the diagonal. The copy sits low, so it is the
+     seam's bottom edge that bounds it. */
+  width: calc(var(--hp-seam) - var(--skew));
+  padding: clamp(24px, 3vw, 44px) clamp(24px, 3.2vw, 52px) clamp(36px, 3.6vw, 56px);
+}
+
+.food .body {
+  width: calc(100% - var(--hp-seam) + var(--skew));
+  margin-left: auto;
+  align-items: flex-end;
+  text-align: right;
+}
+
+/* One line, always: a shut half shrinks its title by scale (below), and
+   a title that re-wrapped as the column narrowed would jump a line. */
+.name {
+  font-family: var(--hk-font-display);
+  font-weight: 600;
+  /* A step under the sentence's size: the doors answer it, not rival it. */
+  font-size: clamp(26px, 2.5vw, 38px);
+  line-height: 1;
+  letter-spacing: -0.024em;
+  white-space: nowrap;
+  transform-origin: 0 100%;
+}
+
+.food .name {
+  transform-origin: 100% 100%;
+}
+
+.blurb {
+  max-width: 40ch;
+  font-size: 17px;
+  line-height: 1.5;
+  color: var(--hk-footer-ink);
+}
+
+.cta {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--hk-s3);
+  margin-top: var(--hk-s2);
+  font-weight: 600;
+  font-size: 18px;
+  white-space: nowrap;
+  transform-origin: 0 100%;
+}
+
+.food .cta {
+  transform-origin: 100% 100%;
+}
+
+/* Drawn, not filled — until its half leads or opens, when it fills
+   gold. Gifts lead at rest, so theirs is the filled action on arrival. */
+.ctaDisc {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  border: 1.5px solid rgb(255 255 255 / 0.65);
+  transition:
+    background-color var(--hk-dur) var(--hk-ease),
+    border-color var(--hk-dur) var(--hk-ease),
+    color var(--hk-dur) var(--hk-ease),
+    transform 120ms var(--hp-ease);
+}
+
+.ctaIcon {
+  width: 18px;
+  height: 18px;
+}
+
+.panel[data-state="open"] .ctaDisc,
+.panel[data-state="lead"] .ctaDisc {
+  background: var(--hk-gold-bright);
+  border-color: var(--hk-gold-bright);
+  /* Ink on gold-bright is 9.6:1. */
+  color: var(--hk-ink);
+}
+
+.panel:active .ctaDisc {
+  transform: scale(0.94);
+}
+
+.panel:focus-visible .ctaDisc {
+  outline: 2px solid var(--hk-gold-bright);
+  outline-offset: 4px;
+}
+
+/* What a shut half gives up: its blurb, and its title steps down to
+   the size a quarter of the stage can hold — by transform, so nothing
+   re-lays out while the seam moves. Leaving is quicker than arriving:
+   the blurb is gone before its column is too narrow for it. Only where
+   the seam moves (the side-by-side layout, motion allowed). */
+@media (hover: hover) and (prefers-reduced-motion: no-preference) and (min-width: 901px) {
+  .blurb,
+  .soonTag {
+    transition:
+      opacity 0.42s var(--hk-ease),
+      transform 0.42s var(--hk-ease);
+  }
+
+  .name,
+  .cta {
+    transition: transform 0.55s cubic-bezier(0.32, 0.72, 0, 1);
+  }
+
+  .panel[data-state="shut"] .blurb,
+  .panel[data-state="shut"] .soonTag {
+    opacity: 0;
+    transform: translateY(6px);
+    transition-duration: 0.16s;
+  }
+
+  .panel[data-state="shut"] .name {
+    transform: scale(0.6);
+  }
+
+  /* The sentence lives over the gift half; when food opens, that half's
+     top narrows to ~40% and the sentence steps down with it, by the same
+     transform, so it never crosses the seam. */
+  .band {
+    transform-origin: 0 0;
+    transition: transform 0.55s cubic-bezier(0.32, 0.72, 0, 1);
+  }
+
+  .split:has(.food[data-state="open"]) .band {
+    transform: scale(0.82);
+  }
+
+  /* A quarter of a 1024px stage cannot hold "Find a kitchen" and its
+     disc at full size; stepped down, it stays one line inside the slice. */
+  .panel[data-state="shut"] .cta {
+    transform: scale(0.86);
+  }
+}
+
+/* ---- stacked ---- */
+
+@media (max-width: 900px) {
+  /* The sentence's card, then two door cards, gifts first and taller. */
+  .split {
+    display: flex;
+    flex-direction: column;
+    height: auto;
+    gap: var(--hk-s3);
+    overflow: visible;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+  }
+
+  .band {
+    position: static;
+    max-width: none;
+    gap: 8px;
+    padding: var(--hk-s5);
+    border-radius: var(--hk-r-lg);
+    background: var(--hk-pine-deep);
+    pointer-events: auto;
+  }
+
+  .band::before {
+    display: none;
+  }
+
+  .title {
+    font-size: clamp(26px, 7vw, 32px);
+    text-shadow: none;
+  }
+
+  .lede {
+    max-width: none;
+    text-shadow: none;
+  }
+
+  .stage {
+    height: auto;
+    min-height: 700px;
+    grid-template-areas: "gifts" "food";
+    grid-template-rows: 1.15fr 1fr;
+    gap: var(--hk-s3);
+  }
+
+  /* The frame's snow belongs to one pane; two cards do without it. */
+  .hero .split::before,
+  .hero .split::after {
+    display: none;
+  }
+
+  .food,
+  .gifts {
+    clip-path: none;
+    border-radius: var(--hk-r-lg);
+    box-shadow: var(--hp-shadow-lift);
+    --glow-x: 50%;
+  }
+
+  .food {
+    grid-area: food;
+  }
+
+  .gifts {
+    grid-area: gifts;
+  }
+
+  .food .photo,
+  .gifts .photo {
+    inset: 0;
+    width: auto;
+  }
+
+  .body,
+  .food .body {
+    width: 100%;
+    padding: var(--hk-s5);
+  }
+
+  .food .body {
+    align-items: flex-start;
+    text-align: left;
+  }
+
+  .name {
+    font-size: clamp(26px, 6.6vw, 34px);
+  }
+
+  .snow {
+    -webkit-mask-image: linear-gradient(180deg, #000 0%, #000 20%, transparent 36%);
+    mask-image: linear-gradient(180deg, #000 0%, #000 20%, transparent 36%);
+  }
+
+  .snowSwitch {
+    top: 14px;
+    right: 14px;
+  }
+
+  /* Two cards, no mullion to sit on. */
+  .catch {
+    display: none;
+  }
+}

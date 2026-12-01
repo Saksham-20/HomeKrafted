@@ -476,6 +476,25 @@ Skipping step 2, or running it twice, are both real-money mistakes in
 opposite directions — read the script's own header comment before running
 it on production.
 
+### Occasion slots + waitlists migration (`20261129120000_occasion_slots_and_interest`) — NOT yet applied
+
+**Not deployed** (committed 2026-12-01); owner's go-ahead in the turn it
+ships and a fresh backup first — backup, lineage check against
+`information_schema`, `deploy.sh`, then confirm the columns, as in the
+featured-ranking section. Additive only: enum
+`InterestTopic`, three `SellerSpecialty` values (`florist`, `event_decor`,
+`home_services`), `Category.scheduledDelivery` and
+`Order.expressDelivery` (both `BOOLEAN NOT NULL DEFAULT false`),
+`OrderShipment.deliverySlot TEXT`, table `InterestSignup` + one index. No
+backfill. **Migrate before the API restarts** — Prisma selects the new
+columns on cart and order reads. `ALTER TYPE … ADD VALUE` cannot be undone
+in a transaction; rolling the code back leaves harmless unused values.
+**No new env vars.** New setting key `expressDeliveryFee` defaults to 0
+(express off) until an admin sets it. New public route
+`POST /interest-signups` is throttled 5/60s by its decorator. After deploy:
+`\d "OrderShipment"` shows `deliverySlot`; a Notify me on `/app` lands in
+Admin → Waitlists.
+
 ### Featured ranking migration (applied 2026-09-19)
 
 **Applied to production on 2026-09-19** (`9cfc50c`): backup first

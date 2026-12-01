@@ -1,13 +1,14 @@
 import type { Metadata } from "next";
 import { CorporateInquiryClient } from "@/components/corporate/CorporateInquiryClient";
+import { CorporateDetails } from "@/components/corporate/CorporateDetails";
 import { getCorporateBudgetRanges, getCorporateOccasions } from "@/lib/api";
 import { pageMetadata } from "@/lib/seo";
 
-/** `/corporate` (M7b) — bulk gifting inquiry form, standalone route. */
+/** `/corporate` (M7b) — Corporate & Bulk Orders: the inquiry form, then what we make and how a quote works (2026-11-29). */
 export const metadata: Metadata = pageMetadata({
-  title: "Corporate gifting",
+  title: "Corporate & Bulk Orders",
   description:
-    "Bulk festive hampers and curated corporate gifts, assembled from tricity home kitchens. Tell us headcount and budget and we'll come back with options.",
+    "Corporate gifting and bulk orders from home entrepreneurs: festive hampers, employee kits, client gifts and party-size food. Tell us headcount and budget and we'll come back with a quote.",
   path: "/corporate",
 });
 
@@ -17,5 +18,10 @@ export default async function CorporatePage() {
     getCorporateBudgetRanges(),
   ]);
 
-  return <CorporateInquiryClient occasions={occasions} budgetRanges={budgetRanges} />;
+  return (
+    <>
+      <CorporateInquiryClient occasions={occasions} budgetRanges={budgetRanges} />
+      <CorporateDetails />
+    </>
+  );
 }

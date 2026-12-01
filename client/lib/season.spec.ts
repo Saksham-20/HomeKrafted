@@ -6,7 +6,6 @@ const PUBLIC = join(__dirname, "..", "public");
 
 describe("the seasonal home page's content", () => {
   const images = [
-    SEASON.hero.image,
     ...SEASON.mood.doors.map((door) => door.image),
     ...SEASON.edit.doors.map((door) => door.image),
     ...SEASON.promos.map((promo) => promo.image),
@@ -20,8 +19,6 @@ describe("the seasonal home page's content", () => {
 
   it("only links to a page or an anchor on this one", () => {
     const hrefs = [
-      SEASON.hero.primary.href,
-      SEASON.hero.secondary.href,
       SEASON.edit.more.href,
       SEASON.bestsellers.more.href,
       SEASON.mealPlans.cta.href,
@@ -30,7 +27,7 @@ describe("the seasonal home page's content", () => {
       ...SEASON.promos.map((promo) => promo.cta.href),
     ];
     for (const href of hrefs) expect(href).toMatch(/^(\/[a-z-]*|#[a-z-]+)$/);
-    expect(SEASON.hero.primary.href).toBe(`#${SEASON.anchor}`);
+    expect(SEASON.nav.href).toBe(`/#${SEASON.anchor}`);
   });
 });
 

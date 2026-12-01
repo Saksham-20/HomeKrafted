@@ -106,12 +106,16 @@
 
 .tagline {
   font-family: var(--hk-font-body);
-  font-size: 11px;
+  font-size: 12px;
   color: var(--hk-muted, #766c5d);
-  line-height: 1.3;
-  white-space: nowrap;
+  line-height: 1.35;
+  /* Two lines, not one with an ellipsis (2026-12-01): a tagline cut off
+     mid-word ("…who already own everyt…") read as broken on every tile. */
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
   overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 /*

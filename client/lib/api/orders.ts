@@ -74,6 +74,14 @@ export interface CreateOrderInput {
   campusDrop?: string;
   /** A number to ring on arrival, if it differs from the one on the account. */
   campusPhone?: string;
+  /**
+   * Same-day express (2026-11-29) on a scheduled-delivery basket. The server
+   * sets today and the `express` slot and adds `expressDeliveryFee`; the
+   * shipments' own date/slot are ignored.
+   */
+  express?: boolean;
+  /** Mock mode only: the express fee to add, as the server would from settings. */
+  expressFee?: number;
 }
 
 /** Mock-mode-only in-memory order "table" — see `createOrder`'s doc comment. */
@@ -101,7 +109,8 @@ export async function createOrder(input: CreateOrderInput): Promise<Order> {
     // order, whatever the rule says. A mock branch that skips a rule is
     // a rule the only people who can test it never see.
     const shippingFee =
-      input.deliveryMode === "isb-campus" ? 0 : computeShipping(subtotal, DEFAULT_DELIVERY_RULE);
+      (input.deliveryMode === "isb-campus" ? 0 : computeShipping(subtotal, DEFAULT_DELIVERY_RULE)) +
+      (input.express ? (input.expressFee ?? 0) : 0);
     const total = subtotal + shippingFee;
 
     const items: OrderItem[] = input.lines.map((line, index) => ({
@@ -125,7 +134,15 @@ export async function createOrder(input: CreateOrderInput): Promise<Order> {
       status: "placed",
       items,
       shippingAddressIds,
-      shipments: input.shipments,
+      // Express is today and the `express` slot, set the way the server sets
+      // it (`common/delivery/slots.ts#planDelivery`) — today in IST.
+      shipments: input.express
+        ? input.shipments.map((s) => ({
+            ...s,
+            deliveryDate: new Date(Date.now() + 330 * 60_000).toISOString().slice(0, 10),
+            deliverySlot: "express",
+          }))
+        : input.shipments,
       gift: input.gift,
       placedAt: new Date().toISOString(),
       subtotal,
@@ -136,6 +153,7 @@ export async function createOrder(input: CreateOrderInput): Promise<Order> {
       cashbackEarned: 0,
       refundStatus: "none",
       paymentMethod: input.paymentMethod,
+      expressDelivery: input.express || undefined,
     };
 
     orders.push(order);
@@ -152,6 +170,7 @@ export async function createOrder(input: CreateOrderInput): Promise<Order> {
       deliveryMode: input.deliveryMode,
       campusDrop: input.campusDrop,
       campusPhone: input.campusPhone,
+      express: input.express || undefined,
     },
     { idempotencyKey: input.idempotencyKey },
   );

@@ -13,6 +13,9 @@ import { SlotPicker } from "@/components/ui/SlotPicker";
 import { Textarea } from "@/components/ui/Textarea";
 import { AddressForm, EMPTY_ADDRESS_FORM, type AddressFormValues } from "./AddressForm";
 import { OrderConfirmation } from "./OrderConfirmation";
+import { DeliveryTimeFields } from "./DeliveryTimeFields";
+import { OccasionAddOns } from "./OccasionAddOns";
+import { SCHEDULED_HORIZON_DAYS, expressOpen } from "@/lib/delivery-slots";
 import { CartLineRow } from "@/components/cart/CartLineRow";
 import { useCart } from "@/lib/cart/CartContext";
 import { checkoutModeOf } from "@/lib/cart/checkout-mode";
@@ -37,7 +40,11 @@ import { openRazorpayCheckout } from "@/lib/payments/razorpay";
 import { useAuth } from "@/lib/auth/AuthContext";
 import { formatCurrency } from "@/lib/format";
 import { CHECKOUT_LOADING, kitchenLoading } from "@/lib/kitchen-copy";
-import { deliveryDateOptions as buildDeliveryDates, type DeliveryDateOption } from "@/lib/schedule";
+import {
+  DELIVERY_DATE_COUNT,
+  deliveryDateOptions as buildDeliveryDates,
+  type DeliveryDateOption,
+} from "@/lib/schedule";
 import {
   clearGiftIntent,
   hasGiftIntent,
@@ -72,6 +79,9 @@ const MOCK_GIFT_ADDRESS_ID = "gift-recipient";
  * rolling-window default (`firstDateId`) — it's simply never shown or
  * chosen here, and nothing downstream reads it as a promise yet.
  */
+/** Place order on a scheduled basket with no slot and no express (2026-11-29). */
+const SLOT_MISSING_ERROR = "Choose a delivery time slot for this order.";
+
 const CRAFT_PENDING_MESSAGE =
   "This is made to order — please allow 2–3 days while it's prepared. We'll show a delivery date here once it's packed and on its way.";
 
@@ -223,6 +233,17 @@ export function CheckoutClient() {
   const [wantsCard, setWantsCard] = useState(false);
 
   const [dateByAddress, setDateByAddress] = useState<Record<string, string>>({});
+  /**
+   * A scheduled-delivery basket (cakes, flowers, combos — 2026-11-29) has
+   * one day, one time slot or express for the whole order: one maker makes
+   * one run. No slot is chosen for the buyer (`DeliveryTimeFields`).
+   */
+  const [scheduledDateId, setScheduledDateId] = useState("");
+  const [slotId, setSlotId] = useState("");
+  const [slotMissing, setSlotMissing] = useState(false);
+  const [wantsExpress, setWantsExpress] = useState(false);
+  /** The 5 PM IST cutoff on the buyer's clock — read after mount, like the dates. */
+  const [expressAvailable, setExpressAvailable] = useState(false);
   const [preferredPaymentMethod, setPreferredPaymentMethod] = useState<PaymentMethod>("razorpay");
   const [placing, setPlacing] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
@@ -282,7 +303,10 @@ export function CheckoutClient() {
     Promise.all([getAddresses(), getWallet(), getPaymentsConfig()]).then(
       ([addresses, w, payments]) => {
         if (cancelled) return;
-        setDeliveryDateOptions(buildDeliveryDates());
+        // A week of days: scheduled baskets offer all of them, every other
+        // picker the first `DELIVERY_DATE_COUNT` (see `dateOptions`).
+        setDeliveryDateOptions(buildDeliveryDates(new Date(), SCHEDULED_HORIZON_DAYS));
+        setExpressAvailable(expressOpen(new Date()));
         setSavedAddresses(addresses);
         if (w.payWithWalletDefault && w.balance > 0) setPreferredPaymentMethod("wallet");
         setCardPayments(payments.cardPaymentsEnabled);
@@ -337,7 +361,14 @@ export function CheckoutClient() {
   const shippingKnown = isCampus || publicSettings !== undefined;
   const shipping = isCampus ? 0 : publicSettings ? computeShipping(subtotal, publicSettings) : 0;
   const freeOver = freeDeliveryHint(publicSettings, shipping);
-  const total = subtotal + shipping;
+  // Scheduled delivery (2026-11-29): any line on a cakes/flowers/combos
+  // shelf. Never on campus — we carry those on our own round.
+  const scheduled = !isCampus && items.some((item) => lineInfo(item).scheduledDelivery);
+  const expressFee = publicSettings?.expressDeliveryFee ?? 0;
+  const express = scheduled && wantsExpress && expressFee > 0 && expressAvailable;
+  // Charged by the server inside `shippingFee`; never waived by the free-delivery threshold.
+  const expressCharge = express ? expressFee : 0;
+  const total = subtotal + shipping + expressCharge;
   // Unknown counts as not sufficient — the safe direction, since the
   // server is the authority and would refuse anyway. What changes is what
   // the screen *says*: "we could not read it", never a made-up ₹0.
@@ -448,6 +479,12 @@ export function CheckoutClient() {
 
     if (items.length === 0) return;
 
+    if (scheduled && !express && !slotId) {
+      setSlotMissing(true);
+      setFormError(SLOT_MISSING_ERROR);
+      return;
+    }
+
     if (isGift) {
       // Same treatment as "Save address" above: name the empty boxes and
       // jump to the first, rather than "fill in the full address" over a
@@ -487,11 +524,22 @@ export function CheckoutClient() {
         // whole parcel, and a per-line control would be a cart feature
         // (there is no endpoint that writes `CartItem.giftWrap`). An
         // already-set line stays set.
-        giftWrap: isGift ? (item.giftWrap || giftWrap) : false,
+        // Every destination since 2026-11-29: "Gift options" shows on all
+        // three, and a wrapped gift handed over by the buyer — or on campus —
+        // is still wrapped. Dropping the tick was a silent loss.
+        giftWrap: item.giftWrap || giftWrap,
       };
     });
 
-    const shipments: OrderShipment[] = isGift
+    const scheduledDate = deliveryDateOptions.find((d) => d.id === (scheduledDateId || firstDateId))?.isoDate;
+    const shipments: OrderShipment[] = scheduled
+      ? // One day and slot for the whole order; express sends neither (the server sets today).
+        (isGift ? [giftAddressId ?? MOCK_GIFT_ADDRESS_ID] : Array.from(groups.keys())).map((addressId) => ({
+          addressId,
+          deliveryDate: express ? undefined : scheduledDate,
+          deliverySlot: express ? undefined : slotId,
+        }))
+      : isGift
       ? [
           {
             addressId: giftAddressId ?? MOCK_GIFT_ADDRESS_ID,
@@ -515,7 +563,12 @@ export function CheckoutClient() {
           hidePrice,
           message: wantsCard && trimmedMessage ? trimmedMessage : undefined,
         }
-      : undefined;
+      : // A message card on an order to the buyer's own address or the
+        // campus (2026-11-29): the server takes a gift with no recipient, and
+        // dropping the card the buyer typed in "Gift options" was a silent loss.
+        wantsCard && trimmedMessage
+        ? { isGift: true, hidePrice: false, message: trimmedMessage }
+        : undefined;
 
     // Until 2026-09-15 nothing caught this: a refused order (food while it
     // is coming soon, a listing gone out of stock since it was added) left
@@ -536,6 +589,8 @@ export function CheckoutClient() {
         // (2026-09-17). An operator names the spot once the parcel is
         // packed and the buyer is emailed it.
         campusPhone: isCampus ? campusPhone.trim() || undefined : undefined,
+        express: express || undefined,
+        expressFee: express ? expressFee : undefined,
       });
     } catch (err) {
       setFormError(apiErrorMessage(err, "We couldn't place this order. Nothing was charged — please try again."));
@@ -709,12 +764,55 @@ export function CheckoutClient() {
           {cartError}
         </p>
       ) : null}
+      {scheduled && <OccasionAddOns />}
     </div>
   );
   const maker = lineInfos.map(({ info }) => info.maker).find(Boolean);
   const itemCount = items.reduce((sum, item) => sum + item.quantity, 0);
   const selectedAddressId = items[0]?.addressId ?? defaultAddress?.id ?? "";
-  const dateOptions = deliveryDateOptions.map((d) => ({ id: d.id, primary: d.day, secondary: d.date }));
+  const dateOptions = deliveryDateOptions
+    .slice(0, DELIVERY_DATE_COUNT)
+    .map((d) => ({ id: d.id, primary: d.day, secondary: d.date }));
+  const weekOptions = deliveryDateOptions.map((d) => ({ id: d.id, primary: d.day, secondary: d.date }));
+  /** Answering the slot question (a slot, or express) retires the error it raised. */
+  function clearSlotError() {
+    setSlotMissing(false);
+    if (formError === SLOT_MISSING_ERROR) setFormError(null);
+  }
+  /** The one date/slot/express block a scheduled basket shows, in either layout. */
+  const scheduledFields = (
+    <DeliveryTimeFields
+      expressFee={expressFee}
+      expressAvailable={expressAvailable}
+      express={express}
+      onExpressChange={(next) => {
+        setWantsExpress(next);
+        clearSlotError();
+      }}
+      slotId={slotId}
+      onSlotChange={(next) => {
+        setSlotId(next);
+        clearSlotError();
+      }}
+      slotMissing={slotMissing}
+      datePicker={
+        <SlotPicker
+          variant="day"
+          options={weekOptions}
+          value={scheduledDateId || firstDateId}
+          onChange={setScheduledDateId}
+          ariaLabel="Delivery date"
+        />
+      }
+    />
+  );
+  /** The express line in both bills — its own row so the delivery fee still reads as the platform's. */
+  const expressRow = express && (
+    <div className={styles.billRow}>
+      <dt>Express delivery</dt>
+      <dd>{formatCurrency(expressCharge)}</dd>
+    </div>
+  );
   /** A food basket while food is coming soon can't be placed; the server refuses it too. */
   const foodClosed = mode === "food" && foodOrdersOpen === false;
   const placeDisabled = placing || cannotPay || !accountReady || foodClosed || !shippingKnown;
@@ -1076,18 +1174,24 @@ export function CheckoutClient() {
 
           <div className={styles.card}>
             <h2 className={styles.cardTitle}>When should it arrive?</h2>
-            <p className={styles.cardHint}>Cooked for the day you pick.</p>
-            <SlotPicker
-              variant="day"
-              columns={4}
-              options={dateOptions}
-              value={isGift ? giftDateId || firstDateId : (dateByAddress[dateAddressId] ?? firstDateId)}
-              onChange={(id) =>
-                isGift
-                  ? setGiftDateId(id)
-                  : setDateByAddress((current) => ({ ...current, [dateAddressId]: id }))
-              }
-            />
+            <p className={styles.cardHint}>
+              {scheduled ? "Pick the day and the time it should reach the door." : "Cooked for the day you pick."}
+            </p>
+            {scheduled ? (
+              scheduledFields
+            ) : (
+              <SlotPicker
+                variant="day"
+                columns={4}
+                options={dateOptions}
+                value={isGift ? giftDateId || firstDateId : (dateByAddress[dateAddressId] ?? firstDateId)}
+                onChange={(id) =>
+                  isGift
+                    ? setGiftDateId(id)
+                    : setDateByAddress((current) => ({ ...current, [dateAddressId]: id }))
+                }
+              />
+            )}
           </div>
 
           <div className={styles.card} id="bill">
@@ -1106,6 +1210,7 @@ export function CheckoutClient() {
                 </dt>
                 <dd>{!shippingKnown ? "…" : shipping === 0 ? "Free" : formatCurrency(shipping)}</dd>
               </div>
+              {expressRow}
               {gstTotal > 0 && (
                 <div className={styles.billRow}>
                   <dt>GST (platform fee)</dt>
@@ -1155,6 +1260,7 @@ export function CheckoutClient() {
           <dt>Delivery</dt>
           <dd>{!shippingKnown ? "…" : shipping === 0 ? "Free" : formatCurrency(shipping)}</dd>
         </div>
+        {expressRow}
         {gstTotal > 0 && (
           <div className={styles.billRow}>
             <dt>GST (platform fee)</dt>
@@ -1255,9 +1361,10 @@ export function CheckoutClient() {
                   is the part that is genuinely per-shipment — which date
                   each address gets, and which address each item goes to
                   when there is more than one. */}
-              <span className={styles.stepNumber}>5</span> Delivery date
+              <span className={styles.stepNumber}>5</span> {scheduled ? "Delivery date & time" : "Delivery date"}
             </h2>
             <div className={styles.stepBody}>
+              {scheduled && scheduledFields}
               {isCampus ? (
                 /*
                   Nothing here is about the buyer's own addresses: a campus
@@ -1276,7 +1383,7 @@ export function CheckoutClient() {
                   <span className={styles.shipmentHead}>
                     Delivering to {recipient.recipientName || "your recipient"}
                   </span>
-                  {isAllCraft(items) ? (
+                  {scheduled ? null : isAllCraft(items) ? (
                     <p className={styles.craftNotice}>{CRAFT_PENDING_MESSAGE}</p>
                   ) : (
                     <SlotPicker
@@ -1310,7 +1417,7 @@ export function CheckoutClient() {
                         Delivering to {address?.label ?? "your address"}
                         {address ? ` · ${address.city}` : ""}
                       </span>
-                      {isAllCraft(groupItems) ? (
+                      {scheduled ? null : isAllCraft(groupItems) ? (
                         <p className={styles.craftNotice}>{CRAFT_PENDING_MESSAGE}</p>
                       ) : (
                         <SlotPicker

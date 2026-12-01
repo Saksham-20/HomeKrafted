@@ -5,7 +5,15 @@ import { DEFAULT_DELIVERY_RULE, type DeliveryRule } from "@/lib/cart/pricing";
 export interface PublicSettings extends DeliveryRule {
   /** Off = homemade food is "coming soon": browsable, not buyable (`lib/food-launch.ts`). */
   foodOrdersOpen: boolean;
+  /**
+   * Same-day express for a scheduled-delivery basket, ₹ (2026-11-29). **0 =
+   * not offered** — the default, and what an older server's silence means.
+   */
+  expressDeliveryFee: number;
 }
+
+/** Mock mode offers express so it can be tried; the server default is off. */
+const MOCK_EXPRESS_FEE = 149;
 
 /**
  * `GET /settings/public` — the platform settings a signed-out visitor may
@@ -14,7 +22,11 @@ export interface PublicSettings extends DeliveryRule {
  */
 export async function getPublicSettings(): Promise<PublicSettings> {
   if (isMockMode()) {
-    return { foodOrdersOpen: mockFoodOrdersOpen(process.env.NEXT_PUBLIC_FOOD_ORDERS_OPEN), ...DEFAULT_DELIVERY_RULE };
+    return {
+      foodOrdersOpen: mockFoodOrdersOpen(process.env.NEXT_PUBLIC_FOOD_ORDERS_OPEN),
+      ...DEFAULT_DELIVERY_RULE,
+      expressDeliveryFee: MOCK_EXPRESS_FEE,
+    };
   }
   const settings = await http.get<Partial<PublicSettings>>("/settings/public", { auth: false });
   // An older server answers `{}`; absence has always meant food is on sale.
@@ -25,5 +37,6 @@ export async function getPublicSettings(): Promise<PublicSettings> {
       typeof settings.freeDeliveryThreshold === "number"
         ? settings.freeDeliveryThreshold
         : DEFAULT_DELIVERY_RULE.freeDeliveryThreshold,
+    expressDeliveryFee: typeof settings.expressDeliveryFee === "number" ? settings.expressDeliveryFee : 0,
   };
 }

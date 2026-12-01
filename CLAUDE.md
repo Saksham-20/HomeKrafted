@@ -31,7 +31,7 @@ trigger, add a row) · native apps `docs/APP.md` · `CHANGELOG.md`.
 - **Production has no seeded data since 2026-09-03** (only admin + platform
   vendor `vd8`). Never run `seed*.ts` against production.
 - **Unshipped work carrying production migrations** (return-to-cart, R4, R7,
-  R6a, G0/G1) needs the owner's go-ahead **and a backup in the turn it
+  R6a, G0/G1, occasion slots + waitlists 2026-11-29) needs the owner's go-ahead **and a backup in the turn it
   ships**; migrations run before the API restarts.
 - **Provider config, not code:** Google/Apple OAuth IDs unset (social
   sign-in refuses every token — never weaken the verifier); Twilio/WhatsApp
@@ -175,7 +175,9 @@ These bind as much as anything above; they moved out only so this file stays sho
   no inline `style` except genuinely dynamic values.
 - **Widths:** consumer surface 1440px (`[data-surface="consumer"]` marker),
   portals 1180, running prose `container-prose`. Header collapses below
-  ~1190px; re-measure tab capacity against 1352px before adding a tab.
+  ~1190px. The tab strip (client's 13-item menu, `soon` items folded under
+  one Coming soon tab) is full at 1191px — no room for another tab
+  (`docs/rules/frontend.md`).
 - **`client/lib` is shared with the native app:** no `react`, `next`,
   `@/components/*`, non-`@/lib` aliases, or DOM globals in it
   (`shared-boundary.spec.ts`). `http.ts`, `auth/session.ts`,
@@ -193,6 +195,11 @@ These bind as much as anything above; they moved out only so this file stays sho
 | Snacks | yes (menu) | **no** — WhatsApp only (`wa.me`), no cart/checkout on site | yes | WhatsApp status text |
 | Full meals | **no** — promo only, no menu/cart | app-only | yes (interest only) | app-only |
 | ~~Laundry~~ | **withdrawn (M19; browse gone M37)** — `enabled: false`, `/laundry` 404s, the create routes return 410, and the four public browse reads are deleted. Owner reads + subscription change/cancel stay; booking payloads carry their own `serviceName`/slot labels so no screen needs the withdrawn catalogue | | | |
+
+**Delivery slots (2026-11-29)** are a marketplace checkout feature, not a
+channel: a shelf flagged `Category.scheduledDelivery` asks for a day + slot
+(or paid express); the server's `planDelivery` is the authority. Dormant
+while `doorstepDeliveryOpen` is false — `docs/rules/orders-and-money.md`.
 
 `hasPreOrderOnWeb` is deliberately separate from `hasCheckoutOnWeb`:
 scheduling is information, not a transaction. Snacks/meals carry the

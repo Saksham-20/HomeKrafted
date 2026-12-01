@@ -1,0 +1,53 @@
+.card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  padding: clamp(20px, 2.4vw, 30px);
+  border: 1px solid var(--hp-line, var(--hk-border));
+  border-radius: var(--hp-radius, var(--hk-r-md));
+  background: var(--hp-card, var(--hk-surface));
+  box-shadow: var(--hp-shadow, none);
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+}
+
+.mark {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 12px;
+  background: var(--hp-ice, var(--hk-surface-2));
+  color: var(--hp-pine, var(--hk-pine));
+}
+
+.title {
+  margin: 0;
+  font-family: var(--hk-font-display);
+  font-weight: 600;
+  font-size: clamp(22px, 2vw, 28px);
+  line-height: 1.15;
+  letter-spacing: -0.015em;
+}
+
+.titleLink {
+  color: var(--hp-ink, var(--hk-ink));
+}
+
+.titleLink:hover {
+  color: var(--hp-pine, var(--hk-pine));
+}
+
+.body {
+  margin: 0;
+  max-width: 48ch;
+  font-size: 15px;
+  line-height: 1.55;
+  color: var(--hp-muted, var(--hk-muted));
+}

@@ -113,6 +113,7 @@ export function mapCategory(category: {
   description?: string | null;
   archivedAt?: Date | null;
   mergedIntoId?: string | null;
+  scheduledDelivery?: boolean;
 }) {
   return {
     id: category.id,
@@ -144,6 +145,8 @@ export function mapCategory(category: {
      */
     group: category.group ?? 'food',
     sortOrder: category.sortOrder ?? 0,
+    /** 2026-11-29 — the admin's tree shows and edits it; checkout reads it off the cart line instead. */
+    scheduledDelivery: category.scheduledDelivery ?? false,
     /**
      * M58. `null` is a top-level shelf. Sent on every category payload
      * rather than only where a tree is being drawn, because a client that

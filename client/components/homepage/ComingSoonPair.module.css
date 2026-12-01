@@ -1,0 +1,11 @@
+.pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(14px, 2vw, 24px);
+}
+
+@media (max-width: 780px) {
+  .pair {
+    grid-template-columns: 1fr;
+  }
+}

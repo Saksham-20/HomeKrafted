@@ -542,9 +542,11 @@ Sign in as **Ananya**.
   search box without clicking anything else first — it must be typable
   where it stands and must not change size when you focus it. Hovering
   Food, Gifts and Occasions still opens their dropdown panels. On the
-  **home page only** the bar is one row — logo, **Food · Gifts · Winter
-  Edit · Meal Plans · Bulk Orders**, search, icons — with "Delivering to
-  your location" centred under it; it sticks to the top as you scroll and
+  **home page only** the bar is compact — logo at left, then "Delivering
+  to …", a **search icon** that opens into a field when you click it (or
+  Tab to it; Escape or clicking away closes it, unless you typed
+  something), and the icons, with the tab strip under it (below 1190px
+  "Delivering to …" is centred on its own line); it sticks to the top as you scroll and
   gains a soft shadow once the hero has gone under it. There is no
   announcement strip above the header. **Snow:** small flakes drift down
   inside the home page's photograph and along the top of the footer on
@@ -1688,10 +1690,16 @@ Worth trying on purpose:
 
 The client's "Winter Edit" design. Check it at desktop width and on a phone.
 
-- **First screen:** "Winter tastes better when it's made at home." on the
-  left, a thali photograph on the right fading into the cream page, and
-  two buttons. **Explore the Winter Edit** should scroll down to the
-  Winter Edit band; **Shop gifts** opens `/gifts`.
+- **First screen:** "Winter tastes better when it's made at home." over
+  a wide photo split on a slant: **Handcrafted gifts** on the right (the
+  wider half, lit, gold arrow) opens `/gifts`; **Homemade food** on the
+  left (frosted over and blue-grey, "Coming soon") opens `/shop`. Snow lies
+  along the top and bottom edges and falls over the top of the photos,
+  never across the words. On a computer, move the pointer toward one side:
+  that half widens and warms up, the other turns cold and frosty; in the
+  middle nothing moves. Tabbing to a half does the same. On a phone the
+  two are cards, gifts first. **Pause snow** (top right of the photos)
+  stops every snowing area on the page.
 - **What are you in the mood for?** — six photo tiles. Each one opens a
   real page (meal plans, sweets, bakes, snacks on WhatsApp, hampers,
   gifts). On a phone they are a row you swipe.
@@ -1714,14 +1722,65 @@ The client's "Winter Edit" design. Check it at desktop width and on a phone.
   filtered (For her, For him, For kids, For couples, For colleagues, For
   the home). The dark card opens meal plans.
 - **The Homekrafted app** — the last section before the footer: the app's
-  tile, a "Coming soon" tag, and App Store / Google Play badges saying
-  "Coming soon on …". The badges are not links and do nothing when
-  pressed; on a phone they stack under the words.
+  tile, a "Coming soon" tag, App Store / Google Play badges saying
+  "Coming soon on …", and a **Join the waitlist** box (since 2026-11-29).
+  The badges are not links and do nothing when pressed; on a phone they
+  stack under the words.
 - **Footer (every page):** a snow cap along its top edge with a little
   snow falling behind it, then
   Explore / Customer Care / About Homekrafted / Stay in the loop, then a
   row with every policy page, then the copyright line. "Follow
   @_homekrafted" opens Instagram in a new tab — there is no email signup.
+
+### The Winter Edit launch, new pages and delivery slots (2026-11-29)
+
+**Home page, top to bottom** (new sections in bold): first screen →
+**The Winter Edit 2026** with a countdown (days/hours/minutes/seconds to
+Christmas, then New Year, then Lohri — it should tick, and show the date
+it counts to) → **five promises** (Verified Home Entrepreneurs, Homemade
+with Love, Secure Payments, Freshly Prepared, Scheduled Deliveries) →
+mood tiles → Winter Edit band → **Occasions by Homekrafted** (occasion
+tiles + what a dated delivery includes) → bestsellers → banners →
+recipients → **"Building India's largest home entrepreneur ecosystem"**
+(the vision and the six achievements, partner logos unchanged) → **The
+Salt Magic / Home Services — coming soon** → **Become a Home
+Entrepreneur** (six tracks) → the app.
+
+- **"Opening soon" is right today.** While food is closed and gifts go to
+  ISB only, "Scheduled Deliveries" and the Occasions band's day, time and
+  add-on rows say *opening soon*, and no Express row shows. That is not a
+  bug — nobody can reach a delivery slot yet.
+- **Every Notify me / Join the waitlist box** takes an email or a phone
+  number and says *you're on the list* only once it saved. Sending the same
+  one twice is fine (still one entry). Too many tries in a minute shows an
+  error — that's the rate limit.
+- **Menu:** on a phone (☰) all 13 items in the client's order, three with
+  a *Soon* tag. On a computer the strip has 11 tabs: those three sit under
+  one **Coming soon** tab (hover for the list; click opens a page with all
+  three). It must stay on one line at any width above ~1190px, with no
+  sideways scroll.
+- **New pages:** `/become-a-home-entrepreneur` (six tracks; each "Apply"
+  opens the application with that line already ticked — Home Service
+  Professionals says it's opening soon), `/franchise` (a short form: name,
+  phone, city), `/corporate` (now titled **Corporate & Bulk Orders**, with
+  who it's for and how a quote works above the form), `/coming-soon`,
+  `/salt-magic`, `/home-services`, `/app`. `/about` gains the vision and
+  the achievements.
+- **Admin → Waitlists** (Inbox group, needs *support*): every sign-up and
+  franchise enquiry, filterable by topic, with a count per topic.
+- **Admin → a shelf → "Buyer picks a delivery slot"**: switch it on for
+  cakes, flowers or gift combos. **Settings → Express delivery fee**: 0
+  keeps express off.
+- **Checkout with a slot** (only reachable once "Deliver to me"/"Send as a
+  gift" or food is opened): a basket with something from a switched-on
+  shelf asks **Pick a day & time** (tomorrow to a week out, four three-hour
+  windows from 9 AM to 9 PM) or **Express — today by 9 PM** (+fee, until 5 PM).
+  Placing without a time says so. A row of **add-ons** from the same maker
+  appears when an admin has filled the `add-ons` collection. The
+  confirmation and every order screen (yours, the maker's, admin's) show
+  *Delivery: Sat, 5 Dec · 3 PM – 6 PM* or *Express · today by 9 PM*.
+- **Gift wrap and a message card now stick on an ISB order** too; the
+  confirmation says *A handwritten message card is included*.
 
 ### The landing page (2026-09-23)
 
@@ -1809,7 +1868,7 @@ and @eatwith_aditi's biryani clip (credited to her handle, not ours).
 | Anjali's **Menu** has a snack marked **"Needs a change"** | Seeded on purpose. It is the one demo listing an admin has rejected, so the screen that shows a HomeKrafter *why* something is off the site is actually on screen somewhere. The reason under it is the admin's words, verbatim. |
 | The seller's mode switch in the header is an **icon with no label** | It reads "Switch to selling" on hover and to a screen reader. The labelled version was 147px wide and pushed the cart icon off the right of the screen. The drawer below 1190px still spells it out. |
 | Signing in as a HomeKrafter shows the **portal instantly, with a grey pill where the kitchen name goes** for a beat | By design as of 2026-08-11. The name arrives from its own request; the pill is the honest "still loading". What you must **never** see in that beat: the "Sign in as a HomeKrafter" wall (that was a bug — it told a signed-in cook their sign-in had failed), the word "undefined", or a *different* kitchen's name. Report any of the three. The Continue button also stays busy until the portal paints — a second click should be impossible. |
-| The header nav shows only **three links** | By design as of 2026-08-13. It was six, and the row (capped at 1092px by the page container) could not also fit a usable search box — the field rendered as a small circle you had to click open. The nav now carries the three catalogues; **Occasions, Meal plans, Corporate & bulk and Snacks on WhatsApp are the four tiles directly under the hero** on the home page, and all six are in the hamburger drawer below 1190px. The search should be a **full, typable box at rest** — if it is a circle again, or if it changes size when you click it, that is a regression worth reporting. |
+| The desktop tab strip has a **Coming soon** tab instead of The Salt Magic, Home Services and Download App | By design (2026-11-29). The client's 13 menu items don't fit one row; the three not-yet-open ones fold under one tab (hover for the list). The phone menu (☰) lists all 13. Anything wrapping onto a second line, or a sideways scroll, *is* a bug. |
 
 ---
 

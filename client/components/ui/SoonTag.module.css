@@ -1,0 +1,16 @@
+.tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
+  border: 1px solid var(--hk-gold-border);
+  border-radius: var(--hk-r-pill);
+  background: var(--hk-gold-tint);
+  color: var(--hk-gold-text-sm);
+  font-family: var(--hk-font-body);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  line-height: 1.4;
+  white-space: nowrap;
+  vertical-align: middle;
+}

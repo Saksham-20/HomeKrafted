@@ -65,6 +65,14 @@ export class UpdateSettingsDto {
   @Max(100000)
   freeDeliveryThreshold?: number;
 
+  /** Same-day express fee for a scheduled-delivery basket, ₹. 0 = express not offered. */
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(0)
+  @Max(1000)
+  expressDeliveryFee?: number;
+
   /** Off = homemade food is "coming soon": browsable, not buyable (`common/food-orders.ts`). */
   @IsOptional()
   @BooleanField()

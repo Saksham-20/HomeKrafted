@@ -53,11 +53,18 @@ export const ALL_SPECIALTIES: SellerSpecialty[] = [
   'home_decor',
   'personalised',
   'crafts',
+  // The Become a Home Entrepreneur tracks (2026-11-29): bouquets and event
+  // decor are made by hand, so they sit with craft.
+  'florist',
+  'event_decor',
   // Withdrawn module (M19), still accepted on the application endpoint —
   // see `CreateSellerApplicationDto`. Not offerable to a HomeKrafter
   // choosing new tags; see `isWithdrawnSpecialty`.
   'laundry',
   'cleaning',
+  // Home Services is "coming soon" (2026-11-29): a professional can apply
+  // and wait, exactly like the withdrawn pair, until the module opens.
+  'home_services',
 ];
 
 /** Specialties that describe food. Everything else is treated as craft. */
@@ -78,6 +85,7 @@ const FOOD_SPECIALTIES: ReadonlySet<SellerSpecialty> = new Set<SellerSpecialty>(
 const SERVICE_SPECIALTIES: ReadonlySet<SellerSpecialty> = new Set<SellerSpecialty>([
   'laundry',
   'cleaning',
+  'home_services',
 ]);
 
 /**

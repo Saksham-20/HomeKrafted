@@ -10,6 +10,8 @@ import { FOOTER_COLUMNS } from "@/lib/policies";
 export interface NavLink {
   label: string;
   href: string;
+  /** Announced, not open (2026-11-29) — drawn with a "Soon" tag, and grouped under the Coming soon tab on a desktop. */
+  soon?: boolean;
 }
 
 export interface FooterColumn {
@@ -66,25 +68,33 @@ export interface FooterColumn {
  * has. `MobileDrawer` drops the duplicates, because there both groups
  * are the same kind of list.
  */
-// Labels shortened to the client's seasonal mockup (2026-11-24): "Food",
-// "Gifts", "Meal Plans", "Bulk Orders". Shorter labels only free width.
+/**
+ * **2026-11-29: the client's thirteen-item menu.** Home, Winter Edit (added
+ * by `Header.tsx` while the season is dressed), Food, Gifting, Occasions,
+ * The Salt Magic, Home Services, Become a Home Entrepreneur, Corporate
+ * Gifting, Franchise, About Us, Contact Us, Download App — in the client's
+ * order, which the phone drawer keeps.
+ *
+ * Thirteen labels do not fit the 1352px strip (measured ~1,500px), so on a
+ * desktop the three `soon` items sit under one **Coming soon** tab — a
+ * plain link to `/coming-soon` with the three in its dropdown, the same
+ * shape as every other tab (M56); `Header.tsx` builds it. Meal Plans and Bulk Orders left the top
+ * row: meal plans live in the Food dropdown, bulk orders are Corporate
+ * Gifting.
+ */
 export const primaryNav: NavLink[] = [
+  { label: "Home", href: "/" },
   { label: "Food", href: "/shop" },
-  { label: "Gifts", href: "/gifts" },
-  // M35: this slot held "Gift Hampers" while /hamper listed exactly one
-  // product — a top-3 nav destination has to carry a catalogue worth the
-  // slot. Occasions is one (every occasion, every guide), and the label
-  // is narrower, so the search field's budget only gains. Hampers moved
-  // to the quick-entry strip; put them back here when the catalogue is
-  // deep enough to deserve it (~6+ live hampers).
+  { label: "Gifting", href: "/gifts" },
   { label: "Occasions", href: "/collections" },
-  // The three added on 2026-09-05 (owner). "Subscription Plans" and
-  // "Bulk & Party Orders" are the owner's words for `/meal-plans` and
-  // `/corporate`; `secondaryNav` keeps its own shorter labels for the
-  // quick-entry tiles, which have a blurb underneath to carry the rest.
-  { label: "Meal Plans", href: "/meal-plans" },
-  { label: "Bulk Orders", href: "/corporate" },
+  { label: "The Salt Magic", href: "/salt-magic", soon: true },
+  { label: "Home Services", href: "/home-services", soon: true },
+  { label: "Become a Home Entrepreneur", href: "/become-a-home-entrepreneur" },
+  { label: "Corporate Gifting", href: "/corporate" },
+  { label: "Franchise", href: "/franchise" },
   { label: "About Us", href: "/about" },
+  { label: "Contact Us", href: "/contact" },
+  { label: "Download App", href: "/app", soon: true },
 ];
 
 /**
@@ -197,9 +207,11 @@ export const footerNav: FooterColumn[] = [
     title: "About Homekrafted",
     links: [
       { label: "Our Story", href: "/about" },
-      { label: "Become a HomeKrafter", href: "/sell" },
+      { label: "Become a Home Entrepreneur", href: "/become-a-home-entrepreneur" },
       { label: "Corporate Gifting", href: "/corporate" },
+      { label: "Franchise", href: "/franchise" },
       { label: "Occasions & Guides", href: "/collections" },
+      { label: "Coming Soon", href: "/coming-soon" },
     ],
   },
 ];

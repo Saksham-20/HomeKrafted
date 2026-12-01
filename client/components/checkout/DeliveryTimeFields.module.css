@@ -1,0 +1,86 @@
+.root {
+  display: flex;
+  flex-direction: column;
+  gap: var(--hk-s3);
+}
+
+.speed {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--hk-s2);
+}
+
+@media (max-width: 560px) {
+  .speed {
+    grid-template-columns: 1fr;
+  }
+}
+
+.choice {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--hk-s2);
+  min-height: 44px;
+  padding: var(--hk-s3);
+  border: 1.5px solid var(--hk-border-2);
+  border-radius: var(--hk-r-md);
+  background: var(--hk-surface);
+  color: var(--hk-ink-2);
+  cursor: pointer;
+}
+
+.choice:focus-within {
+  outline: 2px solid var(--hk-focus-ring, var(--hk-pine));
+  outline-offset: 2px;
+}
+
+.choiceOn {
+  border-color: var(--hk-pine);
+  background: var(--hk-pine-tint);
+  color: var(--hk-pine);
+}
+
+/* Closed for today: still read, not chosen. A disabled radio cannot take focus. */
+.choiceClosed {
+  cursor: not-allowed;
+  background: var(--hk-surface-soft, var(--hk-surface));
+}
+
+.choiceBody {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.choiceTitle {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.choiceHint {
+  font-size: 13px;
+  color: var(--hk-muted);
+}
+
+.slotRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--hk-s2);
+}
+
+.slotLabel {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--hk-ink-2);
+}
+
+.slotError {
+  font-size: 13px;
+  color: var(--hk-terracotta-text);
+}
+
+.slots :global(button) {
+  min-height: 44px;
+  font-size: 14px;
+}

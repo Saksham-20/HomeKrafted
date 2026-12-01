@@ -61,10 +61,10 @@ import { skipLocationPrompt } from '../fixtures/location';
 const VIEWPORT = { width: 1280, height: 900 };
 
 /**
- * An inner route, not `/`: the home page's bar is its own row (since the
- * seasonal mockup, 2026-11-24: logo, five tabs, search and the icons, no
- * wallet chip), so the capacity arithmetic this file guards is the
- * inner-page header's. `/shop` renders the full row for every role.
+ * An inner route, not `/`: the home page's top row carries no wallet chip
+ * (since the seasonal mockup, 2026-11-24), so the capacity arithmetic this
+ * file guards is the inner-page header's. `/shop` renders the full row for
+ * every role. Since 2026-11-29 both put the tabs on the strip below.
  */
 const INNER_ROUTE = '/shop';
 
@@ -231,5 +231,40 @@ for (const role of ROLES) {
 
       await expect(page).toHaveURL(/\/search\?q=pickle$/);
     });
+  });
+}
+
+/**
+ * The tab strip (2026-11-29): the client's eleven tabs measured 1,230px at
+ * full size, so between the 1190px collapse and ~1,320px they only fit
+ * because `Header.module.css` steps the gap and label size down. A tab added
+ * without re-measuring shows up here as the strip running past its container
+ * — and an absolutely positioned dropdown under an overflowing strip is a
+ * menu cut off at the screen edge.
+ */
+for (const width of [1200, 1280]) {
+  test.describe(`the tab strip at ${width}px`, () => {
+    test.use({ viewport: { width, height: 900 }, storageState: { cookies: [], origins: [] } });
+
+    for (const route of ['/', INNER_ROUTE]) {
+      test(`fits on ${route}`, async ({ page }) => {
+        await skipLocationPrompt(page);
+        await page.goto(route);
+        const fit = await page.evaluate(() => {
+          const nav = document.querySelector('header nav[aria-label="Primary"]');
+          const inner = nav?.parentElement;
+          if (!nav || !inner) throw new Error('tab strip not found');
+          const padRight = parseFloat(getComputedStyle(inner).paddingRight);
+          return {
+            navRight: nav.getBoundingClientRect().right,
+            limit: inner.getBoundingClientRect().right - padRight,
+            scrollWidth: document.documentElement.scrollWidth,
+            clientWidth: document.documentElement.clientWidth,
+          };
+        });
+        expect(fit.navRight, 'the tab strip runs past its container').toBeLessThanOrEqual(fit.limit + 1);
+        expect(fit.scrollWidth, 'the page scrolls sideways').toBeLessThanOrEqual(fit.clientWidth);
+      });
+    }
   });
 }

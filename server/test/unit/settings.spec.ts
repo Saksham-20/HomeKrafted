@@ -73,6 +73,7 @@ describe('get', () => {
       'commissionPct',
       'defaultDeliveryRadiusKm',
       'deliveryFee',
+      'expressDeliveryFee',
       'foodOrdersOpen',
       'freeDeliveryThreshold',
       'menuLockTime',
@@ -232,6 +233,11 @@ describe('foodOrdersOpen (food "coming soon", 2026-09-15)', () => {
       { key: 'foodOrdersOpen', value: 'false' },
       { key: 'commissionPct', value: '20' },
     ]);
-    expect(await service.getPublic()).toEqual({ foodOrdersOpen: false, deliveryFee: 0, freeDeliveryThreshold: 999 });
+    expect(await service.getPublic()).toEqual({
+      foodOrdersOpen: false,
+      deliveryFee: 0,
+      freeDeliveryThreshold: 999,
+      expressDeliveryFee: 0,
+    });
   });
 });

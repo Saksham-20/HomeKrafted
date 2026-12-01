@@ -4,6 +4,8 @@ import { AtSign, Mail, MapPin, Phone } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import { ImageSlot } from "@/components/placeholder/ImageSlot";
 import { backedBy, type AboutContent } from "@/lib/data";
+import { Achievements } from "@/components/brand/Achievements";
+import { BRAND_MISSION, BRAND_VISION } from "@/lib/brand-story";
 import styles from "./AboutClient.module.css";
 
 export interface AboutClientProps {
@@ -47,6 +49,20 @@ export function AboutClient({ content }: AboutClientProps) {
         <span className={styles.missionEyebrow}>{content.missionHeading}</span>
         <p className={styles.missionText}>{content.mission}</p>
       </Card>
+
+      {/* The client's vision and achievements (2026-11-29) — the same
+          words and marks as the home page (`lib/brand-story.ts`). */}
+      <section className={styles.visionSection} aria-labelledby="about-vision">
+        <h2 id="about-vision" className={styles.h2}>
+          {BRAND_VISION.heading}
+        </h2>
+        <p className={styles.visionMission}>{BRAND_MISSION}.</p>
+        <p className={styles.body}>{BRAND_VISION.body}</p>
+      </section>
+
+      <section aria-labelledby="about-achievements">
+        <Achievements headingId="about-achievements" headingLevel="h2" />
+      </section>
 
       <section aria-labelledby="about-pillars">
         <h2 id="about-pillars" className={styles.h2}>

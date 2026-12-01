@@ -1184,3 +1184,40 @@ with a fee and a courier).
 
 Rules live in `server/src/common/delivery/isb-campus.ts`; CLAUDE.md has
 the reasoning.
+
+## Delivery slots, express and waitlists (2026-11-29)
+
+One migration, `20261129120000_occasion_slots_and_interest` — **unshipped;
+needs the owner's go-ahead and a backup in the turn it ships**, like every
+production migration. Every change is additive with a default, so the API
+built before it keeps working against the migrated database.
+
+- **`Category.scheduledDelivery Boolean @default(false)`** — an admin's
+  switch on a shelf (`ShelfEditor`, "Buyer picks a delivery slot"). A
+  listing on a flagged shelf, or on a child of one, makes checkout ask for a
+  delivery date and a time slot. A shelf flag, not a product flag: "cakes,
+  flowers and gift combos" is a property of the aisle, and a maker cannot
+  turn it off for one listing. `resolveCartLine` reads it from the primary
+  category and every `ProductCategory` placement (`ResolvedLine.scheduledDelivery`).
+- **`OrderShipment.deliverySlot String?`** — `morning`, `afternoon`,
+  `evening`, `night` or `express`. A string, not an enum, so a slot can be
+  added or retired in `common/delivery/slots.ts` without a migration; the
+  DTO is what refuses an unknown one. `null` on every shipment that was not
+  scheduled. Rides beside the existing `deliveryDate`.
+- **`Order.expressDelivery Boolean @default(false)`** — the buyer paid for
+  same-day. The fee itself is inside `shippingFee` (the platform's line, never
+  the maker's), so payouts and the commission split are untouched.
+- **`PlatformSetting expressDeliveryFee`** — a key in the existing table, not
+  a column; default 0, which is express off.
+- **`InterestSignup`** — `{ id, topic, name?, email?, phone?, city?, message?,
+  createdAt }`, indexed `(topic, createdAt)`. `topic` is the new enum
+  **`InterestTopic { app, salt_magic, home_services, franchise }`**. No
+  `userId`: a waitlist is for people who have no account yet, the same as
+  `CorporateInquiry`. One row per person per topic (the service dedupes on
+  email or phone; there is no unique index because either may be absent).
+- **`SellerSpecialty` gains `florist`, `event_decor`** (craft — listed under
+  the gifts group) **and `home_services`** (in `SERVICE_SPECIALTIES`, beside
+  the withdrawn laundry/cleaning values: an applicant can say it, nothing can
+  be listed under it until Home Services opens). `ALTER TYPE … ADD VALUE`
+  cannot be rolled back inside a transaction; leaving an unused enum value is
+  the rollback.

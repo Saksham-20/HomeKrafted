@@ -107,14 +107,38 @@ freshness and the Organization/WebSite JSON-LD (the FAQPage node went with
 the old page's visible questions). Words, pictures and doors live in
 `lib/season.ts`, which also switches the site-wide seasonal dress.
 
-- **Order, from the client's mockup:** hero (headline, two pill doors, a
-  photograph fading into the paper) → "What are you in the mood for?" (six
-  photographed doors) → the Winter Edit band (`#winter-edit`, which every
-  "Winter Edit" link lands on) → bestsellers (the site's `ProductGridCard`
-  in a white frame on a native scroll-snap row) → two promos → "Shop gifts
-  by recipient" (`/gifts?recipient=…`) + the meal-plans card → "The
-  Homekrafted app — coming soon" (`AppSoon`; store badges stay labels, not
-  links, until the apps are published — never in the footer, owner).
+- **Order (client's mockup, extended by the 2026-11-29 brief):** hero
+  (headline, two pill doors, a photograph fading into the paper) →
+  `WinterLaunch` ("The Winter Edit 2026", a countdown to the next of
+  `SEASON.launch.moments`) → `TrustStrip` (five promises) → "What are you
+  in the mood for?" (six photographed doors) → the Winter Edit band
+  (`#winter-edit`, which every "Winter Edit" link lands on) →
+  `OccasionsBand` (occasion doors + what a dated delivery includes) →
+  bestsellers (the site's `ProductGridCard` in a white frame on a native
+  scroll-snap row) → two promos → "Shop gifts by recipient"
+  (`/gifts?recipient=…`) + the meal-plans card → `MissionBand` (the
+  brand line, the vision, `Achievements`) → `ComingSoonPair` (The Salt
+  Magic, Home Services) → `EntrepreneurBand` (the six tracks) → "The
+  Homekrafted app — coming soon" (`AppSoon` with a waitlist form; store
+  badges stay labels, not links, until the apps are published — never in
+  the footer, owner).
+- **The words live in `lib/`, once:** `brand-story.ts` (mission, vision,
+  achievements, trust points), `coming-soon.ts`, `entrepreneur-tracks.ts`,
+  `season.ts#launch`. `/about`, `/franchise`, `/become-a-home-entrepreneur`
+  and the home page read the same entries, so a reworded claim changes
+  everywhere. **The achievements are the client's claims, unverified by
+  us** — "10,000+ orders" especially; DESIGN.md's "don't fabricate metrics"
+  means don't add one, and the backer marks keep their sentence.
+- **A promise that cannot be kept yet says so.** The trust strip's
+  "Scheduled deliveries" and the Occasions band's day/time/add-ons rows
+  read "opening soon" while `doorstepDeliveryOpen` is false (see
+  orders-and-money); express shows only when a fee is set. Every "Notify
+  me" (`NotifyForm`) says "you're on the list" only after the server
+  accepted it.
+- **The countdown reads the clock after mount** (the M12 #418 rule): the
+  server renders the target date, `<time>` formatted in `Asia/Kolkata`,
+  and the digits fill in on the client, `aria-hidden` so a screen reader
+  is not read a ticking number.
 - **No generated pictures.** The mockup's were; every picture here is
   logged Pexels stock or the owner's first-build catalogue photography. A
   door whose subject has no such photo gets a drawn line icon, never a
@@ -142,9 +166,23 @@ the old page's visible questions). Words, pictures and doors live in
   `MobileDrawer`). `next/image` serves **WebP only** since 2026-11-24:
   the 1-vCPU box encodes each size on first request, and AVIF took
   1.5–3.4 s for the home hero (`next.config.ts`).
-- **The home header is sticky, not fixed** — a translucent paper bar with
-  logo, five tabs, search and icons, and `DeliveryLine` under it; its edge
-  shadow appears once `#hk-hero-section` has scrolled under it.
+- **The home header is sticky, not fixed, and compact (2026-12-01)** — a
+  translucent paper bar: one row of logo, then `DeliveryLine`, a search
+  icon that opens into the field on focus (CSS `:focus-within`, the
+  magnifier is the input's label) and the icons at the right; the tab
+  strip under it. Below 1190px `DeliveryLine` keeps its own centred line.
+  Inner pages keep the always-open, typable field (`header-capacity.spec.ts`).
+  Its edge shadow appears once `#hk-hero-section` has scrolled under it.
+- **The menu is the client's 13 items (2026-11-29), `lib/data/site.ts#primaryNav`
+  plus the season's tab after Home.** The phone drawer lists all 13 in
+  order. The desktop strip folds the `soon: true` items (The Salt Magic,
+  Home Services, Download App) into one **Coming soon** tab, a real hub
+  page (`/coming-soon`) with a dropdown — 13 tabs do not fit 1352px. The
+  strip is ~1,230px at full size and steps down to 14px labels and a 16px
+  gap below 1340px (≈1,071px against ~1,088px of room at 1191px, where it
+  collapses); `e2e/tests/header-capacity.spec.ts` checks 1200 and 1280 on
+  `/` and `/shop`. **Re-measure before adding a tab** — there is no room
+  for another at 1191px.
 
 ## The previous landing page — "On the table" (2026-10-23; not rendered since 2026-11-24)
 

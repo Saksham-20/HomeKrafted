@@ -447,9 +447,14 @@ export type SellerSpecialty =
   | "home_decor"
   | "personalised"
   | "crafts"
+  // The Become a Home Entrepreneur tracks (2026-11-29).
+  | "florist"
+  | "event_decor"
   // Withdrawn module (M19). Kept so existing rows still render.
   | "laundry"
-  | "cleaning";
+  | "cleaning"
+  // Home Services is coming soon (2026-11-29): applicable, not yet pickable.
+  | "home_services";
 
 /** Human labels for `SellerSpecialty`, for chips and the apply form. */
 export const SPECIALTY_LABELS: Record<SellerSpecialty, string> = {
@@ -472,8 +477,11 @@ export const SPECIALTY_LABELS: Record<SellerSpecialty, string> = {
   // is no way to tell whether a given one pours candles or throws pots,
   // and a guess would print the wrong thing on a real storefront.
   crafts: "Other handmade",
+  florist: "Flowers & bouquets",
+  event_decor: "Event decor",
   laundry: "Laundry",
   cleaning: "Cleaning",
+  home_services: "Home services",
 };
 
 /**
@@ -500,9 +508,22 @@ export const SPECIALTY_GROUPS: { label: string; values: SellerSpecialty[] }[] = 
       "stationery",
       "home_decor",
       "personalised",
+      "florist",
+      "event_decor",
       "crafts",
     ],
   },
+];
+
+/**
+ * The apply form's groups (2026-11-29): the two above plus Home Services,
+ * which a professional may apply for while it is coming soon. Kept apart
+ * from `SPECIALTY_GROUPS` because a live HomeKrafter choosing tags must not
+ * be offered it — the server refuses it there (`isWithdrawnSpecialty`).
+ */
+export const APPLY_SPECIALTY_GROUPS: { label: string; values: SellerSpecialty[] }[] = [
+  ...SPECIALTY_GROUPS,
+  { label: "Home services — coming soon", values: ["home_services"] },
 ];
 
 /**

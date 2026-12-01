@@ -97,6 +97,12 @@ export interface ResolvedLine {
    * the pickup address (M36b): this payload is the buyer's.
    */
   maker?: { name: string; slug: string; location: string };
+  /**
+   * The listing sits on a shelf (or under a parent shelf) marked
+   * `Category.scheduledDelivery` — cakes, flowers, gift combos (2026-11-29).
+   * One such line makes the basket ask for a date and time slot.
+   */
+  scheduledDelivery: boolean;
 }
 
 const HAMPER_INCLUDE = {
@@ -110,6 +116,16 @@ const HAMPER_INCLUDE = {
   },
 } satisfies Prisma.HamperInclude;
 
+const SCHEDULED_SHELF = {
+  scheduledDelivery: true,
+  parent: { select: { scheduledDelivery: true } },
+} satisfies Prisma.CategorySelect;
+
+type ScheduledShelf = { scheduledDelivery: boolean; parent: { scheduledDelivery: boolean } | null };
+
+const onScheduledShelf = (shelf: ScheduledShelf): boolean =>
+  shelf.scheduledDelivery || Boolean(shelf.parent?.scheduledDelivery);
+
 const CART_PRODUCT_INCLUDE = {
   images: { orderBy: { sortOrder: 'asc' as const } },
   weightOptions: true,
@@ -117,6 +133,10 @@ const CART_PRODUCT_INCLUDE = {
   // line price is derived, so a cart preview and the order created
   // from it can never disagree about it either.
   vendor: { select: { discountPct: true, discountEndsAt: true, name: true, slug: true, location: true } },
+  // Primary shelf and every extra shelf (M58), each with its parent: a
+  // flag set on "Cakes" covers "Eggless cakes" under it.
+  category: { select: SCHEDULED_SHELF },
+  categories: { select: { category: { select: SCHEDULED_SHELF } } },
 } satisfies Prisma.ProductInclude;
 
 type LoadedProduct = Prisma.ProductGetPayload<{ include: typeof CART_PRODUCT_INCLUDE }>;
@@ -210,6 +230,8 @@ function resolveLine(
       isHamper: true,
       kind: 'craft',
       dietary: [],
+      // A legacy assembled box is posted, not delivered on a named day.
+      scheduledDelivery: false,
       ...(hamper.items[0]
         ? {
             maker: {
@@ -276,5 +298,7 @@ function resolveLine(
     kind: product.kind === 'food' ? 'food' : 'craft',
     dietary: dietaryTagsToFrontend(product.dietary),
     maker: { name: product.vendor.name, slug: product.vendor.slug, location: product.vendor.location },
+    scheduledDelivery:
+      onScheduledShelf(product.category) || product.categories.some((link) => onScheduledShelf(link.category)),
   };
 }

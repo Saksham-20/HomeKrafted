@@ -30,6 +30,13 @@
   padding-block: 32px 28px;
 }
 
+/* Lifts the snowy top edge off the paper (SnowCap.module.css). */
+.seasonal {
+  /* Its own stretch of the shared snow drawing (SnowCap). */
+  --snow-shift: -90px;
+  box-shadow: var(--snow-shadow);
+}
+
 .seasonal .top {
   padding-top: 44px;
 }

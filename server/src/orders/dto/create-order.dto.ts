@@ -11,6 +11,7 @@ import {
 } from 'class-validator';
 import { BooleanField } from '../../common/decorators/boolean-field.decorator';
 import { CAMPUS_DROP_MAX_LENGTH } from '../../common/delivery/isb-campus';
+import { DELIVERY_SLOTS } from '../../common/delivery/slots';
 
 export class OrderShipmentInputDto {
   @IsString()
@@ -20,6 +21,15 @@ export class OrderShipmentInputDto {
   @IsOptional()
   @IsISO8601()
   deliveryDate?: string;
+
+  /**
+   * A time slot (2026-11-29) — only for a scheduled-delivery basket (cakes,
+   * flowers, gift combos), and then `deliveryDate` is required and must
+   * fall from tomorrow to a week ahead, IST (`common/delivery/slots.ts`).
+   */
+  @IsOptional()
+  @IsIn(DELIVERY_SLOTS.map((slot) => slot.id))
+  deliverySlot?: string;
 }
 
 /**
@@ -82,6 +92,16 @@ export class CreateOrderDto {
 
   @IsIn(['wallet', 'razorpay', 'cod'])
   paymentMethod!: 'wallet' | 'razorpay' | 'cod';
+
+  /**
+   * Same-day express (2026-11-29) for a scheduled-delivery basket. The
+   * server sets today's date and the `express` slot on every shipment and
+   * adds `expressDeliveryFee` to the delivery fee; refused when express is
+   * off (fee 0) or past the 5 PM IST cutoff.
+   */
+  @IsOptional()
+  @BooleanField()
+  express?: boolean;
 
   /**
    * How it reaches the buyer (2026-09-17). Optional, and absent means

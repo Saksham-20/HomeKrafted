@@ -71,6 +71,13 @@ const F = {
 const ROUTES = [
   ['/', 'anon'],
   ['/about', 'anon'],
+  // The client's 2026-11-29 pages.
+  ['/become-a-home-entrepreneur', 'anon'],
+  ['/franchise', 'anon'],
+  ['/coming-soon', 'anon'],
+  ['/salt-magic', 'anon'],
+  ['/home-services', 'anon'],
+  ['/app', 'anon'],
   ['/shop', 'anon'],
   ['/gifts', 'anon'],
   ['/hamper', 'anon'],
@@ -175,6 +182,7 @@ const ROUTES = [
   ['/admin/collections/occasions', 'admin'],
   ['/admin/collections/promo', 'admin'],
   ['/admin/corporate', 'admin'],
+  ['/admin/waitlist', 'admin'],
   [`/admin/corporate/${F.inquiry}`, 'admin'],
   ['/admin/analytics', 'admin'],
   ['/admin/audit', 'admin'],

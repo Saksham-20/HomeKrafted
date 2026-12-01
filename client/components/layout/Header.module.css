@@ -78,62 +78,147 @@
   }
 }
 
+/* Compact (2026-12-01, client): one row of logo, place, search and
+   icons over a slimmer tab strip — about 50px less chrome above the hero
+   than the three lines it replaced. */
 .landing .row {
-  padding-block: 10px 6px;
-  min-height: 64px;
-}
-
-.landing .brandCluster {
-  display: flex;
-  align-items: center;
-  flex-shrink: 0;
-  gap: clamp(20px, 2.5vw, 36px);
+  gap: 8px;
+  padding-block: 8px 4px;
+  min-height: 56px;
 }
 
 .landing .logoMark {
-  height: clamp(34px, 3.2vw, 44px);
+  height: clamp(32px, 2.8vw, 40px);
 }
 
-.landing .nav {
-  gap: clamp(16px, 2vw, 28px);
+.landing .navBar .navLink {
+  min-height: 38px;
 }
 
+/* The home bar's label colour on the tab strip; size and spacing are the
+   strip's own (`.navBar .navLink`), the same on every page. */
 .landing .navLink {
   color: var(--hk-pine-deep);
-  font-size: 14.5px;
-  font-weight: 600;
-  letter-spacing: 0;
 }
 
 .landing .navLink:hover {
   color: var(--hk-pine);
 }
 
+/* The search is a round icon that opens into the field (2026-12-01,
+   client). CSS only: the magnifier is the input's `<label>`, so a click
+   puts the caret in the field, and `:focus-within` is what opens it — a
+   keyboard Tab opens it the same way, Escape (SearchForm) closes it, and
+   it stays open while it holds a query. The input is never removed, only
+   narrowed, so it stays reachable and named throughout. */
 .landing .searchSlot {
-  max-width: 320px;
-  margin-inline: auto var(--hk-s4);
+  flex: none;
+  min-width: 0;
+  max-width: none;
+  margin: 0;
+}
+
+.landing .searchPill {
+  width: 38px;
+  min-width: 0;
+  min-height: 38px;
+  gap: 0;
+  padding: 0 10px;
+  border-color: transparent;
+  background: transparent;
+  border-radius: var(--hk-r-pill);
+  overflow: hidden;
+  transition:
+    width 260ms var(--hp-ease, cubic-bezier(0.2, 0.8, 0.2, 1)),
+    padding 260ms var(--hp-ease, cubic-bezier(0.2, 0.8, 0.2, 1)),
+    border-color var(--hk-dur) var(--hk-ease),
+    background-color var(--hk-dur) var(--hk-ease),
+    box-shadow var(--hk-dur) var(--hk-ease);
+}
+
+.landing .searchPill svg {
+  width: 21px;
+  height: 21px;
+  color: var(--hk-pine-deep);
+}
+
+.landing .searchPill input {
+  width: 0;
+  min-width: 0;
+  flex: 1 1 0;
+  font-size: 14px;
+  opacity: 0;
+  transition: opacity 160ms ease;
+}
+
+.landing .searchPill:hover {
+  border-color: transparent;
+  background: rgb(27 51 39 / 0.06);
+}
+
+.landing .searchPill:focus-within,
+.landing .searchPill:has(input:not(:placeholder-shown)) {
+  width: 280px;
+  gap: var(--hk-s2);
+  padding: 0 12px;
+  border-color: var(--hk-pine);
+  background: var(--hk-surface);
+}
+
+.landing .searchPill:focus-within input,
+.landing .searchPill:has(input:not(:placeholder-shown)) input {
+  opacity: 1;
+  transition-delay: 80ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .landing .searchPill,
+  .landing .searchPill input {
+    transition: none;
+  }
 }
 
 .landing .actions {
+  margin-left: 0;
+}
+
+/* The place, the search and the icons are one run at the right. */
+.deliveryInline {
+  display: flex;
   margin-left: auto;
+}
+
+.deliveryInline > button {
+  min-height: 38px;
 }
 
 .landing .utilityIcon {
   color: var(--hk-pine-deep);
 }
 
-/* The mockup's second line: where the shopper is being delivered to. */
+/* Where the shopper is being delivered to, on its own line where the
+   row has no room for it (≤1190px); above that it is `.deliveryInline`. */
 .deliveryRow {
-  display: flex;
+  display: none;
   justify-content: center;
   padding-bottom: 8px;
 }
 
-@media (max-width: 900px) {
-  .landing .nav {
+@media (max-width: 1190px) {
+  .deliveryInline {
     display: none;
   }
 
+  .deliveryRow {
+    display: flex;
+  }
+
+  .landing .actions {
+    margin-left: auto;
+  }
+}
+
+@media (max-width: 900px) {
   .landing .row {
     min-height: 54px;
     padding-block: 8px 4px;
@@ -304,6 +389,24 @@
 .navBar .navLink {
   min-height: 44px;
   font-size: 15px;
+  /* Untracked on every page since 2026-11-29, as the home bar always was:
+     0.04em across eleven labels cost ~65px the strip does not have. */
+  letter-spacing: 0;
+}
+
+/* The client's eleven tabs (2026-11-29) measure 1,230px at 24px gaps and
+   15px labels, which only fits from ~1,320px. Between the 1190px collapse
+   and 1340px they step down to 16px gaps and 14px labels: 1,071px against
+   the 1,088px a 1191px window leaves (measured with the food "Coming soon"
+   tag showing, the widest case). Re-measure before adding a tab. */
+@media (max-width: 1340px) {
+  .navBar .nav {
+    gap: var(--hk-s4);
+  }
+
+  .navBar .navLink {
+    font-size: 14px;
+  }
 }
 
 /* ---- Primary nav (desktop) ---- */
@@ -652,4 +755,10 @@
   margin-left: 6px;
   font-size: 10px;
   padding: 1px 6px;
+}
+
+/* "Soon" beside The Salt Magic, Home Services and Download App in the
+   Coming soon tab's panel (2026-11-29). */
+.navMenuSoon {
+  margin-left: 8px;
 }

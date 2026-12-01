@@ -16,17 +16,22 @@ import { useWallet } from "@/lib/wallet/WalletContext";
 import { useWishlist } from "@/lib/wishlist/WishlistContext";
 import { MobileDrawer } from "./MobileDrawer";
 import { FoodComingSoonTag } from "@/components/food/FoodComingSoonBanner";
+import { SoonTag } from "@/components/ui/SoonTag";
 import styles from "./Header.module.css";
 
 /** One row of a tab's dropdown panel (M56). */
 export interface NavMenuLink {
   href: string;
   label: string;
+  /** Not open yet — drawn with a "Soon" tag (2026-11-29). */
+  soon?: boolean;
 }
 
 export interface HeaderClientProps {
-  /** The catalogue destinations — the only ones the desktop row renders (M34). */
+  /** The desktop tab strip — the client's menu with its `soon` items folded under "Coming soon" (2026-11-29). */
   navItems: NavLink[];
+  /** The phone drawer's list: every item, in the client's order, `soon` ones tagged. */
+  drawerItems: NavLink[];
   /** The non-catalogue ways in; drawer-only up here, since the desktop row has no width for them. See `secondaryNav` in `lib/data/site.ts`. */
   secondaryItems: NavLink[];
   /** Dropdown rows per tab, keyed by the tab's href — built server-side in `Header.tsx` from the live category/occasion tables. */
@@ -53,11 +58,7 @@ export interface HeaderClientProps {
  * itself) and offers the reverse switch back to their dashboard — see
  * `SellerShell`'s matching "Switch to shopping" for the other direction.
  */
-/** The home page's tabs, as the client's mockup draws them: the two
- *  catalogues, the season, meal plans and bulk orders. */
-const LANDING_TABS = new Set(["/shop", "/gifts", SEASON.nav.href, "/meal-plans", "/corporate"]);
-
-export function HeaderClient({ navItems, secondaryItems, navMenus }: HeaderClientProps) {
+export function HeaderClient({ navItems, drawerItems, secondaryItems, navMenus }: HeaderClientProps) {
   const router = useRouter();
   const pathname = usePathname();
   /**
@@ -176,6 +177,7 @@ export function HeaderClient({ navItems, secondaryItems, navMenus }: HeaderClien
                       className={styles.navMenuLink}
                     >
                       {link.label}
+                      {link.soon && <SoonTag className={styles.navMenuSoon} />}
                     </Link>
                   ))}
                 </div>
@@ -184,39 +186,6 @@ export function HeaderClient({ navItems, secondaryItems, navMenus }: HeaderClien
           </div>
         );
       })}
-    </nav>
-  );
-
-  const landingNav = (
-    <nav className={styles.nav} aria-label="Primary">
-      {navItems
-        .filter((item) => LANDING_TABS.has(item.href))
-        .map((item) => {
-          const menu = navMenus?.[item.href];
-          return (
-            <div key={item.href + item.label} className={styles.navItem}>
-              <Link href={item.href} className={styles.navLink}>
-                {item.label}
-                {item.href === "/shop" && <FoodComingSoonTag className={styles.navSoonTag} />}
-              </Link>
-              {menu && menu.length > 0 && (
-                <div className={styles.navMenu}>
-                  <div className={styles.navMenuPanel}>
-                    {menu.map((link) => (
-                      <Link
-                        key={link.href + link.label}
-                        href={link.href}
-                        className={styles.navMenuLink}
-                      >
-                        {link.label}
-                      </Link>
-                    ))}
-                  </div>
-                </div>
-              )}
-            </div>
-          );
-        })}
     </nav>
   );
 
@@ -229,18 +198,9 @@ export function HeaderClient({ navItems, secondaryItems, navMenus }: HeaderClien
       data-revealed={onLanding ? String(revealed) : undefined}
     >
       <div className={clsx("container", "container-wide", styles.row)}>
-        {onLanding ? (
-          <div className={styles.brandCluster}>
-            <Link href="/" className={styles.logo} aria-label="Homekrafted — home">
-              <img src="/images/site/logo.svg" alt="Homekrafted" className={styles.logoMark} />
-            </Link>
-            {landingNav}
-          </div>
-        ) : (
-          <Link href="/" className={styles.logo} aria-label="Homekrafted — home">
-            <img src="/images/site/logo.svg" alt="Homekrafted" className={styles.logoMark} />
-          </Link>
-        )}
+        <Link href="/" className={styles.logo} aria-label="Homekrafted — home">
+          <img src="/images/site/logo.svg" alt="Homekrafted" className={styles.logoMark} />
+        </Link>
 
         {/* Was a `<Link href="/shop">` dressed as a search box — a dead
             affordance, since nothing in the app could search. Real form
@@ -257,6 +217,16 @@ export function HeaderClient({ navItems, secondaryItems, navMenus }: HeaderClien
 
             On `/` too since the client's seasonal mockup (2026-11-24),
             which draws the field in the bar beside the tabs. */}
+        {/* Home, desktop (2026-12-01, client): where we deliver sits in the
+            right-hand run beside the search and the icons, instead of on a
+            line of its own — one row shorter. Below 1190px it keeps its
+            own line (`.deliveryRow`), where the row has no room. */}
+        {onLanding && (
+          <div className={styles.deliveryInline}>
+            <DeliveryLine />
+          </div>
+        )}
+
         <div className={styles.searchSlot}>
           <SearchForm className={styles.searchPill} />
         </div>
@@ -376,16 +346,17 @@ export function HeaderClient({ navItems, secondaryItems, navMenus }: HeaderClien
         It is hidden at the same 1190px the tabs always were — below that
         the drawer is the navigation, and it now carries all six.
       */}
-      {!onLanding && (
-        <div className={styles.navBar}>
-          <div className={clsx("container", "container-wide", styles.navBarInner)}>{nav}</div>
-        </div>
-      )}
+      {/* On `/` too since 2026-11-29: the client's eleven tabs do not fit
+          beside the search field in one row, so the home bar keeps the
+          strip as its second row like every other page. */}
+      <div className={styles.navBar}>
+        <div className={clsx("container", "container-wide", styles.navBarInner)}>{nav}</div>
+      </div>
 
       <MobileDrawer
         open={drawerOpen}
         onClose={() => setDrawerOpen(false)}
-        navItems={navItems}
+        navItems={drawerItems}
         secondaryItems={secondaryItems}
         walletBalance={walletKnown ? walletBalance : undefined}
         onSwitchToSelling={isSeller ? handleSwitchToSelling : undefined}

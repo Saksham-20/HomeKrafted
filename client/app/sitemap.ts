@@ -36,6 +36,13 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: absoluteUrl("/about"), lastModified: now, changeFrequency: "monthly", priority: 0.6 },
     { url: absoluteUrl("/sell"), lastModified: now, changeFrequency: "monthly", priority: 0.7 },
     { url: absoluteUrl("/corporate"), lastModified: now, changeFrequency: "monthly", priority: 0.6 },
+    // The client's 2026-11-29 pages.
+    { url: absoluteUrl("/become-a-home-entrepreneur"), lastModified: now, changeFrequency: "monthly", priority: 0.7 },
+    { url: absoluteUrl("/franchise"), lastModified: now, changeFrequency: "monthly", priority: 0.5 },
+    { url: absoluteUrl("/coming-soon"), lastModified: now, changeFrequency: "monthly", priority: 0.4 },
+    { url: absoluteUrl("/salt-magic"), lastModified: now, changeFrequency: "monthly", priority: 0.4 },
+    { url: absoluteUrl("/home-services"), lastModified: now, changeFrequency: "monthly", priority: 0.4 },
+    { url: absoluteUrl("/app"), lastModified: now, changeFrequency: "monthly", priority: 0.4 },
     { url: absoluteUrl("/app-promo"), lastModified: now, changeFrequency: "monthly", priority: 0.5 },
     { url: absoluteUrl("/support"), lastModified: now, changeFrequency: "monthly", priority: 0.4 },
     // Policy pages (M18; the client's sixteen documents since 2026-09-21,

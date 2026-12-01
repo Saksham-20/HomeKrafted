@@ -22,6 +22,7 @@ import {
   apiErrorMessage,
 } from "@/lib/api";
 import { formatCurrency, formatDate } from "@/lib/format";
+import { orderDeliveryWhen } from "@/lib/delivery-slots";
 import type { Address, OrderStatus, SellerOrder } from "@/lib/types";
 import { paymentMethodLabel } from "@/lib/orders/payment-method";
 import styles from "./MakerOrderDetailClient.module.css";
@@ -219,6 +220,13 @@ export function MakerOrderDetailClient({ orderId }: MakerOrderDetailClientProps)
               <span className={styles.metaLabel}>Payment</span>
               <span>{paymentMethodLabel(order.paymentMethod)}</span>
             </div>
+            {/* 2026-11-29 — the buyer named a day and time (cakes, flowers, combos). */}
+            {orderDeliveryWhen(order) && (
+              <div className={styles.metaRow}>
+                <span className={styles.metaLabel}>Deliver</span>
+                <span>{orderDeliveryWhen(order)}</span>
+              </div>
+            )}
             {/* 2026-09-17 — the kitchen's part ends at "packed" either
                 way, but without this the screen implies a courier will
                 collect. For a campus order Homekrafted collects it. */}

@@ -458,3 +458,21 @@ a.contactRow:hover {
   text-align: center;
   line-height: 1.4;
 }
+
+/* 2026-11-29 — the vision, set as a statement under the mission card. */
+.visionSection {
+  display: flex;
+  flex-direction: column;
+  gap: var(--hk-s3);
+  max-width: 760px;
+}
+
+.visionMission {
+  margin: 0;
+  font-family: var(--hk-font-display);
+  font-weight: 600;
+  font-size: clamp(24px, 2.6vw, 34px);
+  line-height: 1.15;
+  letter-spacing: -0.018em;
+  color: var(--hk-pine);
+}

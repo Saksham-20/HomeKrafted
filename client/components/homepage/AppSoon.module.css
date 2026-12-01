@@ -99,3 +99,7 @@
     grid-column: 1;
   }
 }
+
+.notify {
+  margin-top: 6px;
+}

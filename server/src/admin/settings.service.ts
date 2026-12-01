@@ -99,6 +99,14 @@ export interface PlatformSettings {
   deliveryFee: number;
   /** Orders at or above this subtotal deliver free, ₹. 0 = no free-delivery offer. */
   freeDeliveryThreshold: number;
+  /**
+   * Same-day express for a scheduled-delivery basket (cakes, flowers,
+   * combos — 2026-11-29), ₹, added to the order's delivery fee and never
+   * waived by `freeDeliveryThreshold`. **0 = express is not offered**, and
+   * 0 is the default: it is a promise that a maker bakes and carries it
+   * today, so it is switched on once makers can keep it.
+   */
+  expressDeliveryFee: number;
 }
 
 /**
@@ -111,7 +119,7 @@ export interface PlatformSettings {
  * until it is named here, which is the direction that fails safe when
  * someone adds one and forgets this file.
  */
-export const PUBLIC_SETTING_KEYS = ['foodOrdersOpen', 'deliveryFee', 'freeDeliveryThreshold'] as const satisfies readonly (keyof PlatformSettings)[];
+export const PUBLIC_SETTING_KEYS = ['foodOrdersOpen', 'deliveryFee', 'freeDeliveryThreshold', 'expressDeliveryFee'] as const satisfies readonly (keyof PlatformSettings)[];
 
 export type PublicPlatformSettings = Pick<
   PlatformSettings,
@@ -129,6 +137,7 @@ export const DEFAULT_SETTINGS: PlatformSettings = {
   foodOrdersOpen: true,
   deliveryFee: 0,
   freeDeliveryThreshold: 999,
+  expressDeliveryFee: 0,
 };
 
 @Injectable()
@@ -228,6 +237,7 @@ export class AdminSettingsService {
       foodOrdersOpen: byKey.get('foodOrdersOpen') !== 'false',
       deliveryFee: numberOr(byKey.get('deliveryFee'), DEFAULT_SETTINGS.deliveryFee),
       freeDeliveryThreshold: numberOr(byKey.get('freeDeliveryThreshold'), DEFAULT_SETTINGS.freeDeliveryThreshold),
+      expressDeliveryFee: numberOr(byKey.get('expressDeliveryFee'), DEFAULT_SETTINGS.expressDeliveryFee),
     };
   }
 
@@ -265,8 +275,8 @@ export class AdminSettingsService {
    * keeps holding when the next one is added.
    */
   async getPublic(): Promise<PublicPlatformSettings> {
-    const { foodOrdersOpen, deliveryFee, freeDeliveryThreshold } = await this.get();
-    return { foodOrdersOpen, deliveryFee, freeDeliveryThreshold };
+    const { foodOrdersOpen, deliveryFee, freeDeliveryThreshold, expressDeliveryFee } = await this.get();
+    return { foodOrdersOpen, deliveryFee, freeDeliveryThreshold, expressDeliveryFee };
   }
 
   async update(adminUserId: string, patch: Partial<PlatformSettings>): Promise<PlatformSettings> {
@@ -294,6 +304,11 @@ export class AdminSettingsService {
     if (patch.deliveryFee !== undefined) {
       if (!Number.isFinite(patch.deliveryFee) || patch.deliveryFee < 0 || patch.deliveryFee > 1000) {
         throw new BadRequestException('Delivery fee must be between ₹0 and ₹1,000');
+      }
+    }
+    if (patch.expressDeliveryFee !== undefined) {
+      if (!Number.isFinite(patch.expressDeliveryFee) || patch.expressDeliveryFee < 0 || patch.expressDeliveryFee > 1000) {
+        throw new BadRequestException('Express delivery fee must be between ₹0 and ₹1,000 (0 turns express off)');
       }
     }
     if (patch.freeDeliveryThreshold !== undefined) {

@@ -254,9 +254,41 @@ that works end to end today without a carrier account.
   screen. **It is the web's gate only:** `POST /orders` still takes a
   standard order and the native app has no ISB option, so refuse it
   server-side (the `foodOrdersOpen` shape) only once both offer ISB.
-  **Known gap:** step 3's gift wrap and message card travel only with
-  "Send as a gift" (`giftWrap: isGift ? …` and `gift` in
-  `handlePlaceOrder`), so on an ISB order they are shown and not saved.
+  **Step 3's gift wrap and message card are saved on every destination**
+  (2026-11-29; until then they travelled only with "Send as a gift", so an
+  ISB order showed them and dropped them). Without a recipient the message
+  goes as `gift: { message, hidePrice: false }` — the M50 "message card on
+  an order you keep" shape — and the confirmation says a card is included,
+  never "sent as a gift to …".
+
+## Delivery slots and express (2026-11-29) — cakes, flowers, gift combos
+
+- **A shelf decides, not a listing.** `Category.scheduledDelivery` (admin,
+  `ShelfEditor`) flags a shelf and every child under it; a basket holding
+  any line from one is a *scheduled* basket (`ResolvedLine.scheduledDelivery`,
+  `CartLineInfo.scheduledDelivery`). Checkout then asks for a day (tomorrow
+  to +7, IST) and one of four slots — `DeliveryTimeFields` — in place of the
+  per-address date pickers, and offers the add-ons row (`OccasionAddOns`:
+  the same maker's listings in the admin's `add-ons` collection — one
+  basket, one maker still holds). No slot preselected; placing without one
+  is refused on the page, with a sentence.
+- **The server is the authority** (`server/src/common/delivery/slots.ts#planDelivery`);
+  `client/lib/delivery-slots.ts` is its mirror — **keep the two in step**,
+  a slot only the client offers is a checkout that fails for no visible
+  reason. Never on `isb-campus` (the round is ours, not a slot). A scheduled
+  basket sent without a slot is accepted for the installed native build.
+- **Express is the platform's charge, inside `shippingFee`** — never the
+  maker's money, so the commission split and payouts are untouched.
+  `PlatformSettings.expressDeliveryFee`, default **0 = off**; charged once
+  per order whatever the address count; closes at 17:00 IST on the server's
+  clock (the page reads the buyer's clock after mount, for the label only).
+- **Dormant on production today, on purpose.** The gift layout offers only
+  ISB (above) and food is closed, so no buyer can reach a slot.
+  `doorstepDeliveryOpen(foodOrdersOpen)` in `lib/checkout/destinations.ts`
+  is the one test: the home page's Occasions band and trust strip say
+  "opening soon" while it is false. Opening "Deliver to me"/"Send as a
+  gift", or food, turns slots on with no further change; express also needs
+  the fee set.
 
 ## A dashboard figure is not a row count (2026-09-17)
 

@@ -35,7 +35,11 @@ export function mapOrder(order: OrderWithRelations) {
     shipments: order.shipments.map((s) => ({
       addressId: s.addressId,
       deliveryDate: s.deliveryDate ? s.deliveryDate.toISOString() : undefined,
+        // 2026-11-29 — a `DELIVERY_SLOTS` id or `express`; absent = no time asked.
+        deliverySlot: s.deliverySlot ?? undefined,
     })),
+    // 2026-11-29 — same-day express; its fee is already inside the delivery fee.
+    expressDelivery: order.expressDelivery,
     gift: order.giftIsGift
       ? {
           isGift: true,

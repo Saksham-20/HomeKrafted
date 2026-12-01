@@ -1,5 +1,119 @@
 # Changelog
 
+## 2026-12-01 — Home page polish: softer snow, frosted icons, even achievements
+
+- **Snow** (`SnowCap`): one 600px tile of uneven 28px drifts drawn as
+  smooth cubics (was a 160px tile of even scallops that read as a
+  pattern), a breath of blur and a haze fading below it; each host starts
+  at its own `--snow-shift` so the hero, Winter Edit band, meal-plans card
+  and footer no longer match. Snow on top edges only — the hero's sill is
+  gone (client).
+- **Winter icons** (`components/season/FrostBadge.module.css`): the trust
+  strip, recipient and coming-soon badges keep their pine line icons on a
+  frosted ice disc with a snow cap, while `SEASON.theme === "winter"`.
+- **Achievements**: every card has the same top row (stat, mark or a line
+  icon for the two with no mark) and reads from the top; card shadow like
+  the page's other cards. Backer marks untouched, sentences kept.
+- Occasion taglines wrap to two lines instead of an ellipsis; coming-soon
+  cards lose the dashed "unfinished" border; entrepreneur tracks get the
+  page's press feedback.
+- **Hero** fits one screen, Windows laptops included: the pane takes the
+  viewport's remaining height (`100svh − 142px`, 400–700px). The sentence is
+  lettered straight on the glass (no panel): cream Fraunces in the top-left
+  over a soft dark corner fade, door titles a step under it (38px). Gifts
+  moved to the left half (seam rests at 58%); the sentence scales down when
+  food opens so it never crosses the seam. A snowflake disc sits on the
+  middle of the mullion, placed from `--hp-seam`, so it rides the spring.
+- **Home header compact** (~150px → 96px): "Delivering to …" moved into the
+  top row beside a search icon that opens into the field on focus and the
+  icons; slimmer logo and tabs. Home page only; inner pages keep the open
+  field. The hero takes the space back (`100svh − 142px`).
+
+## 2026-11-29 — Winter Edit launch, the client's menu, Home Entrepreneur onboarding, delivery slots
+
+The client's ten-point brief. **Not deployed; the migration needs the owner's
+go-ahead and a backup.**
+
+- **Home page.** `WinterLaunch` ("The Winter Edit 2026", a countdown to the
+  next of Christmas / New Year / Lohri, ticking only after mount, the
+  target date server-rendered in IST), `TrustStrip` (five promises),
+  `OccasionsBand` (occasion doors + what a dated delivery includes),
+  `MissionBand` ("Building India's largest home entrepreneur ecosystem",
+  the 100,000+ vision, `Achievements` — backer marks untouched),
+  `ComingSoonPair` (The Salt Magic, Home Services), `EntrepreneurBand`, and
+  a waitlist form on `AppSoon`. The words live once in `lib/brand-story.ts`,
+  `lib/coming-soon.ts`, `lib/entrepreneur-tracks.ts`, `SEASON.launch`.
+- **Menu.** `primaryNav` is the client's list; the season's tab follows
+  Home. The drawer shows all 13; the desktop strip folds the three
+  `soon` items into a **Coming soon** tab (`/coming-soon` + dropdown) and
+  steps down to 14px/16px gaps below 1340px. The landing bar's own five
+  tabs are gone — `/` uses the site's strip. Footer "About" column updated.
+- **Pages.** `/become-a-home-entrepreneur` (six tracks → `/sell?track=`,
+  which pre-ticks the track's specialties), `/franchise`, `/coming-soon`,
+  `/salt-magic`, `/home-services`, `/app`; `/corporate` retitled
+  "Corporate & Bulk Orders" with use cases and quote steps; `/about` gains
+  the vision and achievements. New specialties `florist`, `event_decor`,
+  `home_services`.
+- **Waitlists.** `InterestSignup` + `POST /interest-signups` (public,
+  5/60s, deduped per email/phone per topic) and `GET /admin/interest-signups`;
+  **Admin → Waitlists**. One `NotifyForm` for every "tell me when".
+- **Delivery slots (occasions).** `Category.scheduledDelivery` (shelf
+  switch in `ShelfEditor`) → `ResolvedLine.scheduledDelivery` → checkout asks
+  for a day (tomorrow–+7 IST) and one of four slots, or **Express — today
+  by 9 PM** (`PlatformSettings.expressDeliveryFee`, default 0 = off, until
+  17:00 IST, once per order inside `shippingFee`). `planDelivery`
+  (`server/src/common/delivery/slots.ts`, mirrored in
+  `client/lib/delivery-slots.ts`) is the authority; `OrderShipment.deliverySlot`,
+  `Order.expressDelivery`. Add-ons row from the admin's `add-ons`
+  collection (same maker). Buyer, maker and admin order screens show the
+  slot. **Dormant on production**: gift destinations are ISB-only and food
+  is closed, so `doorstepDeliveryOpen` is false and the home page says
+  "opening soon".
+- **Fixed on the way:** gift wrap and the message card were shown and
+  dropped on ISB orders; they are saved on every destination now.
+- Migration `20261129120000_occasion_slots_and_interest` (additive).
+  Tests: `delivery-slots.spec.ts` ×2, `interest-signup.spec.ts`,
+  `occasion-slots.e2e-spec.ts`, `countdown.spec.ts`, `destinations.spec.ts`,
+  header-capacity tab-strip checks at 1200/1280.
+
+## 2026-11-28 — The food/gifts split is the hero again, dressed as a winter window
+
+The diagonal food/gifts split from before the seasonal mockup is back as
+the home page's hero (`components/homepage/SplitHero.tsx`, replacing
+`SeasonHero`), under the season's sentence, and weighted toward gifts: the
+seam rests at 42% so the gift half is wider, lit, and carries the only
+filled action; on a phone gifts come first and taller. Food is not yet
+buyable, so its half rests frosted over and cold-blue and thaws when you
+lean toward it (or tab to it); the half you leave freezes. Winter is the
+whole pane: snow on the top frame and the sill (the shared `SnowCap`
+drawing, once each way up), a white mullion down the diagonal, SVG
+hoarfrost in the upper corners, lamp light in the open half, snow falling
+over the photographs and fading before the words, the global "Pause snow"
+switch top-right. The rotated "01/02" rail and the eyebrow pills of the
+old split did not come back. `SEASON.hero` keeps only its title and body
+(gifts named first); the old hero photograph and buttons are gone.
+
+**Refined the same day (apple-design pass).** The seam now rides a
+critically damped spring (`lib/spring.ts`, Apple's response/damping, unit
+tested) written straight to `--hp-seam`: it moves on the frame you lean
+(the old ease-in-out had covered 1% of the way after 180ms), carries its
+momentum when you change your mind mid-sweep, and drifts up to 3% toward
+the pointer inside the neutral middle as a hint. One driver fixes a real
+bug: the seam and both clip-paths ran separate CSS transitions, and a
+mid-flight reversal tore a wide white gap between the halves. Each
+photograph is now as wide as its half ever opens and pinned to its outer
+edge, so opening uncovers more of the scene instead of re-cropping and
+zooming it every frame; a shut half shrinks its title and action by
+transform, not `font-size`, so nothing reflows ("Find a kitchen" no longer
+breaks over two lines at 1024px). Frost became a material: backdrop blur
+with the colour drained and the light lifted, sparser crystals, a ragged
+turbulence-cut edge, a flat wash under `prefers-reduced-transparency`.
+Warming and cooling cross-fade under reduced motion instead of cutting.
+**Snow no longer melts into the paper:** wherever the `SnowCap` drawing
+lies (hero, Winter Edit band, meal-plans card, footer) the host casts a
+soft shadow up onto the page (`--snow-shadow`, added to each host's own
+`box-shadow`) and the mounds cast a small one down onto the green.
+
 ## 2026-11-24 — After the first look: card arrows, the photo viewer, food out of Bestsellers, faster photos, more winter
 
 The owner's review of the live page. **Card photo arrows opened the

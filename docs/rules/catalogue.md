@@ -56,6 +56,18 @@ maker edits a price.
   groups are two shelves — and a duplicate is a **409 naming the existing
   row**, never a silent hand-back (M43).
 
+## A shelf can ask for a delivery slot (2026-11-29)
+
+`Category.scheduledDelivery` — the "Buyer picks a delivery slot" switch in
+`ShelfEditor` — is the one way a listing becomes a cakes / flowers / gift
+combo delivery: a **shelf** flag (children inherit it; any placement via
+`ProductCategory` counts), never a per-listing or per-maker one, so a maker
+cannot opt a cake out of a dated delivery. Checkout's add-ons row reads
+the curated collection with slug **`add-ons`** (flowers, chocolates,
+balloons, soft toys), filtered to the basket's maker — an empty collection
+means no row, never a fallback list. The money and checkout rules are in
+`orders-and-money.md`.
+
 ## What a shelf asks is data (G1, 2026-09-16)
 
 `docs/GIFTING-REWORK.md` §3–§4, and `docs/DATA-MODEL.md` has the shapes.

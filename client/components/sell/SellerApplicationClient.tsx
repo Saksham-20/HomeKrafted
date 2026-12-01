@@ -11,7 +11,7 @@ import { Textarea } from "@/components/ui/Textarea";
 import { isPincodeShape } from "@/lib/pincode";
 import { usePincodeLookup } from "@/lib/use-pincode-lookup";
 import {
-  SPECIALTY_GROUPS,
+  APPLY_SPECIALTY_GROUPS,
   SPECIALTY_LABELS,
   makesFood,
   type SellerSpecialty,
@@ -35,6 +35,10 @@ import styles from "./SellerApplicationClient.module.css";
 export interface SellerApplicationClientProps {
   benefits: SellerBenefit[];
   steps: SellerStep[];
+  /** Ticked on arrival — `/sell?track=…` from Become a Home Entrepreneur (2026-11-29). */
+  initialSpecialties?: SellerSpecialty[];
+  /** The track's name, for the heading ("Apply as a Home Baker"). */
+  trackTitle?: string;
 }
 
 const EMPTY_FORM = {
@@ -87,9 +91,14 @@ const RADIUS_OPTIONS = [3, 5, 8, 10, 15, 20, 30];
  * longer future-flagged (see `docs/PRD.md`'s M7b-era "future" note, now
  * superseded).
  */
-export function SellerApplicationClient({ benefits, steps }: SellerApplicationClientProps) {
+export function SellerApplicationClient({
+  benefits,
+  steps,
+  initialSpecialties,
+  trackTitle,
+}: SellerApplicationClientProps) {
   const [form, setForm] = useState(EMPTY_FORM);
-  const [specialties, setSpecialties] = useState<SellerSpecialty[]>(["homemade_food"]);
+  const [specialties, setSpecialties] = useState<SellerSpecialty[]>(initialSpecialties ?? ["homemade_food"]);
   const [radiusOpen, setRadiusOpen] = useState(false);
   const [extrasOpen, setExtrasOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -242,7 +251,7 @@ export function SellerApplicationClient({ benefits, steps }: SellerApplicationCl
   return (
     <section className={clsx("container", styles.page)}>
       <div className={styles.header}>
-        <h1 className={styles.title}>Sell on Homekrafted</h1>
+        <h1 className={styles.title}>{trackTitle ? `Apply as ${trackTitle}` : "Sell on Homekrafted"}</h1>
         <p className={styles.subtitle}>
           Tell us about what you make — our team reviews every application and reaches out once
           yours is approved.
@@ -594,7 +603,7 @@ export function SellerApplicationClient({ benefits, steps }: SellerApplicationCl
                 Pick everything that applies — it&rsquo;s how buyers find you. You can sell
                 anything homemade here, and you can change this later.
               </span>
-              {SPECIALTY_GROUPS.map((group) => (
+              {APPLY_SPECIALTY_GROUPS.map((group) => (
                 <div key={group.label} className={styles.specialtyGroup}>
                   <span className={styles.specialtyGroupLabel}>{group.label}</span>
                   <div className={styles.chipRow}>

@@ -46,6 +46,23 @@ export interface SeasonRecipient {
 export const SEASON = {
   name: "The Winter Edit",
   /**
+   * The launch banner under the hero (2026-11-29): "The Winter Edit 2026",
+   * a countdown to the season's next big day, and the way into the edit.
+   * The moments are dates a person sets — Lohri moves a day some years, so
+   * check it before the season starts (the `Occasion.celebratedOn` rule).
+   * Midnight IST each; past the last one the banner drops its countdown.
+   */
+  launch: {
+    title: "The Winter Edit 2026",
+    body: "Seasonal collections, made at home — order early, handmade gifts take 2–3 days.",
+    cta: { label: "Shop the Winter Edit", href: "/#winter-edit" },
+    moments: [
+      { label: "Christmas", at: "2026-12-25T00:00:00+05:30" },
+      { label: "New Year", at: "2027-01-01T00:00:00+05:30" },
+      { label: "Lohri", at: "2027-01-13T00:00:00+05:30" },
+    ],
+  },
+  /**
    * The site-wide dress. `null` takes it off everywhere at once: the
    * paper header, the snow in the hero and footer, the footer's snow cap. The
    * home page's own content stays until it is rewritten for the next
@@ -57,14 +74,14 @@ export const SEASON = {
   /** The anchor the hero and the header tab point at. */
   anchor: "winter-edit",
 
+  /**
+   * The sentence over the food/gifts split (2026-11-28). The split's two
+   * doors are the hero's actions; gifts are named first because they
+   * lead (food is not yet buyable).
+   */
   hero: {
     title: "Winter tastes better when it’s made at home.",
-    body: "From comforting home-cooked meals to thoughtful handmade gifts — the little things that make winter special, from real homes near you.",
-    primary: { label: "Explore the Winter Edit", href: "#winter-edit" },
-    secondary: { label: "Shop gifts", href: "/gifts" },
-    // A 3:2 cut of the same licensed photograph as `hero-food.jpg`; the
-    // 3:1 banner strip read as squashed at the hero's height.
-    image: "/images/site/hero-winter-table.jpg",
+    body: "From thoughtful handmade gifts to comforting home-cooked meals — the little things that make winter special, from real homes near you.",
   },
 
   mood: {

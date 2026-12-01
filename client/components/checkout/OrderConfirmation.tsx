@@ -1,8 +1,9 @@
-import { CheckCircle2, Gift } from "lucide-react";
+import { CheckCircle2, Clock, Gift } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { StatusTimeline } from "@/components/ui/StatusTimeline";
 import { getOrderStatusSteps } from "@/lib/api";
 import { formatCurrency } from "@/lib/format";
+import { orderDeliveryWhen } from "@/lib/delivery-slots";
 import type { Order } from "@/lib/types";
 import styles from "./OrderConfirmation.module.css";
 
@@ -66,7 +67,7 @@ export function OrderConfirmation({ order, onContinueShopping }: OrderConfirmati
             <span>{formatCurrency(order.subtotal)}</span>
           </div>
           <div className={styles.itemRow}>
-            <span>Shipping</span>
+            <span>{order.expressDelivery ? "Shipping (incl. express)" : "Shipping"}</span>
             <span>{order.shippingFee === 0 ? "Free" : formatCurrency(order.shippingFee)}</span>
           </div>
           {order.walletApplied > 0 && (
@@ -80,13 +81,27 @@ export function OrderConfirmation({ order, onContinueShopping }: OrderConfirmati
             <span>{formatCurrency(order.total)}</span>
           </div>
         </div>
-        {order.gift?.isGift && (
+        {/* 2026-11-29 — the day and slot a cake/flowers/combo order asked for. */}
+        {orderDeliveryWhen(order) && (
+          <p className={styles.giftNote}>
+            <Clock size={14} className={styles.giftIcon} aria-hidden="true" />
+            Delivery: {orderDeliveryWhen(order)}
+          </p>
+        )}
+        {/* "Sent as a gift" only when it went to somebody else — a message
+            card on the buyer's own order (2026-11-29) has no recipient. */}
+        {order.gift?.isGift && (order.gift.recipientName || order.gift.recipientAddressId) ? (
           <p className={styles.giftNote}>
             <Gift size={14} className={styles.giftIcon} aria-hidden="true" />
             Sent as a gift to {order.gift.recipientName ?? "your recipient"}
             {order.gift.hidePrice ? " — prices hidden on their copy." : "."}
           </p>
-        )}
+        ) : order.gift?.message ? (
+          <p className={styles.giftNote}>
+            <Gift size={14} className={styles.giftIcon} aria-hidden="true" />
+            A handwritten message card is included.
+          </p>
+        ) : null}
       </div>
 
       <div className={styles.actions}>

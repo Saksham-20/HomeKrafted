@@ -118,9 +118,13 @@
   transition: transform 260ms var(--hp-ease);
 }
 
-/* Room under the snow cap the card wears in winter. */
+/* Room under the snow cap the card wears in winter, and the shadow that
+   lifts its snowy edge off the paper (SnowCap.module.css). */
 .mealCapped {
+  /* Its own stretch of the shared snow drawing (SnowCap). */
+  --snow-shift: -430px;
   padding-top: 36px;
+  box-shadow: var(--snow-shadow);
 }
 
 .mealTitle {

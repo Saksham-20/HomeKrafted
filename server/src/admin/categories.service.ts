@@ -25,6 +25,8 @@ export interface UpdateCategoryInput {
   description?: string | null;
   /** G1 — other words for this shelf; search and the suggester read them. */
   synonyms?: string[];
+  /** 2026-11-29 — checkout asks for a date and time slot (`Category.scheduledDelivery`). */
+  scheduledDelivery?: boolean;
 }
 
 /**
@@ -157,6 +159,7 @@ export class AdminCategoriesService {
     // happened. A blank clears it back to the fallback.
     if (input.icon !== undefined) data.icon = input.icon?.trim() || null;
     if (input.description !== undefined) data.description = input.description?.trim() || null;
+    if (input.scheduledDelivery !== undefined) data.scheduledDelivery = input.scheduledDelivery;
     if (input.synonyms !== undefined) {
       data.synonyms = Array.from(
         new Set(input.synonyms.map((word) => word.trim()).filter((word) => word.length > 0)),

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import clsx from "clsx";
 import { ArrowRight, Blocks, Briefcase, CookingPot, Gift, Heart, House, Shirt, type LucideIcon } from "lucide-react";
+import frost from "@/components/season/FrostBadge.module.css";
 import snowCap from "@/components/season/SnowCap.module.css";
 import { SEASON, type SeasonRecipient } from "@/lib/season";
 import styles from "./RecipientRow.module.css";
@@ -43,7 +44,7 @@ export function RecipientRow({ title, recipients, mealPlans }: RecipientRowProps
             return (
               <li key={recipient.value}>
                 <Link href={`/gifts?recipient=${recipient.value}`} className={styles.door}>
-                  <span className={styles.badge}>
+                  <span className={clsx(styles.badge, SEASON.theme === "winter" && frost.frost)}>
                     <Icon size={28} strokeWidth={1.5} aria-hidden="true" />
                   </span>
                   <span className={styles.label}>{recipient.label}</span>

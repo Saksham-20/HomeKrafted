@@ -1,5 +1,6 @@
 import clsx from "clsx";
 import { StoreBadges } from "@/components/ui/StoreBadges";
+import { NotifyForm } from "@/components/interest/NotifyForm";
 import styles from "./AppSoon.module.css";
 
 /**
@@ -12,6 +13,10 @@ import styles from "./AppSoon.module.css";
  * screen: nothing here shows a screen that does not exist. The store marks
  * are labels until the apps are published (`StoreBadges` with no href says
  * "Coming soon on …"), and the copy claims no date and no feature list.
+ *
+ * **Join the waitlist (2026-11-29):** one field under the line, the app
+ * topic of `POST /interest-signups`, so "coming soon" has a way to tell the
+ * person when it is not.
  */
 export function AppSoon() {
   return (
@@ -31,6 +36,7 @@ export function AppSoon() {
               Homemade food, handmade gifts and every order&rsquo;s progress, on iPhone and Android.
               Until it lands, the whole site works in your phone&rsquo;s browser.
             </p>
+            <NotifyForm topic="app" cta="Join the waitlist" className={styles.notify} />
           </div>
           <StoreBadges variant="solid" className={styles.badges} />
         </div>
