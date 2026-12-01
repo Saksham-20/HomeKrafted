@@ -18,19 +18,16 @@ import {
   type OrderHistoryEntry,
 } from "@/lib/api";
 import { formatCurrency, formatDate } from "@/lib/format";
+import { orderDeliveryWhen } from "@/lib/delivery-slots";
+import { paymentSummaryLabel, wasPaidFor } from "@/lib/orders/pending-payment";
 import type { Address } from "@/lib/types";
+import { paymentMethodLabel } from "@/lib/orders/payment-method";
 import { kitchenLoading } from "@/lib/kitchen-copy";
 import styles from "./OrderDetailClient.module.css";
 
 export interface OrderDetailClientProps {
   id: string;
 }
-
-const PAYMENT_LABEL: Record<string, string> = {
-  wallet: "Paid from wallet",
-  razorpay: "Card / UPI",
-  cod: "Cash on delivery",
-};
 
 /**
  * Order/booking detail (M7a) — basic status stepper (no live tracking,
@@ -208,6 +205,15 @@ export function OrderDetailClient({ id }: OrderDetailClientProps) {
           // left the timeline asserting the status the server had just
           // changed.
           onUpdated={(updated) => setEntry(toOrderEntry(updated))}
+          // The server has cancelled it and put the items back in the
+          // basket. Show that now, under the panel that is still on screen
+          // reading out anything that could not come back — the panel keeps
+          // its report after the status stops being pending.
+          onReturned={() =>
+            setEntry(
+              toOrderEntry({ ...order, status: "cancelled", cancelledAt: new Date().toISOString() }),
+            )
+          }
         />
       )}
 
@@ -248,7 +254,10 @@ export function OrderDetailClient({ id }: OrderDetailClientProps) {
               <span>Shipping</span>
               <span>{order.shippingFee === 0 ? "Free" : formatCurrency(order.shippingFee)}</span>
             </div>
-            {order.walletApplied > 0 && (
+            {/* Only once money has moved: `walletApplied` is the buyer's
+                intent and equals the total on a wallet order from the moment
+                it is created, so an unpaid one read "Paid from wallet". */}
+            {order.walletApplied > 0 && wasPaidFor(order) && (
               <div className={styles.itemRow}>
                 <span>Paid from wallet</span>
                 <span>− {formatCurrency(order.walletApplied)}</span>
@@ -285,8 +294,15 @@ export function OrderDetailClient({ id }: OrderDetailClientProps) {
             })}
             <div className={styles.itemRow}>
               <span>Payment</span>
-              <span>{PAYMENT_LABEL[order.paymentMethod] ?? order.paymentMethod}</span>
+              <span>{paymentSummaryLabel(order)}</span>
             </div>
+            {/* 2026-11-29 — the day and time a cake/flowers/combo order asked for. */}
+            {orderDeliveryWhen(order) && (
+              <div className={styles.itemRow}>
+                <span>Delivery</span>
+                <span>{orderDeliveryWhen(order)}</span>
+              </div>
+            )}
             {/* 2026-09-17 — a campus order is carried by us, so the screen
                 says so rather than leaving the buyer to read a courier
                 promise into "on its way". Absent on every order placed
@@ -353,7 +369,7 @@ export function OrderDetailClient({ id }: OrderDetailClientProps) {
             )}
             <div className={styles.itemRow}>
               <span>Payment</span>
-              <span>{PAYMENT_LABEL[booking.paymentMethod] ?? booking.paymentMethod}</span>
+              <span>{paymentMethodLabel(booking.paymentMethod)}</span>
             </div>
           </div>
           <div className={styles.totalRow}>

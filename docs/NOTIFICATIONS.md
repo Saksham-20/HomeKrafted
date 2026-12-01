@@ -60,7 +60,8 @@ received it.
 | Order reaches `pending_payment`, `placed`, `confirmed`, `packed`, `shipped`, `delivered`, `cancelled`, `returned` — from checkout, the kitchen's portal, an admin override, or a courier callback. **Worded for what was ordered** (2026-12-01): an all-food order hears of the *home kitchen* and *cooking fresh*, an all-craft/hamper order of the *maker*, a mix stays plain; a gift names its recipient on the way and at delivery ("on its way to Meera"). One template (`hk_order_notice`) carries every variant | `orders/order-notifications.service.ts#notifyBuyerOfStatus` (+ `orderKind`) + `orders/order-status-copy.ts` | `order` |
 | A courier booking succeeds and the parcel has a waybill | `#notifyBuyerOfDespatch` | `order` |
 | **An own-fleet rider picks up their parcel** (2026-12-01) — "Order X is on its way", with the **doorstep code** the rider will ask for (one per parcel; a multi-kitchen order has one per kitchen). Before this the code was only on the order page. A gift's code goes to the buyer, never the recipient | `#notifyBuyerOfDeliveryCode`, from `rider/rider-jobs.service.ts#pickedUp` | `order` |
-| An admin refunds an order | `#notifyBuyerOfRefund` | `wallet` |
+| An admin refunds an order — "Refund for order X", the amount, and that it is in the wallet, not back on the card or UPI | `#notifyBuyerOfRefund` | `wallet` |
+| **A card/UPI payment lands after the order was already cancelled** (2026-09-19 — a UPI approval that arrives after the buyer took the order back into their basket): the captured amount is credited to their wallet and the **same** "Refund for order X" message is sent, **after the credit's transaction commits** so it cannot be sent for a credit that rolled back | `orders/orders.service.ts#notifyLateCaptureCredited`, fired from `payments/payments.service.ts#settleCapture` (webhook or `POST /payments/razorpay/verify`, whichever gets there first) | `wallet` |
 | An admin credits or debits their wallet | `admin/wallet.service.ts` | `wallet` |
 | A support ticket is replied to, or resolved | `admin/support.service.ts` | `account` |
 | Meal subscription created, paused, resumed, cancelled, renewed | `meals/meal-subscriptions.service.ts` | `meals` |
@@ -71,9 +72,10 @@ received it.
 
 | When | Code | Category |
 |---|---|---|
-| A new order lands on their kitchen | `orders/order-notifications.service.ts#notifySellerOfNewOrder` | `order` |
-| A buyer cancels an order they may have started | `#notifySellerOfCancellation` | `order` |
+| A new order lands on their kitchen — **only once it is paid** (2026-11-22): on wallet pay or Razorpay capture; at checkout only for COD. An unpaid card order is never announced, so its cancel or return-to-cart sends no stop-work either | `orders/order-notifications.service.ts#notifyHomeKraftersOfNewOrder`, from `OrdersService` (`create` for COD, `payWithWallet`, `markPaidByRazorpayTx`) | `order` |
+| A buyer cancels an order they may have started — "Order X was cancelled", "Stop work on this one if you had started. Nothing is owed for it." | `#notifyHomeKraftersOfCancellation`, from `OrdersService.cancelOrder` | `order` |
 | **Somebody else moves their order** (2026-11-21) — an admin override to `placed` ("Order X is paid … go ahead and accept it" — a captured payment sends the itemised new-order message instead), a rider or courier picks it up or delivers it, an admin overrides the status (an admin cancel sends the stop-work message), or a return closes. **On a shared order, another HomeKrafter accepting or packing it** (2026-12-01) — "accepted by another HomeKrafter … your items still need you" / "marked packed by another HomeKrafter … make sure your items are packed too". Never to the HomeKrafter who made the move. One message per HomeKrafter, with a link to `/seller/orders` | `#notifyHomeKraftersOfStatus` (copy: `order-status-copy.ts#makerOrderMessage`), from `AdminOrdersService` override, `DeliveryOrderReconcileService` (rider), `ShippingService` (courier), `SellerOrdersService.advance` (with the acting vendor, so only the others hear) | `order` |
+| **A buyer takes an unpaid order back into their basket** (2026-09-19, `POST /orders/:id/return-to-cart`) — **nobody is messaged** (2026-11-22). The buyer asked for it, and the HomeKrafter was never told of an unpaid card order (they hear at payment), so there is no work to stop | — (`OrdersService.returnToCart` sends nothing) | — |
 | A listing is approved, rejected, hidden, taken down or flagged — the moderator's reason is carried **verbatim** | `admin/moderation-notifications.service.ts` | `account` |
 | A category/occasion they suggested is added or declined | `admin/taxonomy-suggestions.service.ts` | `account` |
 | A payout is approved, sent or declined | `admin/payouts.service.ts` | `wallet` |
@@ -154,7 +156,10 @@ refetches); a ringing offer withdrawn by an admin action (the poll clears it).
   roll back because a message failed.
 - **Every path that writes `Order.status` owes the buyer a message** —
   three modules do, and all three go through
-  `OrderNotificationsService`, never a bare `notify()`.
+  `OrderNotificationsService`, never a bare `notify()`. **The one
+  deliberate exception is a return-to-cart** (`OrdersService.returnToCart`):
+  the buyer pressed the button, and "your order was cancelled" about what
+  they just did is noise. The kitchen is still told.
 - **A refusal carries its reason, verbatim** (M22). Moderation and
   taxonomy declines pass the admin's sentence through untouched: it is
   the only thing telling somebody what to change.

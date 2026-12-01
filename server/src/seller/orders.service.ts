@@ -6,6 +6,7 @@ import { ShippingService } from '../shipping/shipping.service';
 import { JOB_WITH_RELATIONS_INCLUDE } from '../rider/rider-jobs.types';
 import { mapDeliveryForSeller } from '../rider/rider-jobs.mapper';
 import { itemVendorId, mapOrderForSeller, SellerOrderWithRelations } from './mappers/seller-order.mapper';
+import { notAbandonedWhere } from '../common/orders/order-money';
 
 const SELLER_ORDER_INCLUDE = {
   items: {
@@ -63,7 +64,15 @@ export class SellerOrdersService {
     // `SELLER_ORDER_INCLUDE`'s comment) — an order made up entirely of
     // one only matched the plain product filter never, which meant it
     // could never appear in this list at all.
+    //
+    // An order the buyer took back into their basket before paying
+    // (`Order.abandonedAt`) is left out, and so is any card/wallet order
+    // still awaiting payment (2026-11-22): the maker hears of an order when
+    // it is paid, so it reaches their queue then too. COD sits at
+    // `pending_payment` until delivery and is a real order, so it stays.
     const where: Prisma.OrderWhereInput = {
+      ...notAbandonedWhere,
+      NOT: { status: 'pending_payment', paymentMethod: { not: 'cod' } },
       items: {
         some: {
           OR: [{ product: { vendorId } }, { hamper: { items: { some: { product: { vendorId } } } } }],

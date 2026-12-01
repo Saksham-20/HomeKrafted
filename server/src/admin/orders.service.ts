@@ -15,6 +15,7 @@ import { mapSnackOrder } from '../seller/mappers/snack-order.mapper';
 import { AdminAuditLogService } from './audit-log.service';
 import { OrderNotificationsService } from '../orders/order-notifications.service';
 import { isCampusDelivery } from '../common/delivery/isb-campus';
+import { notAbandonedWhere } from '../common/orders/order-money';
 import { ListAdminOrdersQueryDto } from './dto/list-admin-orders.query.dto';
 
 export type AdminOrderType = 'marketplace' | 'laundry' | 'snack';
@@ -87,6 +88,10 @@ const OVERRIDE_FORBIDDEN: Record<AdminOrderType, Record<string, string>> = {
   snack: {},
 };
 
+/** Why `overrideStatus` refuses an order the buyer took back into their basket. */
+export const ABANDONED_ORDER_OVERRIDE_MESSAGE =
+  'This order was never paid — the buyer took it back into their basket before paying, so it is not an order and its status cannot be changed. If they did pay afterwards, the money is already in their wallet.';
+
 /**
  * The statuses an admin may actually pick, per kind — what the summary
  * endpoint hands the client so it never has to mirror the maps above.
@@ -122,8 +127,17 @@ export interface AdminOrderSummary {
   /**
    * Statuses this order may be overridden to — server-derived, present
    * only on the single-order `summary` response. See `statusOptionsFor`.
+   * Empty for an abandoned order: its status is not something to correct.
    */
   statusOptions?: string[];
+  /**
+   * Set (marketplace only, and only when true) on an order the buyer took
+   * back into their basket before paying (`Order.abandonedAt`). It reads
+   * `cancelled` like any cancellation, but it was never paid and never an
+   * order anybody had — so it is left out of the browse list, the counts
+   * and the export, and is labelled when a search or a link brings it up.
+   */
+  abandoned?: true;
 }
 
 /**
@@ -197,6 +211,16 @@ const LIVE_SNACK_STATUSES: SnackOrderStatus[] = ['received', 'accepted', 'out_fo
 function marketplaceSearchWhere(q?: string, live?: boolean): Prisma.OrderWhereInput {
   const contains = { contains: q, mode: 'insensitive' as const };
   return {
+    // An order the buyer took back into their basket before paying
+    // (`Order.abandonedAt`) is not an order: the dashboard, the kitchen's
+    // queue and the buyer's own list all leave it out, and so does this
+    // list, its `total` and the CSV export — or two admin screens would
+    // disagree about how many orders there are. **A search is the
+    // exception**: support looking for the reference a buyer quoted must be
+    // able to find it (it is the only record that can trace a late
+    // payment), and the row says what it is (`AdminOrderSummary.abandoned`).
+    // Reaching one by id never goes through here (`listMarketplace`).
+    ...(q ? {} : notAbandonedWhere),
     ...(q
       ? {
           OR: [
@@ -373,7 +397,7 @@ export class AdminOrdersService {
     // the status tables. A client-side mirror is the `lib/geo.ts` trap:
     // two lists that must stay identical, drifting silently the first
     // time only one is edited.
-    return { ...summary, statusOptions: statusOptionsFor(type) };
+    return { ...summary, statusOptions: summary.abandoned ? [] : statusOptionsFor(type) };
   }
 
   async refund(adminUserId: string, type: AdminOrderType, id: string, idempotencyKey?: string) {
@@ -470,6 +494,15 @@ export class AdminOrdersService {
       if (!dbStatus) throw new BadRequestException(`Invalid marketplace order status "${status}"`);
       const existing = await this.prisma.order.findUnique({ where: { id } });
       if (!existing) throw new NotFoundException('Order not found');
+      // Taken back into the basket before paying: cancelled, restocked, its
+      // kitchen told to stop, and `abandonedAt` set. Moving it to a live
+      // status would leave that marker on a `placed` order — one the buyer's
+      // list, the kitchen's queue and every dashboard then leave out, that
+      // stock is not re-decremented for, and that a later `delivered` would
+      // still pay out. There is no status to correct on an order that never
+      // happened; if the buyer did pay it afterwards, that money is already
+      // in their wallet.
+      if (existing.abandonedAt) throw new ConflictException(ABANDONED_ORDER_OVERRIDE_MESSAGE);
       this.assertExpectedStatus(existing.status, expectedStatus, ORDER_STATUS_MAP);
       if (existing.status === dbStatus) return mapOrder(await this.reloadOrder(id));
 
@@ -674,9 +707,11 @@ export class AdminOrdersService {
   ): Promise<AdminOrderSummary[]> {
     const orders = await this.prisma.order.findMany({
       where: {
-        ...marketplaceSearchWhere(q, live),
+        // By id is `getSummary`'s read, the header of an order somebody
+        // already opened: an abandoned order must still resolve there, so
+        // the list's exclusion is not applied to it.
+        ...(onlyId ? { id: onlyId } : marketplaceSearchWhere(q, live)),
         ...(since ? { placedAt: { gte: since } } : {}),
-        ...(onlyId ? { id: onlyId } : {}),
       },
       include: ORDER_INCLUDE,
       orderBy: { placedAt: 'desc' },
@@ -717,6 +752,7 @@ export class AdminOrdersService {
         status: mapOrder(order).status,
         total: Number(order.total),
         placedAt: order.placedAt.toISOString(),
+        ...(order.abandonedAt ? { abandoned: true as const } : {}),
       };
     });
   }

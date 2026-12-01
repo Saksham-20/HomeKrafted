@@ -1,5 +1,5 @@
 import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException } from '@nestjs/common';
-import { DeliveryJobStatus, OrderDeliveryMode, Prisma } from '@prisma/client';
+import { DeliveryJobStatus, OrderDeliveryMode, OrderStatus, PaymentMethod, Prisma, PrismaClient } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { computeCashback, computeShipping } from '../common/pricing/pricing.util';
 import { RawCartItem, resolveCartLines } from '../common/pricing/resolve-cart-line';
@@ -15,10 +15,13 @@ import { CreateOrderDto } from './dto/create-order.dto';
 import { ListOrdersQueryDto } from './dto/list-orders.query.dto';
 import { mapOrder, orderStatusToFrontend } from './order.mapper';
 import { toOrderHistoryEntry, toLaundryHistoryEntry } from './order-history.util';
-import { isPurchasable, unavailableReason } from '../catalog/moderation';
+import { isPurchasable } from '../catalog/moderation';
 import { JOB_WITH_RELATIONS_INCLUDE } from '../rider/rider-jobs.types';
 import { mapDeliveryForBuyer } from '../rider/rider-jobs.mapper';
-import { assertSameMaker, assertSingleMakerCart } from '../cart/one-maker-cart';
+import { assertSingleMakerCart } from '../cart/one-maker-cart';
+import { notAbandonedWhere } from '../common/orders/order-money';
+import { PaymentInFlightService } from '../payments/payment-in-flight.service';
+import { restockOrderLines, restoreOrderLinesToCart } from './order-lines';
 import {
   CAMPUS_DROP_MAX_LENGTH,
   ISB_ADDRESS_LABEL,
@@ -27,8 +30,41 @@ import {
   deliveryModeFromWire,
   isCampusDelivery,
 } from '../common/delivery/isb-campus';
+import { planDelivery } from '../common/delivery/slots';
 
 const ORDER_INCLUDE = { items: true, shipments: true } satisfies Prisma.OrderInclude;
+
+type Db = PrismaClient | Prisma.TransactionClient;
+
+/**
+ * What `PaymentsService.settleCapture` is told when a captured Razorpay
+ * payment reaches an order (`markPaidByRazorpayTx`).
+ *
+ * - `placed` — the ordinary case: the order was waiting for this payment.
+ * - `late_capture` — the order had been cancelled before the payment
+ *   landed (a UPI approval that arrives after the buyer closed the
+ *   sheet). Nothing was placed; the money was credited to the buyer's
+ *   wallet instead, and the caller owes them a message once the
+ *   transaction commits.
+ * - `not_pending` — the order is in some other state and nothing was
+ *   applied. Logged, never thrown: a webhook must not 500-loop.
+ */
+export type RazorpayPaidOutcome =
+  | { kind: 'placed' }
+  | { kind: 'late_capture'; orderId: string; amount: number }
+  | { kind: 'not_pending' };
+
+/** The `POST /orders/:id/return-to-cart` response. */
+export interface ReturnToCartResult {
+  orderId: string;
+  orderNumber: string;
+  restored: { name: string; quantity: number }[];
+  skipped: { name: string; reason: string }[];
+}
+
+export const ORDER_NOT_PENDING = 'ORDER_NOT_PENDING';
+export const RETURN_TO_CART_UNSUPPORTED = 'RETURN_TO_CART_UNSUPPORTED';
+export const ORDER_ITEMS_UNAVAILABLE = 'ORDER_ITEMS_UNAVAILABLE';
 
 /** Least-advanced-first, for picking which job to surface on a multi-kitchen order — see `deliveryForBuyer`. */
 const JOB_STATUS_RANK: Record<DeliveryJobStatus, number> = {
@@ -57,6 +93,7 @@ export class OrdersService {
     private readonly orderNotifications: OrderNotificationsService,
     private readonly auditLog: AdminAuditLogService,
     private readonly settings: AdminSettingsService,
+    private readonly paymentInFlight: PaymentInFlightService,
   ) {}
 
   /**
@@ -233,20 +270,26 @@ export class OrdersService {
     // Zero for a campus order whatever the platform charges — "no
     // delivery cost" is the offer, not a side effect of `deliveryFee`
     // happening to be 0 today (`common/delivery/isb-campus.ts`).
-    const shippingFee = campusAwareShippingFee(
-      deliveryMode,
-      computeShipping(subtotal, await this.settings.get()),
-    );
+    const platform = await this.settings.get();
+    // Date, slot and express (2026-11-29). Validated before the
+    // transaction opens, like stock: a refused slot costs no lock.
+    const deliveryPlan = planDelivery({
+      scheduled: resolvedLines.some((line) => line.scheduledDelivery),
+      campus: isCampusDelivery(deliveryMode),
+      express: dto.express ?? false,
+      shipments: dto.shipments ?? [],
+      addressIds: distinctAddressIds,
+      expressFee: platform.expressDeliveryFee,
+      now: new Date(),
+    });
+    const shippingFee =
+      campusAwareShippingFee(deliveryMode, computeShipping(subtotal, platform)) + deliveryPlan.expressFee;
     // 0 since 2026-09-19 (`CASHBACK_RATE`). Still snapshotted onto the order
     // so the credit and reversal paths keep reading one stored figure.
     const cashbackEarned = computeCashback(subtotal);
     const total = subtotal + shippingFee;
     const walletApplied = dto.paymentMethod === 'wallet' ? total : 0;
 
-    const deliveryDateByAddress = new Map<string, string | undefined>();
-    for (const shipment of dto.shipments ?? []) {
-      deliveryDateByAddress.set(shipment.addressId, shipment.deliveryDate);
-    }
 
     // With no key this is exactly the previous behaviour — `run` falls
     // through to a plain `$transaction`.
@@ -290,6 +333,7 @@ export class OrdersService {
           cashbackEarned,
           paymentMethod: dto.paymentMethod,
           deliveryMode,
+          expressDelivery: deliveryPlan.express,
           items: {
             create: rawItems.map((item, index) => {
               const resolved = resolvedLines[index];
@@ -319,8 +363,8 @@ export class OrdersService {
           },
           shipments: {
             create: distinctAddressIds.map((addressId) => {
-              const deliveryDate = deliveryDateByAddress.get(addressId);
-              return { addressId, deliveryDate: deliveryDate ? new Date(deliveryDate) : undefined };
+              const { deliveryDate, deliverySlot } = deliveryPlan.byAddress.get(addressId) ?? {};
+              return { addressId, deliveryDate: deliveryDate ? new Date(deliveryDate) : undefined, deliverySlot };
             }),
           },
         },
@@ -329,12 +373,19 @@ export class OrdersService {
 
       await tx.cartItem.deleteMany({ where: { cartId: cart.id } });
 
-      // Both sides hear about it. Fired inside the callback but never
-      // awaited: a placed order must not roll back because a message
-      // failed to send. Inside rather than after, so a *replayed* key
-      // returns the stored result without messaging the kitchen a second
-      // time about an order it already has.
-      void this.orderNotifications.notifyHomeKraftersOfNewOrder(order.id);
+      // Fired inside the callback but never awaited: a placed order must
+      // not roll back because a message failed to send. Inside rather than
+      // after, so a *replayed* key returns the stored result without
+      // messaging anyone a second time.
+      //
+      // The HomeKrafter hears now only for cash on delivery, which is as
+      // placed as it gets. A card or wallet order is unpaid here, and a
+      // maker told "start packing" before the money lands packs orders the
+      // buyer then abandons (owner, 2026-11-22) — those are announced where
+      // the payment is captured (`payWithWallet`, `markPaidByRazorpayTx`).
+      if (order.paymentMethod === 'cod') {
+        void this.orderNotifications.notifyHomeKraftersOfNewOrder(order.id);
+      }
       void this.orderNotifications.notifyBuyerOfStatus(order.id, order.status);
 
       // The mapped DTO is what gets stored against the key, matching
@@ -348,15 +399,19 @@ export class OrdersService {
   async list(userId: string, query: ListOrdersQueryDto) {
     const page = query.page ?? 1;
     const pageSize = query.pageSize ?? 20;
+    // An order the buyer took back into their basket before paying
+    // (`Order.abandonedAt`) is not an order they have. `GET /orders/:id`
+    // still resolves it, so a shared link never 404s.
+    const where = { userId, ...notAbandonedWhere };
     const [rows, total] = await Promise.all([
       this.prisma.order.findMany({
-        where: { userId },
+        where,
         include: ORDER_INCLUDE,
         orderBy: { placedAt: 'desc' },
         skip: (page - 1) * pageSize,
         take: pageSize,
       }),
-      this.prisma.order.count({ where: { userId } }),
+      this.prisma.order.count({ where }),
     ]);
     return { items: rows.map(mapOrder), page, pageSize, total };
   }
@@ -481,85 +536,11 @@ export class OrdersService {
     if (!order || order.userId !== userId) throw new NotFoundException('Order not found');
 
     const cart = await this.getOrCreateCartForUser(userId);
-    const added: { name: string; quantity: number }[] = [];
-    const skipped: { name: string; reason: string }[] = [];
     const foodOrdersOpen = (await this.settings.get()).foodOrdersOpen;
 
-    for (const item of order.items) {
-      if (!item.productId || !item.sku) {
-        // A hamper line. The builder is behind `FEATURES.hamperBuilder`
-        // and a hamper is a composed thing, not a SKU — rebuilding one
-        // belongs to the builder, not here.
-        skipped.push({ name: item.name, reason: "Hampers can't be reordered — build a new one" });
-        continue;
-      }
-
-      const product = await this.prisma.product.findUnique({
-        where: { id: item.productId },
-        include: { weightOptions: true },
-      });
-      if (!product) {
-        skipped.push({ name: item.name, reason: 'No longer sold' });
-        continue;
-      }
-      // Allowlist — `=== 'hidden'` before M22, which would have let a
-      // reorder pull a pending or rejected listing straight into a cart,
-      // past every browse filter.
-      if (!isPurchasable(product.moderationStatus)) {
-        skipped.push({ name: product.name, reason: unavailableReason(product.moderationStatus) });
-        continue;
-      }
-      if (product.kind === 'food' && !foodOrdersOpen) {
-        skipped.push({ name: product.name, reason: 'Food orders are coming soon' });
-        continue;
-      }
-      if (!product.isAvailable) {
-        skipped.push({ name: product.name, reason: "The HomeKrafter isn't making this today" });
-        continue;
-      }
-
-      const weight = product.weightOptions.find((w) => w.sku === item.sku);
-      if (!weight) {
-        skipped.push({ name: product.name, reason: 'That size is no longer offered' });
-        continue;
-      }
-
-      // One basket, one maker (`one-maker-cart.ts`) — a reorder is a second
-      // write path into the same cart, so without this it could silently
-      // rebuild a basket spanning two vendors, which a fresh
-      // `POST /cart/items` call could never do. Skipped like every other
-      // reason above rather than failing the whole reorder.
-      try {
-        await assertSameMaker(this.prisma, cart.id, product.vendorId);
-      } catch (err) {
-        if (err instanceof ConflictException) {
-          skipped.push({ name: product.name, reason: 'From a different maker than what is already in your basket' });
-          continue;
-        }
-        throw err;
-      }
-
-      const existing = await this.prisma.cartItem.findFirst({
-        where: { cartId: cart.id, productId: product.id, sku: item.sku },
-      });
-      const wanted = (existing?.quantity ?? 0) + item.quantity;
-      if (wanted > weight.stock) {
-        skipped.push({
-          name: product.name,
-          reason: weight.stock === 0 ? 'Out of stock' : `Only ${weight.stock} left`,
-        });
-        continue;
-      }
-
-      if (existing) {
-        await this.prisma.cartItem.update({ where: { id: existing.id }, data: { quantity: wanted } });
-      } else {
-        await this.prisma.cartItem.create({
-          data: { cartId: cart.id, productId: product.id, sku: item.sku, quantity: item.quantity },
-        });
-      }
-      added.push({ name: product.name, quantity: item.quantity });
-    }
+    // The per-line rules live in `order-lines.ts`, shared with
+    // `returnToCart` — see there for the skip reasons and why each exists.
+    const { added, skipped } = await restoreOrderLinesToCart(this.prisma, cart.id, order.items, { foodOrdersOpen });
 
     if (added.length > 0) {
       await this.prisma.cart.update({ where: { id: cart.id }, data: { updatedAt: new Date() } });
@@ -619,7 +600,7 @@ export class OrdersService {
       if (order.status === 'cancelled') {
         // Idempotent — a double-tap isn't an error, and must not send a
         // second round of "your order was cancelled" messages.
-        return { order: mapOrder(order), cancelledNow: false };
+        return { order: mapOrder(order), cancelledNow: false, makerWasTold: false };
       }
       if (!OrdersService.CANCELLABLE.has(order.status)) {
         throw new ConflictException(
@@ -631,13 +612,7 @@ export class OrdersService {
 
       // Stock went down when the order was created, whether or not it was
       // ever paid for, so it comes back regardless of payment state.
-      for (const item of order.items) {
-        if (!item.sku) continue;
-        await tx.weightOption.updateMany({
-          where: { sku: item.sku },
-          data: { stock: { increment: item.quantity } },
-        });
-      }
+      await restockOrderLines(tx, order.items);
 
       // `pending_payment` means nothing was ever captured — there is
       // nothing to give back, and crediting a wallet here would mint
@@ -715,7 +690,11 @@ export class OrdersService {
         },
         include: ORDER_INCLUDE,
       });
-      return { order: mapOrder(updated), cancelledNow: true };
+      // A maker hears of an order at payment, or at checkout for COD (see
+      // `create`) — an unpaid card order they never heard of gets no
+      // "stop work" message either.
+      const makerWasTold = wasPaid || order.paymentMethod === 'cod';
+      return { order: mapOrder(updated), cancelledNow: true, makerWasTold };
     });
 
     // Outside the transaction: a HomeKrafter may be halfway through
@@ -723,7 +702,7 @@ export class OrdersService {
     // transactional with the refund.
     if (result.cancelledNow) {
       void this.orderNotifications.notifyBuyerOfStatus(orderId, 'cancelled');
-      void this.orderNotifications.notifyHomeKraftersOfCancellation(orderId);
+      if (result.makerWasTold) void this.orderNotifications.notifyHomeKraftersOfCancellation(orderId);
     }
     return result.order;
   }
@@ -769,6 +748,201 @@ export class OrdersService {
     return mapOrder(updated);
   }
 
+  // -------------------------------------------------------------------
+  // Taking an unpaid order back (2026-09-19)
+  //
+  // Every order is written at `pending_payment` before it is paid and the
+  // cart is emptied in the same transaction, so a buyer who closes the
+  // payment sheet has an order and no basket. They can finish paying
+  // (`CompletePaymentPanel`) — or, here, change their mind and get the
+  // basket back.
+  // -------------------------------------------------------------------
+
+  /**
+   * Cancel an unpaid order and put its lines back in the buyer's basket,
+   * atomically. `POST /orders/:id/return-to-cart`.
+   *
+   * **Why this is not `cancelOrder` followed by `reorder`.** Two
+   * transactions with a gap: a crash between them leaves a cancelled order
+   * and an empty basket. And `reorder` is lossy — no gift wrap, no
+   * address, no hampers — where "I have not paid yet, put my basket back"
+   * means the basket as it was.
+   *
+   * **What makes it safe, in order:**
+   * - It refuses an order that is not `pending_payment` (`ORDER_NOT_PENDING`)
+   *   so a paid order can never be touched, and one paid on delivery
+   *   (`RETURN_TO_CART_UNSUPPORTED`): a COD order legitimately sits at
+   *   `pending_payment` for ever, and abandoning it would cancel an order
+   *   that is meant to be delivered.
+   * - Before anything is written it asks Razorpay whether a payment on
+   *   this order is `authorized`, `captured` or a recent attempt still
+   *   `created` (an unapproved UPI collect request), and refuses
+   *   (`PAYMENT_IN_FLIGHT`) if so — **or if it cannot tell**
+   *   (`PaymentInFlightService`).
+   * - The order row is locked, and the status re-checked inside the lock,
+   *   so a concurrent wallet payment or Razorpay webhook serialises with
+   *   this: exactly one of "paid" and "taken back" wins, never both. The
+   *   webhook that loses is a late capture, and its money is credited to
+   *   the wallet (`markPaidByRazorpayTx`).
+   * - It stamps `abandonedAt`, which is what tells the trust score, the
+   *   dashboards and the buyer's order list that this was never an order
+   *   (`common/orders/order-money.ts`), unlike a cancellation somebody
+   *   caused.
+   *
+   * Stock comes back exactly as `cancelOrder` puts it back
+   * (`restockOrderLines`); the open Razorpay orders are marked `failed`,
+   * which is not what stops a late payment (the order's own status does)
+   * but is what makes it recognisable in the table afterwards. The kitchen
+   * — told "new order" when this was created — is sent the same "stop
+   * work" message a cancellation sends; the buyer, who just asked for this,
+   * is sent nothing.
+   *
+   * Skipped lines are reported, never thrown: an item the maker paused,
+   * food while food is closed, a different maker already in the basket, or
+   * stock that went in the meantime comes back as `{ name, reason }`.
+   * **After a restore the client must mint a new `Idempotency-Key` for its
+   * next `POST /orders`** — the old one replays the stored, now-cancelled
+   * order.
+   */
+  async returnToCart(userId: string, orderId: string, idempotencyKey?: string): Promise<ReturnToCartResult> {
+    // Before any check: the first call cancelled the order, so a retry would
+    // otherwise meet `ORDER_NOT_PENDING` for a request that had succeeded.
+    if (idempotencyKey) {
+      const replayed = await this.idempotency.replay<ReturnToCartResult>(userId, 'orders.returnToCart', idempotencyKey);
+      if (replayed) return replayed;
+    }
+
+    const order = await this.prisma.order.findUnique({
+      where: { id: orderId },
+      select: { id: true, userId: true, status: true, paymentMethod: true },
+    });
+    if (!order || order.userId !== userId) throw new NotFoundException('Order not found');
+    OrdersService.assertReturnableToCart(order);
+
+    // Outside the transaction, deliberately: it is an HTTP call to Razorpay
+    // and a row lock must not be held across one.
+    await this.paymentInFlight.assertNoPaymentInFlight(orderId);
+
+    // Read once, so two lines cannot straddle the switch flipping.
+    const foodOrdersOpen = (await this.settings.get()).foodOrdersOpen;
+
+    const result = await this.idempotency.run(userId, 'orders.returnToCart', idempotencyKey, async (tx) => {
+      // Locked, then re-read and re-checked: the read above was unlocked, so
+      // a payment or a cancel may have committed since.
+      await tx.$queryRaw`SELECT id FROM "Order" WHERE id = ${orderId} FOR UPDATE`;
+      const locked = await tx.order.findUnique({ where: { id: orderId }, include: { items: true } });
+      if (!locked || locked.userId !== userId) throw new NotFoundException('Order not found');
+      OrdersService.assertReturnableToCart(locked);
+
+      await restockOrderLines(tx, locked.items);
+      await tx.razorpayOrder.updateMany({ where: { orderId, status: 'created' }, data: { status: 'failed' } });
+
+      const now = new Date();
+      await tx.order.update({
+        where: { id: orderId },
+        data: { status: 'cancelled', cancelledAt: now, abandonedAt: now },
+      });
+
+      // `upsert` so a buyer who has never had a basket is not a 500 (and two
+      // first-time callers do not collide on `Cart.userId`), then the same
+      // lock `CartService.addItem` takes so a concurrent add cannot slip a
+      // second maker in between the maker check and the insert.
+      const cart = await tx.cart.upsert({ where: { userId }, create: { userId }, update: {} });
+      await tx.$queryRaw`SELECT id FROM "Cart" WHERE id = ${cart.id} FOR UPDATE`;
+
+      const { added, skipped } = await restoreOrderLinesToCart(tx, cart.id, locked.items, {
+        foodOrdersOpen,
+        faithful: {
+          userId,
+          // A gift to a recipient and a campus drop both overwrote every
+          // line's address at creation; the row holds *that* address, not
+          // one the buyer chose for the line.
+          keepLineAddress: !locked.giftRecipientAddressId && !isCampusDelivery(locked.deliveryMode),
+        },
+      });
+      if (added.length > 0) {
+        await tx.cart.update({ where: { id: cart.id }, data: { updatedAt: now } });
+      }
+
+      return { orderId, orderNumber: locked.orderNumber, restored: added, skipped };
+    });
+
+    // Nobody is messaged. The buyer just asked for this, and the maker was
+    // never told of the order: only an unpaid, non-COD order can come back
+    // to the basket, and those reach the maker at payment, not checkout.
+
+    return result;
+  }
+
+  private static assertReturnableToCart(order: { status: OrderStatus; paymentMethod: PaymentMethod }): void {
+    if (order.status !== 'pending_payment') {
+      throw new ConflictException({
+        code: ORDER_NOT_PENDING,
+        message:
+          order.status === 'cancelled'
+            ? 'This order has already been cancelled, so it cannot be taken back to your basket.'
+            : order.status === 'returned'
+              ? 'This order has already been returned, so it cannot be taken back to your basket.'
+              : `This order has already been paid for (it is ${orderStatusToFrontend(order.status)}), so it cannot be taken back to your basket.`,
+      });
+    }
+    if (order.paymentMethod === 'cod') {
+      throw new BadRequestException({
+        code: RETURN_TO_CART_UNSUPPORTED,
+        message:
+          'A pay-on-delivery order is already placed and waiting for delivery. Cancel it from your orders if you no longer want it.',
+      });
+    }
+  }
+
+  /**
+   * Refuses to take payment for an unpaid order whose lines can no longer
+   * be sold — a listing the maker paused or an admin took down since the
+   * order was written, or food while food is closed.
+   *
+   * An order holds stock but never held the *listing's* availability, so
+   * without this a buyer could pay, days later, for something the maker
+   * had stopped making. Called before a new Razorpay order is minted and
+   * before a wallet debit, and **not** when an open Razorpay order already
+   * exists: that buyer is mid-payment and the money is about to move
+   * regardless of what we say now. Never called from the capture path,
+   * which must apply what has already been paid.
+   */
+  async assertOrderStillBuyable(orderId: string, db: Db = this.prisma): Promise<void> {
+    const lines = await db.orderItem.findMany({
+      where: { orderId },
+      select: {
+        name: true,
+        product: { select: { kind: true, moderationStatus: true, isAvailable: true } },
+        hamper: {
+          select: {
+            items: { select: { product: { select: { kind: true, moderationStatus: true, isAvailable: true } } } },
+          },
+        },
+      },
+    });
+    const foodOrdersOpen = (await this.settings.get()).foodOrdersOpen;
+
+    const unavailable: string[] = [];
+    let foodClosed = false;
+    for (const line of lines) {
+      const products = line.product ? [line.product] : (line.hamper?.items.map((i) => i.product) ?? []);
+      if (products.some((p) => !isPurchasable(p.moderationStatus) || !p.isAvailable)) {
+        unavailable.push(line.name);
+      } else if (products.some((p) => p.kind === 'food') && !foodOrdersOpen) {
+        foodClosed = true;
+      }
+    }
+
+    if (unavailable.length > 0) {
+      throw new ConflictException({
+        code: ORDER_ITEMS_UNAVAILABLE,
+        message: `${unavailable.join(', ')} ${unavailable.length === 1 ? 'is' : 'are'} no longer available from the HomeKrafter, so this order cannot be paid for. Take it back to your basket to change it, or cancel it.`,
+      });
+    }
+    if (foodClosed) throw foodComingSoon();
+  }
+
   /** Mirrors `CartService.getOrCreateCart` — `Cart.userId` is unique, so this can only ever touch the caller's own. */
   private async getOrCreateCartForUser(userId: string) {
     const existing = await this.prisma.cart.findUnique({ where: { userId } });
@@ -789,7 +963,8 @@ export class OrdersService {
     // would cost a UI nobody asked for. Documented in docs/API.md.
     const [orders, bookings] = await Promise.all([
       this.prisma.order.findMany({
-        where: { userId },
+        // Same exclusion as `list` — an abandoned order is not history.
+        where: { userId, ...notAbandonedWhere },
         include: ORDER_INCLUDE,
         orderBy: { placedAt: 'desc' },
         take: 100,
@@ -829,6 +1004,17 @@ export class OrdersService {
    */
   async payWithWallet(userId: string, orderId: string, idempotencyKey?: string) {
     return this.idempotency.run(userId, 'orders.payWithWallet', idempotencyKey, async (tx) => {
+      // Locked before it is read, and the status re-checked inside the lock
+      // (2026-09-19). This used to be a plain read followed by an
+      // unconditional `update`, so a cancel — or a return to the basket —
+      // committing between the two let this transaction debit the wallet
+      // and write `placed` **over `cancelled`**: a paid order whose stock
+      // had already been put back and whose items were already in
+      // somebody's basket again. Two calls with different (or no)
+      // idempotency keys could also both pass the read and both debit.
+      // Same lock-then-read-fresh shape as `cancelOrder`; the loser blocks
+      // until the winner commits and then reads the settled row.
+      await tx.$queryRaw`SELECT id FROM "Order" WHERE id = ${orderId} FOR UPDATE`;
       const order = await tx.order.findUnique({ where: { id: orderId } });
       if (!order || order.userId !== userId) throw new NotFoundException('Order not found');
       if (order.paymentMethod !== 'wallet') {
@@ -839,6 +1025,9 @@ export class OrdersService {
       if (order.status !== 'pending_payment') {
         throw new ConflictException(`Order is not awaiting payment (status: ${orderStatusToFrontend(order.status)})`);
       }
+      // A stale pending order — created before the kitchen paused the item,
+      // or before food was closed — is not something to take money for.
+      await this.assertOrderStillBuyable(orderId, tx);
 
       const wallet = await this.walletService.getOrCreateWalletTx(tx, userId);
       const total = Number(order.total);
@@ -870,16 +1059,25 @@ export class OrdersService {
         });
       }
 
-      const updated = await tx.order.update({
-        where: { id: orderId },
+      // A compare-and-set, not a bare `update`: the debit above is only
+      // right if this is still the pending order it was taken for. The lock
+      // makes a miss unreachable today; if it ever happens the throw rolls
+      // the debit back rather than leaving money taken for nothing.
+      const flipped = await tx.order.updateMany({
+        where: { id: orderId, status: 'pending_payment' },
         data: { status: 'placed' },
-        include: ORDER_INCLUDE,
       });
+      if (flipped.count !== 1) {
+        throw new ConflictException('This order changed while it was being paid for. Nothing was charged.');
+      }
+      const updated = await tx.order.findUniqueOrThrow({ where: { id: orderId }, include: ORDER_INCLUDE });
 
       // Payment captured — the buyer's "we've got it" becomes a real
       // confirmation. Fired inside the transaction callback but never
       // awaited, so a failed message cannot roll back a captured payment.
       void this.orderNotifications.notifyBuyerOfStatus(orderId, 'placed');
+      // The maker's first word of this order — itemised, so they can start.
+      void this.orderNotifications.notifyHomeKraftersOfNewOrder(orderId);
 
       return mapOrder(updated);
     });
@@ -919,6 +1117,15 @@ export class OrdersService {
       }
       if (order.status === 'pending_payment') {
         throw new ConflictException('Cannot refund an order that was never paid');
+      }
+      // Taken back into the basket before paying: cancelled, but never paid,
+      // so there is nothing to give back. If a payment did land afterwards it
+      // was credited to the wallet at capture (`markPaidByRazorpayTx`) and
+      // `refundStatus` is already `refunded` — the short-circuit above.
+      if (order.abandonedAt) {
+        throw new ConflictException(
+          'This order was never paid — the buyer took it back into their basket before paying, so there is nothing to refund',
+        );
       }
 
       const wallet = await this.walletService.getOrCreateWalletTx(tx, order.userId);
@@ -1002,40 +1209,119 @@ export class OrdersService {
   }
 
   /**
-   * Tx-scoped — called only from `PaymentsService.handleWebhook` (inside
+   * Tx-scoped — called only from `PaymentsService.settleCapture` (inside
    * its own transaction, after HMAC verification + webhook-event dedup),
    * never from a controller directly. Transitions `pending_payment ->
    * placed` and credits the order's cashback snapshot (0 for every order
-   * created since 2026-09-19, so only a legacy order still gets a credit);
-   * a no-op if the order was already transitioned (defensive idempotency
-   * for a redelivered/duplicate webhook that somehow got past the
-   * `WebhookEvent` dedup check).
+   * created since 2026-09-19, so only a legacy order still gets a credit).
+   *
+   * **Locked, and a compare-and-set (2026-09-19).** This read the order
+   * unlocked and wrote `placed` unconditionally, so a cancel committing
+   * between the two — the buyer taking an order back into their basket,
+   * say — was overwritten: a paid, placed order whose stock had already
+   * been put back and whose items were already in a basket again. The row
+   * is now locked (`cancelOrder`'s lock, so the two serialise) and the
+   * status re-checked inside it; the flip only applies to a row still at
+   * `pending_payment`.
+   *
+   * **A capture that arrives after the order was cancelled is not lost.**
+   * It used to return silently — the webhook acknowledged, the Razorpay
+   * order was marked captured, and the buyer's money sat with Razorpay
+   * against an order that no longer existed, while `verifyCheckout` told
+   * them it had worked. Now the amount is credited to their wallet through
+   * the ledger (`category: 'refund'`, the same as a cancellation refund)
+   * and `refundStatus` set to `refunded`, exactly as `cancelOrder` records
+   * a refund, and a warn line names the order and amount so an operator
+   * can see it happened. Never thrown: the webhook must answer 200 or
+   * Razorpay retries it for days.
+   *
+   * "Never paid" is `cancelled` with `refundStatus: 'none'`: a paid order
+   * that was cancelled has already been refunded by `cancelOrder`, which
+   * sets `refunded` in the same transaction. Any other state (an order
+   * that is already `placed` receiving a second capture, say) is logged
+   * and left alone — crediting there would be a guess about which of two
+   * payments is the extra one.
+   *
+   * Idempotent because its caller is: `settleCapture` claims a
+   * `WebhookEvent` per payment id and skips an already-`captured` Razorpay
+   * order, so a verify + webhook pair credits the wallet once.
    */
-  async markPaidByRazorpayTx(tx: Prisma.TransactionClient, orderId: string): Promise<void> {
+  async markPaidByRazorpayTx(
+    tx: Prisma.TransactionClient,
+    orderId: string,
+    captured?: { amount: number },
+  ): Promise<RazorpayPaidOutcome> {
+    await tx.$queryRaw`SELECT id FROM "Order" WHERE id = ${orderId} FOR UPDATE`;
     const order = await tx.order.findUnique({ where: { id: orderId } });
-    if (!order || order.status !== 'pending_payment') return;
+    if (!order) {
+      this.logger.warn(`Razorpay capture for order ${orderId} arrived but the order does not exist; nothing applied`);
+      return { kind: 'not_pending' };
+    }
 
-    await tx.order.update({ where: { id: orderId }, data: { status: 'placed' } });
+    if (order.status === 'pending_payment') {
+      const flipped = await tx.order.updateMany({
+        where: { id: orderId, status: 'pending_payment' },
+        data: { status: 'placed' },
+      });
+      if (flipped.count === 1) {
+        // Same as the wallet path: the webhook is where a card order
+        // actually becomes confirmed, so it is where the buyer hears so.
+        void this.orderNotifications.notifyBuyerOfStatus(orderId, 'placed');
+        // The maker's first word of this order — itemised, so they can start.
+        void this.orderNotifications.notifyHomeKraftersOfNewOrder(orderId);
 
-    // Same as the wallet path: the webhook is where a card order actually
-    // becomes confirmed, so it is where the buyer hears so.
-    void this.orderNotifications.notifyBuyerOfStatus(orderId, 'placed');
+        // Legacy orders only, as in `payWithWallet`: a new order's snapshot is 0.
+        const cashback = Number(order.cashbackEarned);
+        if (cashback > 0) {
+          const wallet = await this.walletService.getOrCreateWalletTx(tx, order.userId);
+          await this.walletService.postLedgerEntryTx(tx, {
+            walletId: wallet.id,
+            direction: 'credit',
+            category: 'cashback',
+            amount: cashback,
+            title: `Cashback — Order #${order.orderNumber}`,
+            refType: 'order',
+            refId: order.id,
+            lifetimeSavedDelta: cashback,
+          });
+        }
+        return { kind: 'placed' };
+      }
+    }
 
-    // Legacy orders only, as in `payWithWallet`: a new order's snapshot is 0.
-    const cashback = Number(order.cashbackEarned);
-    if (cashback > 0) {
+    if (order.status === 'cancelled' && order.refundStatus === 'none') {
+      const amount = captured?.amount ?? Number(order.total);
       const wallet = await this.walletService.getOrCreateWalletTx(tx, order.userId);
       await this.walletService.postLedgerEntryTx(tx, {
         walletId: wallet.id,
         direction: 'credit',
-        category: 'cashback',
-        amount: cashback,
-        title: `Cashback — Order #${order.orderNumber}`,
+        category: 'refund',
+        amount,
+        title: `Refund — payment received after order #${order.orderNumber} was cancelled`,
         refType: 'order',
         refId: order.id,
-        lifetimeSavedDelta: cashback,
       });
+      await tx.order.update({ where: { id: orderId }, data: { refundStatus: 'refunded' } });
+      this.logger.warn(
+        `Late capture: order ${orderId} (#${order.orderNumber}) was cancelled before its payment landed; credited ₹${amount.toFixed(2)} to the buyer's wallet`,
+      );
+      return { kind: 'late_capture', orderId, amount };
     }
+
+    this.logger.warn(
+      `Razorpay capture for order ${orderId} (#${order.orderNumber}) arrived while the order was "${order.status}" (refund: ${order.refundStatus}); nothing applied`,
+    );
+    return { kind: 'not_pending' };
+  }
+
+  /**
+   * Tell the buyer their late payment is in their wallet. Called by
+   * `PaymentsService.settleCapture` **after** its transaction commits —
+   * a message that says "it is back in your wallet" must not go out for a
+   * credit that then rolled back.
+   */
+  notifyLateCaptureCredited(orderId: string, amount: number): void {
+    void this.orderNotifications.notifyBuyerOfRefund(orderId, amount);
   }
 
   /**

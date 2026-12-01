@@ -16,6 +16,7 @@ import { MealPlanDayMenusService } from '../meals/day-menus.service';
 import { SellerListingsService } from '../seller/listings.service';
 import { CreateAdminProductDto } from './dto/create-admin-product.dto';
 import { UpdateListingDto } from '../seller/dto/update-listing.dto';
+import { notAbandonedWhere } from '../common/orders/order-money';
 
 const DEFAULT_CATALOG_PAGE_SIZE = 25;
 
@@ -304,7 +305,9 @@ export class AdminCatalogService {
       productIds.length
         ? this.prisma.orderItem.groupBy({
             by: ['productId'],
-            where: { productId: { in: productIds } },
+            // An order the buyer took back into their basket was never
+            // an order for this listing (`Order.abandonedAt`).
+            where: { productId: { in: productIds }, order: notAbandonedWhere },
             _sum: { quantity: true },
             _count: { id: true },
           })

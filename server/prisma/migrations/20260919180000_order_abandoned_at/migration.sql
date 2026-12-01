@@ -1,0 +1,16 @@
+-- The marker for an order the buyer took back into their basket before
+-- paying (`POST /orders/:id/return-to-cart`, 2026-09-19).
+--
+-- An order is written at `pending-payment` before it is paid, so a buyer
+-- who opens the payment sheet and changes their mind leaves a real row
+-- behind. Returning it to the basket cancels it (stock comes back, the
+-- cart is rebuilt) and stamps this column — the difference between "the
+-- buyer never paid and never meant to" and "the order was cancelled",
+-- which feeds a maker's public cancellation rate and every dashboard
+-- count. Every reader of order counts excludes rows where it is set
+-- (`common/orders/order-money.ts`).
+--
+-- Additive and nullable, no default, nothing backfilled: NULL means
+-- "not abandoned", which is what every existing row is. Safe to run
+-- against a live database — it takes no table rewrite and no index.
+ALTER TABLE "Order" ADD COLUMN "abandonedAt" TIMESTAMP(3);

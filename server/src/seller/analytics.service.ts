@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { Seller } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
-import { countedOrderWhere } from '../common/orders/order-money';
+import { countedOrderWhere, notAbandonedWhere } from '../common/orders/order-money';
 
 export interface SellerDailyPoint {
   date: string;
@@ -316,7 +316,10 @@ export class SellerAnalyticsService {
     if (buyerIds.length === 0 || productIds.length === 0) return firstAt;
 
     const orders = await this.prisma.order.findMany({
-      where: { userId: { in: buyerIds }, items: { some: { productId: { in: productIds } } } },
+      // Not an abandoned one: an order the buyer took back into their
+      // basket before paying (`Order.abandonedAt`) never happened, so it
+      // must not make their first real order read as a repeat.
+      where: { ...notAbandonedWhere, userId: { in: buyerIds }, items: { some: { productId: { in: productIds } } } },
       select: { userId: true, placedAt: true },
     });
     for (const { userId, placedAt } of orders) {

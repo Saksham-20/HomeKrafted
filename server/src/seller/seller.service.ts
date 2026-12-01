@@ -13,7 +13,7 @@ import {
   vendorTypeForSpecialties,
 } from '../seller-applications/specialty-taxonomy';
 import { RequestUser } from '../common/types/jwt-payload.type';
-import { countedOrderWhere, revenueStatusSql } from '../common/orders/order-money';
+import { countedOrderWhere, revenueOrderSql } from '../common/orders/order-money';
 import { mapVendor } from '../catalog/mappers/vendor.mapper';
 import { UpdateStorefrontDto } from './dto/update-storefront.dto';
 import { SetDiscountDto } from './dto/set-discount.dto';
@@ -417,7 +417,7 @@ export class SellerService {
         FROM "OrderItem" oi
         JOIN "Order" o ON o.id = oi."orderId"
         WHERE o."placedAt" >= ${todayStart.toISOString()}::timestamp
-          AND o."status" IN ${revenueStatusSql}
+          AND ${revenueOrderSql('o')}
           AND oi."productId" IN (
             SELECT id FROM "Product" WHERE "vendorId" = ${vendorId}
           )

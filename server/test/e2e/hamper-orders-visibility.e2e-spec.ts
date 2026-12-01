@@ -79,6 +79,8 @@ describe('hamper orders reach their maker', () => {
       .set(auth(buyer))
       .send({ defaultAddressId: address.id, paymentMethod: 'wallet', shipments: [] })
       .expect(201);
+    // Paid, so it reaches the maker's queue — an unpaid order does not.
+    await h.api().post(`${API_PREFIX}/orders/${res.body.id}/pay`).set(auth(buyer)).expect(201);
 
     // Commission is off by default in this harness (matches production's
     // default), so the hamper's base — box + its one product line — is

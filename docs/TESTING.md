@@ -194,20 +194,77 @@ replaces the initial-letter disc on the profile row.
 
 ### An order that was never paid
 
-Place an order with **Card / UPI** and close the Razorpay window instead
-of paying. The order exists, at "Payment pending", and your cart is empty
-— that is by design (the order holds the items).
+**Every order is created before it is paid, and creating it empties your
+cart** — so closing the Razorpay window leaves you with a saved order at
+"Payment pending" and an empty basket, by design (the order holds the
+items). There are two ways out, and **neither happens by itself**: pay it,
+or take the items back into the basket. Closing the payment window never
+cancels anything — that window also closes after a declined card and on a
+stray click, so calling the order off there would destroy work somebody
+only meant to pause.
 
-Open it from **Account → Orders**. The row says **"Finish paying"**, and
-the order itself carries a **Complete payment** panel with the total and
-a button that reopens the same Razorpay payment. Three things to check:
+**From Account → Orders.** Place an order with **Card / UPI** and close the
+Razorpay window. (With `NEXT_PUBLIC_USE_MOCK=true` there is no payment
+sheet; the mock keeps one unpaid wallet order, **HK2042 for ₹678**, for
+exactly this.) Open **Account → Orders**:
 
-- **Paying from there places the order** — status moves off "Payment
-  pending" and the maker sees it.
-- **Closing the window again changes nothing** and says so; the order is
-  still there.
-- **A paid order shows no such panel.** A pay button beside a paid order
-  is how somebody pays twice.
+- A calm banner reads **"1 order is waiting for payment"**. The row says
+  **"Finish paying"**, with a **Complete payment** button under it (the row
+  itself is still a link to the order).
+- The popup shows the order number, the first three items and **"and N
+  more"**, the total, how it was going to be paid, and **"Nothing has been
+  charged yet."** It offers **Pay ₹… now** (or **Pay ₹… from wallet**),
+  **Return items to cart** and **Not now**.
+- **Pay** completes it: the row becomes **Placed**, a "Payment received —
+  #… is now with the maker" line appears, and the maker sees the order. A
+  wallet order the balance can't cover says so and shows **Add money**
+  beside the pay button — **Return items to cart** is the other way out.
+- **Return items to cart** is a two-step. The first press shows "Your
+  items go back to your basket and this order is cancelled. You have not
+  been charged." and moves focus to the confirming button; **Keep this
+  order** backs out. Confirm, and you land on `/checkout` with the basket
+  rebuilt (gift wrap intact) and the order gone from the list. If anything
+  couldn't come back — a maker paused it, food is closed, another maker is
+  already in your basket, stock ran out — you get a **report naming each
+  item and the reason** and a **Go to basket** button instead; the order is
+  cancelled either way.
+- **Escape**, clicking the dim area and **Not now** close the popup and give
+  focus back to the button that opened it — but do nothing while a payment
+  or a return is in flight. Closing changes nothing: the order is still
+  there.
+- **A paid order shows no such controls**, and neither does a
+  **cash-on-delivery** order (it sits at "Payment pending" by design, the
+  server refuses to take it online or to abandon it). If you paid it in
+  another tab first, "Return items to cart" says the order was already
+  handled and refreshes to what it is now, rather than failing.
+
+**From checkout.** Choose **Card / UPI**, place the order and close the
+Razorpay window. Expect **"Your order is saved, but it isn't paid yet"**
+instead of the form, with **Try payment again**, **Return items to cart**
+(the same two-step) and a link to Account → Orders — and nothing cancelled
+by the close itself. **Try payment again** pays the *same* order; it never
+places a second one. **Return items to cart** rebuilds the basket (the cart
+badge updates), and a fresh **Place order** then creates a **new** order —
+it must not hand back the cancelled one. A refresh mid-payment lands on the
+empty-cart page, whose hint now says an unpaid order can be finished or its
+items put back from Account → Orders.
+
+**On the order itself.** The unpaid card carries the same **Pay** and
+**Return items to cart** controls (**Complete payment** / **Pay from
+wallet** keep their old labels there). The **Payment** line reads
+**"Wallet — not paid yet"** or **"Card / UPI — not paid yet"**, and **"Paid
+from wallet"** only appears once money has actually moved. Cancelling an
+unpaid order says nothing was charged and there is nothing to refund. A
+cancelled order with no refund reads "If anything was charged for it,
+you'll see it returned to your wallet." A checkout confirmation for an order
+the bank hasn't confirmed yet reads **"Almost there — payment pending"** with
+a clock, not "Order placed!".
+
+While a payment is waiting for the bank's confirmation, nothing may say
+"nothing has been charged", offer to pay again or offer to return the items —
+money may have moved. Not manually reproducible on demand: a payment that
+lands **after** the order was returned is credited to the wallet (and the
+buyer told), covered by `server/test/e2e/return-to-cart.e2e-spec.ts`.
 
 ### The HomeKrafter menu
 
@@ -536,15 +593,28 @@ Sign in as **Ananya**.
 **New on 2026-09-05 — check these first on a wide screen (1440px+):**
 
 - **The header has two rows.** Top: the logo, a wide search box, then
-  wallet, wishlist, account and cart. Underneath: **Homemade Food ·
-  Handcrafted Gifts · Occasions · Subscription Plans · Bulk & Party
-  Orders · About Us**. Click into the search box without clicking
-  anything else first — it must be typable where it stands and must not
-  change size when you focus it. Hovering the first three tabs still
-  opens their dropdown panels. On the **home page only** the bar is
-  different on purpose: one row, tabs centred over the hero, no search
-  and no wallet, and the logo fades in as you scroll past the big
-  lockup. Narrow the window below ~1190px and the whole tab strip should
+  wallet, wishlist, account and cart. Underneath: **Food · Gifts · Winter
+  Edit · Occasions · Meal Plans · Bulk Orders · About Us**. Click into the
+  search box without clicking anything else first — it must be typable
+  where it stands and must not change size when you focus it. Hovering
+  Food, Gifts and Occasions still opens their dropdown panels. On the
+  **home page only** the bar is compact — logo at left, then "Delivering
+  to …", a **search icon** that opens into a field when you click it (or
+  Tab to it; Escape or clicking away closes it, unless you typed
+  something), and the icons, with the tab strip under it (below 1190px
+  "Delivering to …" is centred on its own line); it sticks to the top as you scroll and
+  gains a soft shadow once the hero has gone under it. There is no
+  announcement strip above the header. **Snow:** small flakes drift down
+  inside the home page's photograph and along the top of the footer on
+  every shopper page (the footer's top edge also has a snow cap). They
+  must never cross the headline, buttons or footer links. **Pause snow**
+  (bottom-right of the hero; also in the footer's last line) stops it
+  everywhere, turns into **Let it snow**, and should stay paused on the
+  next page and after a reload. With "Reduce motion" on in your OS there
+  is no snow and no button. With something in the cart, scroll to the
+  very bottom on a laptop: the floating cart pill must not cover the
+  footer's last line.
+  Narrow the window below ~1190px and the whole tab strip should
   disappear into the hamburger — and inside the drawer, nothing should be
   listed twice.
 - **Pages are wider.** Content should run to about 1440px instead of
@@ -577,15 +647,9 @@ Sign in as **Ananya**.
   notice time over 30 minutes for **that listing**, so most cards
   correctly have none.
 
-- Home page — the **split landing screen** first: two halves, food on the
-  left and gifts on the right. Move the pointer onto one and it should
-  open to about three quarters of the width, smoothly, and give the width
-  back when you leave. Tab to each half with the keyboard — the same
-  thing should happen, and the focus ring must be visible on the
-  photograph. On a phone, scroll: whichever half you are looking at
-  should be the taller one. If your system is set to **reduce motion**,
-  both halves should simply stay level — that is correct, not a bug.
-- Home page — banners, category tiles, the video reel rail
+- Home page — see **"The seasonal home page (2026-11-24)"** below. The
+  older notes after it, "The landing page (2026-09-23)", describe the page
+  it replaced and no longer apply.
 - **Shop (Homemade Food)** — this now opens on **kitchens**, not dishes:
   one card per home kitchen, with how far away they are, what they mostly
   make, whether it is all vegetarian, how many dishes they have and four
@@ -614,9 +678,6 @@ Sign in as **Ananya**.
 - **The nav tabs drop menus** (desktop): hover or keyboard-Tab onto
   Homemade Food / Handcrafted Gifts / Occasions and a panel of shortcuts
   should appear; every row should land on a sensibly narrowed page.
-- **The landing page's logo** starts only in the hero; scroll past the
-  first screen and it should fade into the top bar (and back out when
-  you scroll up).
 - **Demo maker faces** — each seeded kitchen/maker shows its own drawn
   character (never the same drawing twice); the Homekrafted house
   storefront shows a placeholder, which is correct.
@@ -815,13 +876,17 @@ Worth trying to break:
 ### 7. HomeKrafter dashboard
 Sign in as any of the three HomeKrafter accounts.
 
-**Order messages (2026-11-21).** Besides "New order" and "was cancelled",
-a HomeKrafter gets a notification (bell, email, and WhatsApp once it is
-live) when a rider or courier picks it up or delivers it, when an admin
-changes its status, when a return closes, and — on an order shared with
-another HomeKrafter — when the other one accepts or packs it (2026-12-01).
-Moving an order yourself sends you nothing. Report a status change on one
-of your orders that you were not told about.
+**Order messages (2026-11-21, payment rule 2026-11-22).** "New order"
+arrives **only once the buyer has paid** (card/UPI/wallet) — at checkout
+only for cash on delivery. Press Place order and close the payment sheet:
+the HomeKrafter must get nothing, and the order must not appear in their
+Orders list. Besides "New order" and "was cancelled", a HomeKrafter gets a
+notification (bell, email, and WhatsApp once it is live) when a
+rider or courier picks it up or delivers it, when an admin changes its
+status, when a return closes, and — on an order shared with another
+HomeKrafter — when the other one accepts or packs it. Moving an order yourself sends you
+nothing. Report a status change on one of your orders that you were
+not told about.
 
 Every HomeKrafter now sees **one dashboard with the same full menu**:
 Dashboard, Analytics, Products, Snacks menu, Meal plans, Orders, Shop
@@ -943,8 +1008,13 @@ Then exercise the rest:
 - **Products / Snacks menu** — create a new one, edit an existing one
 - **Orders** — open an order, move it through its statuses
 - **Pickups** — open a pickup, update it
-- **Earnings & payouts** — earnings and payout history
-- **Reviews** — customer reviews, and replying to one
+- **Earnings & payouts** — earnings and payout history. While a request
+  is still waiting to be settled, **Request payout** is greyed out and the
+  card says why; it comes back once that payout is paid.
+- **Reviews** — customer reviews, and replying to one. A product review's
+  tag names the product ("Review of Mango Thokku Pickle"). If a reply
+  fails to post, the box stays open with your words in it and a sentence
+  saying what went wrong.
 - **Shop page** — edit your public shop page, then view it as a shopper
 
 **Important:** a HomeKrafter must only ever see their **own** data. If you
@@ -1222,16 +1292,18 @@ which days are busy.
   [/guides/first-time-gifting](https://homekrafted.in/guides/first-time-gifting).
   Guides do not have to belong to an occasion — that one deliberately
   doesn't.
-- The **home page** shows a seasonal band above the occasion grid when
-  the nearest dated occasion is within six weeks. If nothing is close, the
-  band is absent — that is correct, not a missing element.
+- The **home page's** occasions list marks the nearest dated occasion in
+  red, with a dot and its countdown, when it is within six weeks. If
+  nothing is close, no row is red — that is correct, not a missing
+  element. Every dated row still shows its countdown; undated ones say
+  "Any day".
 
 Admin: **Collections → Occasions** is where dates get set. Worth trying:
 
 - Set a date, save, and check the hub countdown moves.
 - Clear a date and the occasion drops out of "Coming up" into "Any time of
   year".
-- Push a date more than six weeks out and the home band disappears.
+- Push a date more than six weeks out and its home-page row stops being red.
 
 > Festival dates are set by hand, on purpose. Diwali and Raksha Bandhan
 > are lunisolar — they land on a different date every year — so there is
@@ -1280,6 +1352,9 @@ optionally, a last day. Worth trying:
 - Try 80%. Refused: 50% is the ceiling.
 - Try a last day in the past. Refused, with a sentence saying what to do.
 - Set it back to 0. Everything returns to full price immediately.
+- With no sale running and the box at 0, the button reads **Start the
+  sale** and can't be pressed. **Turn the sale off** only appears while a
+  sale is live.
 
 > **The sale comes out of the HomeKrafter's earnings, not our fee**, and
 > the card says so in rupees before the field. That is the honest
@@ -1635,6 +1710,13 @@ product is theirs to make and stays.
 
 ### The listing form asks different questions (2026-09-14)
 
+**Adding a product, quick checks (2026-11-22).** Guided flow on *Handmade
+Jewellery*: the last step shows Size and Material marked *required*, and
+Submit without them stays on the step saying what to fill. Type a name,
+reload: "We kept what you had started" appears; **Start fresh** clears it.
+On **Products**, the copy icon (**Duplicate**) opens a new listing with
+everything but name and photos filled in.
+
 **HomeKrafter → Products → Add a product**, then the long form (the guided
 flow links to it from every step).
 
@@ -1672,20 +1754,137 @@ Worth trying on purpose:
   possible. Ingredients are required for food, so a listing made before we
   asked will stop you — but it will now take you straight to the field.
 
-### The landing page (M52)
+### The seasonal home page (2026-11-24)
 
-- The first screen is the whole opening set — small line, the big
-  lockup, the slogan, both photo panels, the four-point strip — with
-  **nothing above it**: on the home page the header is only the three
-  profile icons floating top-right. **Scroll down** and a white bar
-  slides in with the three tabs centred. Search and the wallet chip are
-  not on the home page at all (they are on every other page, and in the
-  phone menu).
-- **Hover a panel** (mouse/trackpad): the lockup and slogan fold away and
-  the panel grows to fill the screen; move off and they come back. Not
-  on a phone, and not with *Reduce motion* on — both are correct.
-- The pieces rise in one after another on load; with *Reduce motion* on
-  they simply appear.
+The client's "Winter Edit" design. Check it at desktop width and on a phone.
+
+- **First screen:** "Winter tastes better when it's made at home." over
+  a wide photo split on a slant: **Handcrafted gifts** on the right (the
+  wider half, lit, gold arrow) opens `/gifts`; **Homemade food** on the
+  left (frosted over and blue-grey, "Coming soon") opens `/shop`. Snow lies
+  along the top and bottom edges and falls over the top of the photos,
+  never across the words. On a computer, move the pointer toward one side:
+  that half widens and warms up, the other turns cold and frosty; in the
+  middle nothing moves. Tabbing to a half does the same. On a phone the
+  two are cards, gifts first. **Pause snow** (top right of the photos)
+  stops every snowing area on the page.
+- **What are you in the mood for?** — six photo tiles. Each one opens a
+  real page (meal plans, sweets, bakes, snacks on WhatsApp, hampers,
+  gifts). On a phone they are a row you swipe.
+- **The Winter Edit** — a dark green band with snow lying along its top
+  edge and a little snow falling past four photo tiles (never across the
+  headline on the left, or above it on a phone). The tiles have their names
+  over the picture; "Explore collections" sits under the headline.
+- **Bestsellers this week** — real listings, not the design's examples,
+  and **no food while food orders are closed** (gifts only). The round
+  arrow on the right pages along; it disappears at the end. On a phone,
+  swipe. On a card with more than one photo, the small arrows on the
+  photo change the picture and stay on the page; the heart saves it
+  without opening the product; a click anywhere else opens the product.
+- **On a phone, the menu (☰) shows "Food" with a "Coming soon" tag** while
+  food orders are closed, as the desktop tab row does.
+- **A product page's photo viewer** (the expand button on the photo) covers
+  the whole page; nothing from the "Pairs well" row shows through it.
+- **Two banners** — home kitchens and the gifting edit.
+- **Shop gifts by recipient** — six tiles; each opens `/gifts` already
+  filtered (For her, For him, For kids, For couples, For colleagues, For
+  the home). The dark card opens meal plans.
+- **The Homekrafted app** — the last section before the footer: the app's
+  tile, a "Coming soon" tag, App Store / Google Play badges saying
+  "Coming soon on …", and a **Join the waitlist** box (since 2026-11-29).
+  The badges are not links and do nothing when pressed; on a phone they
+  stack under the words.
+- **Footer (every page):** a snow cap along its top edge with a little
+  snow falling behind it, then
+  Explore / Customer Care / About Homekrafted / Stay in the loop, then a
+  row with every policy page, then the copyright line. "Follow
+  @_homekrafted" opens Instagram in a new tab — there is no email signup.
+
+### The Winter Edit launch, new pages and delivery slots (2026-11-29)
+
+**Home page, top to bottom** (new sections in bold): first screen →
+**The Winter Edit 2026** with a countdown (days/hours/minutes/seconds to
+Christmas, then New Year, then Lohri — it should tick, and show the date
+it counts to) → **five promises** (Verified Home Entrepreneurs, Homemade
+with Love, Secure Payments, Freshly Prepared, Scheduled Deliveries) →
+mood tiles → Winter Edit band → **Occasions by Homekrafted** (occasion
+tiles + what a dated delivery includes) → bestsellers → banners →
+recipients → **"Building India's largest home entrepreneur ecosystem"**
+(the vision and the six achievements, partner logos unchanged) → **The
+Salt Magic / Home Services — coming soon** → **Become a Home
+Entrepreneur** (six tracks) → the app.
+
+- **"Opening soon" is right today.** While food is closed and gifts go to
+  ISB only, "Scheduled Deliveries" and the Occasions band's day, time and
+  add-on rows say *opening soon*, and no Express row shows. That is not a
+  bug — nobody can reach a delivery slot yet.
+- **Every Notify me / Join the waitlist box** takes an email or a phone
+  number and says *you're on the list* only once it saved. Sending the same
+  one twice is fine (still one entry). Too many tries in a minute shows an
+  error — that's the rate limit.
+- **Menu:** on a phone (☰) all 13 items in the client's order, three with
+  a *Soon* tag. On a computer the strip has 11 tabs: those three sit under
+  one **Coming soon** tab (hover for the list; click opens a page with all
+  three). It must stay on one line at any width above ~1190px, with no
+  sideways scroll.
+- **New pages:** `/become-a-home-entrepreneur` (six tracks; each "Apply"
+  opens the application with that line already ticked — Home Service
+  Professionals says it's opening soon), `/franchise` (a short form: name,
+  phone, city), `/corporate` (now titled **Corporate & Bulk Orders**, with
+  who it's for and how a quote works above the form), `/coming-soon`,
+  `/salt-magic`, `/home-services`, `/app`. `/about` gains the vision and
+  the achievements.
+- **Admin → Waitlists** (Inbox group, needs *support*): every sign-up and
+  franchise enquiry, filterable by topic, with a count per topic.
+- **Admin → a shelf → "Buyer picks a delivery slot"**: switch it on for
+  cakes, flowers or gift combos. **Settings → Express delivery fee**: 0
+  keeps express off.
+- **Checkout with a slot** (only reachable once "Deliver to me"/"Send as a
+  gift" or food is opened): a basket with something from a switched-on
+  shelf asks **Pick a day & time** (tomorrow to a week out, four three-hour
+  windows from 9 AM to 9 PM) or **Express — today by 9 PM** (+fee, until 5 PM).
+  Placing without a time says so. A row of **add-ons** from the same maker
+  appears when an admin has filled the `add-ons` collection. The
+  confirmation and every order screen (yours, the maker's, admin's) show
+  *Delivery: Sat, 5 Dec · 3 PM – 6 PM* or *Express · today by 9 PM*.
+- **Gift wrap and a message card now stick on an ISB order** too; the
+  confirmation says *A handwritten message card is included*.
+
+### The landing page (2026-09-23)
+
+A full redesign — every section is laid out differently and each one does
+something when you reach for it. Check it at desktop width and on a phone.
+
+- **First screen:** "Homemade, handpicked." with the Homekrafted wordmark
+  above it, the ISB crochet banner taped down at an angle, and four
+  product photos scattered round it. **Drag a photo** — it should move
+  wherever you put it inside that area and stay there; a quick click
+  (without dragging) opens the product; a drag must **not** open it. On a
+  phone the photos are a row you swipe instead, and under the banner its
+  words are repeated as readable text with a "Shop crochet" link.
+- **Send one, or order in:** two photos split by a diagonal, gifts wider.
+  Point at the far left or far right and that side opens wider; the middle
+  opens nothing. Tab onto either link — the same thing happens. With
+  *Reduce motion* on, or on a phone, nothing opens — correct.
+- **See what arrives** (the reels) is the third section — see the Reels
+  notes below.
+- **This week's bestsellers / trending:** click the small "trending" word
+  next to the heading to switch lists. The All · Gifts · Food · Combos
+  tabs move a dark marker and deal the cards back in; arrow keys move
+  between tabs. Every other column of cards sits lower — by design.
+- **The sentence:** point at (or tap) any underlined phrase — it fills in
+  red and the dark card beside it explains the rule. "Opening soon"
+  appears while food orders are closed.
+- **Someone you owe a present:** hover down the list — a picture follows
+  the pointer (a product for that occasion, or its initial in a gold ring
+  when none is tagged). On a phone each row has a small picture instead.
+- **Other ways in** (four tilted notes that straighten on hover),
+  **categories** (round photo stickers), **How this works** (on a desktop
+  the big word on the left stays put and changes — Browse. / Order. /
+  Unwrap. — as you scroll the steps past it), two promo cards, the
+  questions (first one open), and the dark "Your kitchen is already a
+  business." closing section, whose button leans slightly toward the
+  pointer.
 
 ### Reels — real clips (M52)
 
@@ -1706,8 +1905,8 @@ and @eatwith_aditi's biryani clip (credited to her handle, not ours).
   and again to resume; a thin gold line along the foot shows progress.
   ← / → and the arrows move between reels; Escape closes; Tab stays
   inside.
-- The rail is the **second thing on the page** after the split, under
-  "From real orders · See what arrives". There are exactly four cards.
+- The rail is the **third section** on the home page, straight after the
+  gifts/food doors, under "See what arrives". There are exactly four cards.
 
 ---
 
@@ -1726,7 +1925,7 @@ and @eatwith_aditi's biryani clip (credited to her handle, not ours).
 | The **video reel rail** always shows the same clips | Reels aren't wired to the backend yet — they come from fixed sample data. |
 | Web addresses containing **`/seller`** | Internal naming; the visible wording is HomeKrafter. |
 | **No Seller Guidelines, Seller Support, Offers or Events** in the footer or sitemap | The client listed them and supplied no content. They are left out rather than shown as dead links. |
-| The home page has **no seasonal band** | Nothing dated is within six weeks. The band is not permanent furniture. |
+| No occasion on the home page is **marked in red** | Only a dated occasion within six weeks gets the red dot and its countdown in red. Nothing dated is that close. |
 | An occasion with **no countdown** on the hub | It has no date set — birthdays and thank-yous have no season. |
 | A kitchen with **no story or photos** on its storefront | Nobody has filled that profile in yet. Sections with no content are hidden rather than shown empty. |
 | **"0 orders delivered"** on a well-rated kitchen | Ratings are seeded demo data; delivered-order counts are real. They will disagree on staging until orders are actually placed. |
@@ -1737,7 +1936,7 @@ and @eatwith_aditi's biryani clip (credited to her handle, not ours).
 | Anjali's **Menu** has a snack marked **"Needs a change"** | Seeded on purpose. It is the one demo listing an admin has rejected, so the screen that shows a HomeKrafter *why* something is off the site is actually on screen somewhere. The reason under it is the admin's words, verbatim. |
 | The seller's mode switch in the header is an **icon with no label** | It reads "Switch to selling" on hover and to a screen reader. The labelled version was 147px wide and pushed the cart icon off the right of the screen. The drawer below 1190px still spells it out. |
 | Signing in as a HomeKrafter shows the **portal instantly, with a grey pill where the kitchen name goes** for a beat | By design as of 2026-08-11. The name arrives from its own request; the pill is the honest "still loading". What you must **never** see in that beat: the "Sign in as a HomeKrafter" wall (that was a bug — it told a signed-in cook their sign-in had failed), the word "undefined", or a *different* kitchen's name. Report any of the three. The Continue button also stays busy until the portal paints — a second click should be impossible. |
-| The header nav shows only **three links** | By design as of 2026-08-13. It was six, and the row (capped at 1092px by the page container) could not also fit a usable search box — the field rendered as a small circle you had to click open. The nav now carries the three catalogues; **Occasions, Meal plans, Corporate & bulk and Snacks on WhatsApp are the four tiles directly under the hero** on the home page, and all six are in the hamburger drawer below 1190px. The search should be a **full, typable box at rest** — if it is a circle again, or if it changes size when you click it, that is a regression worth reporting. |
+| The desktop tab strip has a **Coming soon** tab instead of The Salt Magic, Home Services and Download App | By design (2026-11-29). The client's 13 menu items don't fit one row; the three not-yet-open ones fold under one tab (hover for the list). The phone menu (☰) lists all 13. Anything wrapping onto a second line, or a sideways scroll, *is* a bug. |
 | **A rider can't sign in on the real site** | The rider app signs in by phone OTP only and no SMS provider is connected, so a code reaches nobody. A tester's number goes on the server's `OTP_TEST_PHONES` for the length of the test (never permanently — it is an auth bypass) |
 | The rider pages say **"Some business details are not published yet"** | The registered address, phone number and grievance officer in `lib/legal.ts` are still blank. The banner is the site being honest about it |
 

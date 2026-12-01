@@ -4,7 +4,7 @@ import { AdminOrderType } from './orders.service';
 import { AdminSettingsService } from './settings.service';
 import { AdminSupportService } from './support.service';
 import { markUpFactor } from '../common/pricing/commission';
-import { countedOrderWhere, revenueOrderWhere, revenueStatusSql } from '../common/orders/order-money';
+import { countedOrderWhere, notAbandonedSql, notAbandonedWhere, revenueOrderSql, revenueOrderWhere } from '../common/orders/order-money';
 
 export interface AdminDashboardSnapshot {
   /** Sum of every unified order/booking/snack-order total — a proxy for GMV; nets nothing out (vendor payout share is a `Payout`-ledger concern, not this KPI). */
@@ -421,7 +421,7 @@ export class AdminDashboardService {
       FROM (
         SELECT date_trunc('day', "placedAt") AS d, "total" AS amount
           FROM "Order"
-          WHERE "placedAt" >= ${since}::timestamp AND "status" IN ${revenueStatusSql}
+          WHERE "placedAt" >= ${since}::timestamp AND ${revenueOrderSql()}
         UNION ALL
         SELECT date_trunc('day', "createdAt"), "estimatedTotal"
           FROM "LaundryBooking" WHERE "createdAt" >= ${since}::timestamp
@@ -487,7 +487,8 @@ export class AdminDashboardService {
                COUNT(DISTINCT oi."orderId")                             AS "orderCount"
         FROM "OrderItem" oi
         JOIN "Product" p ON p."id" = oi."productId"
-        WHERE oi."productId" IS NOT NULL
+        JOIN "Order" o ON o."id" = oi."orderId"
+        WHERE oi."productId" IS NOT NULL AND ${notAbandonedSql('o')}
         GROUP BY p."vendorId"
       `,
       this.prisma.$queryRaw<{ partnerId: string; revenue: unknown; orderCount: bigint }[]>`
@@ -572,7 +573,9 @@ export class AdminDashboardService {
    */
   private async computeProductLeaderboard(): Promise<AnalyticsProductRow[]> {
     const items = await this.prisma.orderItem.findMany({
-      where: { productId: { not: null } },
+      // An order the buyer took back into their basket was never one
+      // (`Order.abandonedAt`) — it must not lend a listing "units ordered".
+      where: { productId: { not: null }, order: notAbandonedWhere },
       select: { productId: true, name: true, price: true, sellerAmount: true, quantity: true },
     });
 

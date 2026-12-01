@@ -1,35 +1,28 @@
 "use client";
 
-import { useState } from "react";
 import { Card } from "@/components/ui/Card";
-import { Button } from "@/components/ui/Button";
-import { getOrder, payOrder } from "@/lib/api/orders";
-import { createRazorpayOrder } from "@/lib/api/wallet";
-import { openRazorpayCheckout } from "@/lib/payments/razorpay";
-import { apiErrorMessage } from "@/lib/api/errors";
-import { useAuth } from "@/lib/auth/AuthContext";
 import { formatCurrency } from "@/lib/format";
+import { needsPayment } from "@/lib/orders/pending-payment";
+import { isAwaitingConfirmation } from "@/lib/payments/complete-payment";
+import type { ReturnToCartResult } from "@/lib/api/orders";
 import type { Order } from "@/lib/types";
+import { PendingOrderActions } from "./PendingOrderActions";
+import { useCompletePayment } from "./useCompletePayment";
+import { useReturnToCart } from "./useReturnToCart";
 import styles from "./CompletePaymentPanel.module.css";
-
-/** The modal closed without a verified payment; carries Razorpay's reason if an attempt failed. */
-class PaymentDismissed extends Error {
-  constructor(readonly failureReason?: string) {
-    super("DISMISSED");
-  }
-}
-
-const RAZORPAY_KEY_ID = process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID ?? "rzp_test_placeholder";
 
 export interface CompletePaymentPanelProps {
   order: Order;
   /** Called with the re-read order once payment lands, so the screen re-renders around it. */
   onUpdated: (order: Order) => void;
+  /** Called the moment the server commits a return-to-cart, so the screen can show the order as cancelled. */
+  onReturned?: (result: ReturnToCartResult) => void;
 }
 
 /**
  * "This order still needs paying" — the way back into a payment that was
- * started and not finished (2026-09-04).
+ * started and not finished (2026-09-04), and, since 2026-09-19, the way to
+ * take the items back into the basket instead.
  *
  * **Every order is created before it is paid.** `OrdersService.create`
  * writes the row at `pending_payment` and **empties the cart in the same
@@ -42,142 +35,66 @@ export interface CompletePaymentPanelProps {
  * client had **no call site for `payOrder` outside checkout at all**.
  * This is that screen.
  *
- * Nothing new is needed server-side, which is the point:
- * `POST /payments/razorpay/order` already reuses the live Razorpay order
- * for a `pending_payment` order rather than minting a second payable page
- * (the double-charge guard), and `POST /orders/:id/pay` is already
- * idempotent. This panel is the missing button, not a new money path.
+ * The payment itself is `useCompletePayment` (shared with the orders-list
+ * dialog and checkout's recovery panel), and the two-step return is
+ * `useReturnToCart`; this component is the card around them. Two rules worth
+ * keeping:
  *
- * Two rules worth keeping:
- *
- * - **It renders only for `pending-payment`.** Any other status means the
- *   money question is settled, and a "pay" button beside a paid order is
- *   how somebody pays twice.
- * - **It re-reads the order from the server after the SDK reports
- *   success**, rather than assuming. The capture that actually places the
- *   order is the *webhook's*, and it may land a moment later — so a
- *   refetch that still says `pending-payment` is reported honestly
- *   ("we're confirming"), never painted as done.
+ * - **It renders for an order that needs paying, and for nothing else.**
+ *   Any other status means the money question is settled, and a "pay"
+ *   button beside a paid order is how somebody pays twice. Cash on delivery
+ *   is included in "nothing else": it sits at `pending-payment` by design
+ *   and the server refuses to take it online.
+ * - **Three things outlive the status.** The return that is in flight, the
+ *   report of one that left lines behind, and the sentence explaining that a
+ *   late payment went to the wallet — all describe an order that has
+ *   *stopped* being pending, and all would vanish with the card the moment
+ *   the parent re-rendered around the new status.
  */
-export function CompletePaymentPanel({ order, onUpdated }: CompletePaymentPanelProps) {
-  const { user } = useAuth();
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [note, setNote] = useState<string | null>(null);
+export function CompletePaymentPanel({ order, onUpdated, onReturned }: CompletePaymentPanelProps) {
+  const payment = useCompletePayment(order, onUpdated);
+  const returning = useReturnToCart(order, { onUpdated, onReturned });
 
-  if (order.status !== "pending-payment") return null;
+  const pending = needsPayment(order);
+  const reporting = returning.step === "report";
+  const creditedToWallet = payment.feedback?.kind === "credited-to-wallet";
+  // Paid, and waiting on the webhook: money may have moved, so the panel must
+  // not go on saying nothing was charged.
+  const settling = isAwaitingConfirmation(payment.feedback);
 
-  async function settle() {
-    // The webhook is what flips the row, and it can arrive a beat after
-    // the SDK's callback. One re-read, reported as it comes back.
-    const fresh = await getOrder(order.id);
-    if (fresh) onUpdated(fresh);
+  // The server cancels the order before the basket is re-read, so the order
+  // stops being pending while the press that did it is still `busy`. Returning
+  // null there took the "Returning items…" button off the screen mid-request
+  // and mounted the report fresh afterwards — an actions component whose
+  // first step is already `report` never sees a change, so it never moved
+  // focus to the outcome.
+  const returningNow = returning.step === "busy";
 
-    if (fresh && fresh.status !== "pending-payment") {
-      setNote(null);
-      return;
-    }
-
-    /**
-     * Two different sentences, and they were one until 2026-09-06.
-     *
-     * `getOrder` ends in a bare `catch { return undefined }`, so a 500, a
-     * 403 and a dropped connection all arrive here indistinguishable from
-     * "no such order" — and the old copy answered every one of them with
-     * **"Payment received"**. That is a fact only the webhook owns; the
-     * client's entire evidence is that Razorpay's SDK fired `onSuccess`,
-     * which this file's own header says is not proof.
-     *
-     * The old line also promised "This page will show it shortly", and
-     * nothing polls — `settle()` reads once and there is no interval
-     * anywhere. So it described an automatic update that never came.
-     */
-    setNote(
-      fresh
-        ? "Payment received — we're confirming it with the bank. Refresh in a moment to see it."
-        : "We couldn't confirm that payment just now. Nothing is lost — check this order again in a moment before paying twice.",
-    );
-  }
-
-  async function handlePay() {
-    setBusy(true);
-    setError(null);
-    setNote(null);
-    try {
-      if (order.paymentMethod === "wallet") {
-        // Idempotent server-side, and keyed per order rather than per
-        // click — a per-click key does nothing for the retry a timeout
-        // provokes (the M26 rule).
-        const paid = await payOrder(order.id, `order-pay-${order.id}`);
-        onUpdated(paid);
-        return;
-      }
-
-      const rzpOrder = await createRazorpayOrder({ purpose: "order", orderId: order.id });
-      // A mock order id means this deployment has no usable keys. Opening
-      // the SDK with one hangs forever with the page scroll-locked
-      // (`PaymentsService.cardPaymentsEnabled`), so refuse instead.
-      if (rzpOrder.mock) {
-        setError("Card payments aren't available right now. Please try again later.");
-        return;
-      }
-      await new Promise<void>((resolve, reject) => {
-        void openRazorpayCheckout({
-          keyId: rzpOrder.keyId || RAZORPAY_KEY_ID,
-          amountPaise: rzpOrder.amountPaise,
-          currency: rzpOrder.currency,
-          name: "Homekrafted",
-          description: `Order #${order.orderNumber}`,
-          orderId: rzpOrder.razorpayOrderId,
-          prefill: { name: user?.name, email: user?.email ?? undefined, contact: user?.phone ?? undefined },
-          onSuccess: () => resolve(),
-          onDismiss: (failureReason) => reject(new PaymentDismissed(failureReason)),
-          onError: reject,
-        }).catch(reject);
-      });
-      await settle();
-    } catch (err) {
-      if (err instanceof PaymentDismissed && err.failureReason) {
-        setError(`That payment didn't go through: ${err.failureReason}`);
-      } else if (err instanceof PaymentDismissed) {
-        setNote("No payment was taken. Your order is still here whenever you want to finish.");
-      } else {
-        setError(apiErrorMessage(err, "That payment didn't go through. Please try again."));
-      }
-    } finally {
-      setBusy(false);
-    }
-  }
+  if (!pending && !reporting && !returningNow && !creditedToWallet) return null;
 
   return (
     <Card className={styles.card}>
       <div className={styles.body}>
-        <span className={styles.title}>This order still needs paying</span>
-        <p className={styles.copy}>
-          Nothing has been charged and the maker hasn&rsquo;t started it yet. Your items are held on
-          this order — finish paying and it goes straight to their kitchen.
-        </p>
+        <span className={styles.title}>
+          {settling ? "Confirming your payment" : pending ? "This order still needs paying" : "About this order"}
+        </span>
+        {pending && !reporting && !settling && (
+          <p className={styles.copy}>
+            Nothing has been charged and the maker hasn&rsquo;t started it yet. Your items are held on
+            this order — finish paying and it goes straight to their kitchen, or put them back in your
+            basket.
+          </p>
+        )}
       </div>
-      <div className={styles.actions}>
+      {pending && !reporting && !settling && (
         <span className={styles.amount}>{formatCurrency(order.total)}</span>
-        <Button variant="primary" size="sm" onClick={handlePay} disabled={busy}>
-          {busy
-            ? "Opening payment…"
-            : order.paymentMethod === "wallet"
-              ? "Pay from wallet"
-              : "Complete payment"}
-        </Button>
-      </div>
-      {error && (
-        <p className={styles.error} role="status" aria-live="polite">
-          {error}
-        </p>
       )}
-      {note && !error && (
-        <p className={styles.note} role="status" aria-live="polite">
-          {note}
-        </p>
-      )}
+      <PendingOrderActions
+        order={order}
+        payment={payment}
+        returning={returning}
+        payLabel={order.paymentMethod === "wallet" ? "Pay from wallet" : "Complete payment"}
+      />
     </Card>
   );
 }

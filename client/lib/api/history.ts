@@ -17,7 +17,7 @@ import type { LaundryBooking, LaundryBookingStatus, Order, OrderStatus } from "@
 import { seedOrders } from "@/lib/data";
 import { ORDER_STAGE_LABEL } from "@/lib/kitchen-copy";
 import { isMockMode } from "./http";
-import { getPlacedOrders } from "./orders";
+import { getMockBuyerFixtureOrders, getOrder, getPlacedOrders } from "./orders";
 import { getPlacedBookings } from "./laundry";
 
 export type OrderHistoryKind = "order" | "laundry";
@@ -215,14 +215,30 @@ export async function getOrderHistory(): Promise<OrderHistoryEntry[]> {
     ? [
         ...seedOrders.map(toOrderEntry),
         ...liveOrders.map(toOrderEntry),
+        // The one unpaid order the mock keeps for the buyer screens only
+        // (`makePendingPaymentFixture`) — empty in real mode.
+        ...getMockBuyerFixtureOrders().map(toOrderEntry),
         ...liveBookings.map(toBookingEntry),
       ]
     : [...liveOrders.map(toOrderEntry), ...liveBookings.map(toBookingEntry)];
   return entries.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
 }
 
-/** Single entry by `Order.id`/`LaundryBooking.id`, for the `/account/orders/[id]` detail route. */
+/**
+ * Single entry by `Order.id`/`LaundryBooking.id`, for the `/account/orders/[id]` detail route.
+ *
+ * Falls back to `GET /orders/:id` when the list does not hold it. The list
+ * omits an order on purpose once its items have been returned to the basket
+ * (`Order.abandonedAt` — it is not an order the buyer has), and the detail
+ * route must still resolve it: a link somebody kept or shared would
+ * otherwise say "We couldn't find that order" about an order that exists,
+ * shown as `cancelled`. It also covers anything past the newest hundred the
+ * list fetches, which used to 404 here too.
+ */
 export async function getOrderHistoryEntry(id: string): Promise<OrderHistoryEntry | undefined> {
   const all = await getOrderHistory();
-  return all.find((entry) => entry.id === id);
+  const found = all.find((entry) => entry.id === id);
+  if (found) return found;
+  const order = await getOrder(id);
+  return order ? toOrderEntry(order) : undefined;
 }

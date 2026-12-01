@@ -2,7 +2,11 @@ import { OrderStatus } from '@prisma/client';
 import {
   COUNTED_ORDER_STATUSES,
   REVENUE_ORDER_STATUSES,
+  countedOrderSql,
   countedOrderWhere,
+  notAbandonedSql,
+  notAbandonedWhere,
+  revenueOrderSql,
   revenueOrderWhere,
   revenueStatusSql,
   countedStatusSql,
@@ -66,9 +70,12 @@ describe('order money status sets', () => {
     expect([...all].sort()).toEqual([...accountedFor].sort());
   });
 
-  it('exposes the same sets as Prisma where clauses', () => {
-    expect(countedOrderWhere).toEqual({ status: { in: COUNTED_ORDER_STATUSES } });
-    expect(revenueOrderWhere).toEqual({ status: { in: REVENUE_ORDER_STATUSES } });
+  it('exposes the same sets as Prisma where clauses, each carrying the abandoned exclusion', () => {
+    // The exclusion rides with the status set so a caller who picks either
+    // constant gets the whole rule and cannot forget half of it.
+    expect(countedOrderWhere).toEqual({ status: { in: COUNTED_ORDER_STATUSES }, abandonedAt: null });
+    expect(revenueOrderWhere).toEqual({ status: { in: REVENUE_ORDER_STATUSES }, abandonedAt: null });
+    expect(notAbandonedWhere).toEqual({ abandonedAt: null });
   });
 
   /**
@@ -82,5 +89,54 @@ describe('order money status sets', () => {
     expect(revenueStatusSql.sql).toContain('"OrderStatus"');
     // Parameterised, not pasted: no status name appears in the SQL text.
     expect(revenueStatusSql.sql).not.toContain('delivered');
+  });
+
+  /**
+   * An order the buyer took back into their basket before paying
+   * (`POST /orders/:id/return-to-cart`) is `cancelled` with `abandonedAt`
+   * set. `cancelled` is in the counted set — a cancellation a kitchen
+   * caused is a real event — so the status set alone would count every
+   * changed mind as an order *and* a cancellation, and `cancellationRate`
+   * is a public trust signal. The abandoned exclusion is a separate
+   * predicate on purpose: the status sets still say what they always did.
+   */
+  it('keeps abandoned orders out of the counted set through the predicate, not the status list', () => {
+    // Still counted by status — the exclusion is `abandonedAt`, so a
+    // cancellation a kitchen or buyer caused keeps showing.
+    expect(COUNTED_ORDER_STATUSES).toContain(OrderStatus.cancelled);
+    expect(countedOrderWhere.abandonedAt).toBeNull();
+  });
+
+  describe('SQL fragments for the raw call sites', () => {
+    it('qualifies the abandoned predicate with the alias the query gave "Order"', () => {
+      expect(notAbandonedSql('o').sql).toBe('o."abandonedAt" IS NULL');
+      expect(notAbandonedSql().sql).toBe('"abandonedAt" IS NULL');
+      // A bare predicate: nothing parameterised, nothing to inject.
+      expect(notAbandonedSql('o').values).toEqual([]);
+    });
+
+    it('refuses an alias that is not a plain identifier', () => {
+      // The alias is pasted into SQL text (an identifier cannot be bound),
+      // so anything else must fail here rather than reach a query.
+      expect(() => notAbandonedSql('o; DROP TABLE "Order"')).toThrow(/plain SQL identifier/);
+      expect(() => notAbandonedSql('o"')).toThrow(/plain SQL identifier/);
+      expect(() => revenueOrderSql('1x')).toThrow(/plain SQL identifier/);
+    });
+
+    it('builds the whole revenue rule — status set and exclusion — as one condition', () => {
+      const fragment = revenueOrderSql('o');
+      expect(fragment.sql).toContain('o."status" IN');
+      expect(fragment.sql).toContain('"OrderStatus"');
+      expect(fragment.sql).toMatch(/AND o\."abandonedAt" IS NULL$/);
+      // Parameterised statuses, in the same order as the array.
+      expect(fragment.values).toEqual(REVENUE_ORDER_STATUSES);
+    });
+
+    it('builds the whole counted rule the same way, with no alias for an unaliased query', () => {
+      const fragment = countedOrderSql();
+      expect(fragment.sql).toMatch(/^"status" IN/);
+      expect(fragment.sql).toMatch(/AND "abandonedAt" IS NULL$/);
+      expect(fragment.values).toEqual(COUNTED_ORDER_STATUSES);
+    });
   });
 });

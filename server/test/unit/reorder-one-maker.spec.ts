@@ -76,6 +76,7 @@ function serviceWith() {
     {} as never,
     {} as never,
     settings as never,
+    {} as never,
   );
   return { service, created };
 }

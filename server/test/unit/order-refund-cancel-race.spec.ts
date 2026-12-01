@@ -70,6 +70,8 @@ function buildService(deps: {
     (deps.orderNotifications ?? { notifyBuyerOfStatus: jest.fn(), notifyHomeKraftersOfCancellation: jest.fn(), notifyBuyerOfRefund: jest.fn() }) as never,
     (deps.auditLog ?? { log: jest.fn().mockResolvedValue(undefined) }) as never,
     {} as never,
+    // `PaymentInFlightService` — only `returnToCart` reads it.
+    {} as never,
   );
 }
 

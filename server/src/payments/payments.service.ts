@@ -7,13 +7,33 @@ import { PrismaService } from '../prisma/prisma.service';
 import { OrdersService } from '../orders/orders.service';
 import { WalletService } from '../wallet/wallet.service';
 import { CreateRazorpayOrderDto } from './dto/create-razorpay-order.dto';
-import { RazorpayClient } from './razorpay.client';
+import { RazorpayClient, isRazorpayMockMode } from './razorpay.client';
 import { VerifyRazorpayPaymentDto } from './dto/verify-razorpay-payment.dto';
 import { verifyCheckoutSignature, verifyRazorpaySignature } from './razorpay-signature.util';
 
-/** Dev/test-mode placeholders shipped in `.env.example` — matched exactly so a real (even test-account) key pair always takes the live code path. */
-const PLACEHOLDER_KEY_ID = 'rzp_test_placeholder';
-const PLACEHOLDER_KEY_SECRET = 'placeholder_secret';
+/**
+ * What `settleCapture` did. `orderApplied` is set only when it knows:
+ * `true` when the payment placed the order (or was a top-up, which has no
+ * order), `false` when it found the order already cancelled and credited
+ * the wallet instead. Left undefined for any other state (nothing was
+ * applied and nothing diverted), which the caller answers by reading the
+ * order.
+ */
+type SettleResult = { outcome: 'duplicate' } | { outcome: 'applied'; orderApplied?: boolean };
+
+/** `POST /payments/razorpay/verify`'s answer. */
+export interface VerifyCheckoutResult {
+  verified: true;
+  status: 'captured' | 'pending';
+  /**
+   * `false` when the payment was captured but the order was **not** waiting
+   * for it — cancelled, or taken back into the basket, before the money
+   * landed — so it was credited to the buyer's wallet instead. `true`
+   * otherwise. A screen that says "order placed" on `verified` alone tells
+   * that buyer something that did not happen.
+   */
+  orderApplied: boolean;
+}
 
 function isUniqueConstraintError(err: unknown): boolean {
   return err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002';
@@ -42,9 +62,7 @@ export class PaymentsService {
    * in mock mode (see `docs/ARCHITECTURE.md`'s payment flow section).
    */
   private isMockMode(): boolean {
-    const keyId = this.config.get('razorpay.keyId', { infer: true });
-    const keySecret = this.config.get('razorpay.keySecret', { infer: true });
-    return !keyId || !keySecret || keyId === PLACEHOLDER_KEY_ID || keySecret === PLACEHOLDER_KEY_SECRET;
+    return isRazorpayMockMode(this.config);
   }
 
   /**
@@ -137,6 +155,13 @@ export class PaymentsService {
     if (orderRecordId) {
       const open = await this.findOpenOrder(this.prisma, orderRecordId, amount);
       if (open) return respond(open);
+
+      // Only when about to open a *new* Razorpay order — a buyer who
+      // already has one open is mid-payment, and refusing then would strand
+      // money that is about to move. An unpaid order can outlive the listing
+      // it was written for; do not start a payment for something the maker
+      // has since stopped making (2026-09-19).
+      await this.ordersService.assertOrderStillBuyable(orderRecordId);
     }
 
     const receipt = `hk_${dto.purpose}_${Date.now()}_${randomUUID().slice(0, 8)}`;
@@ -165,6 +190,19 @@ export class PaymentsService {
         // that first version of this fix is exactly what the concurrency
         // spec below caught still minting two payable orders.
         await tx.$queryRaw`SELECT id FROM "Order" WHERE id = ${orderRecordId} FOR UPDATE`;
+
+        // The status check at the top of this method was an unlocked read.
+        // A cancel — or the buyer taking the order back into their basket —
+        // committing between it and this lock would otherwise still get a
+        // payable Razorpay order for an order that no longer exists
+        // (2026-09-19). Re-read inside the lock. The Razorpay order minted
+        // above is abandoned by this, never handed to a client, so never
+        // payable.
+        const current = await tx.order.findUnique({ where: { id: orderRecordId }, select: { status: true } });
+        if (!current || current.status !== 'pending_payment') {
+          throw new ConflictException(`Order is not awaiting payment (status: ${current?.status ?? 'missing'})`);
+        }
+
         const open = await this.findOpenOrder(tx, orderRecordId, amount);
         if (open) return open;
 
@@ -237,8 +275,8 @@ export class PaymentsService {
     const paymentId = paymentEntity.id;
     const razorpayOrderId = paymentEntity.order_id;
 
-    const outcome = await this.settleCapture(razorpayOrderId, paymentId);
-    if (outcome === 'duplicate') return { received: true, note: 'duplicate delivery — already processed' };
+    const settled = await this.settleCapture(razorpayOrderId, paymentId);
+    if (settled.outcome === 'duplicate') return { received: true, note: 'duplicate delivery — already processed' };
 
     return { received: true };
   }
@@ -261,8 +299,17 @@ export class PaymentsService {
    *
    * Shares `settleCapture` with the webhook and its dedup key, so the two
    * paths racing each other apply the money exactly once.
+   *
+   * **`orderApplied` is the truth about the order, not the payment**
+   * (2026-09-19). A capture can land after its order was cancelled — the
+   * buyer took it back into their basket, and the UPI approval arrived
+   * afterwards. The money is then credited to their wallet
+   * (`OrdersService.markPaidByRazorpayTx`), the order stays cancelled, and
+   * this answers `orderApplied: false` so the screen says so instead of
+   * "order placed". Before, it answered `captured` for a payment that had
+   * nothing to apply to.
    */
-  async verifyCheckout(userId: string, dto: VerifyRazorpayPaymentDto): Promise<{ verified: true; status: 'captured' | 'pending' }> {
+  async verifyCheckout(userId: string, dto: VerifyRazorpayPaymentDto): Promise<VerifyCheckoutResult> {
     if (this.isMockMode()) throw new BadRequestException('Online payments are not configured on this server.');
 
     const keySecret = this.config.get('razorpay.keySecret', { infer: true });
@@ -272,19 +319,42 @@ export class PaymentsService {
 
     const rpOrder = await this.prisma.razorpayOrder.findUnique({ where: { razorpayOrderId: dto.razorpay_order_id } });
     if (!rpOrder || rpOrder.userId !== userId) throw new NotFoundException('Payment not found');
-    if (rpOrder.status === 'captured') return { verified: true, status: 'captured' };
+    // Already settled — by the webhook, usually, which is the ordinary way a
+    // verify call finds this. Say what became of the order rather than that
+    // it was captured: the webhook may have found it cancelled.
+    if (rpOrder.status === 'captured') {
+      return { verified: true, status: 'captured', orderApplied: await this.orderStillGoingAhead(rpOrder) };
+    }
 
     const payment = await this.razorpayClient.fetchPayment(dto.razorpay_payment_id);
     if (payment.order_id !== dto.razorpay_order_id || payment.amount !== Math.round(Number(rpOrder.amount) * 100)) {
       throw new BadRequestException('That payment does not match this order. Nothing was marked as paid.');
     }
-    if (payment.status === 'authorized') return { verified: true, status: 'pending' };
+    if (payment.status === 'authorized') {
+      return { verified: true, status: 'pending', orderApplied: await this.orderStillGoingAhead(rpOrder) };
+    }
     if (payment.status !== 'captured') {
       throw new BadRequestException(`Payment is ${payment.status}, not captured. Nothing was marked as paid.`);
     }
 
-    await this.settleCapture(dto.razorpay_order_id, dto.razorpay_payment_id);
-    return { verified: true, status: 'captured' };
+    const settled = await this.settleCapture(dto.razorpay_order_id, dto.razorpay_payment_id);
+    // `duplicate` means the webhook claimed this payment first (or between
+    // our read and our write); it applied or diverted the money, so read
+    // what became of the order.
+    const orderApplied =
+      (settled.outcome === 'applied' ? settled.orderApplied : undefined) ?? (await this.orderStillGoingAhead(rpOrder));
+    return { verified: true, status: 'captured', orderApplied };
+  }
+
+  /**
+   * Is the order this Razorpay order paid for still going ahead? `false`
+   * only when it is `cancelled` — the state a late capture is diverted
+   * from. A top-up has no order, so it is always `true`.
+   */
+  private async orderStillGoingAhead(rpOrder: { purpose: string; orderId: string | null }): Promise<boolean> {
+    if (rpOrder.purpose !== 'order' || !rpOrder.orderId) return true;
+    const order = await this.prisma.order.findUnique({ where: { id: rpOrder.orderId }, select: { status: true } });
+    return !!order && order.status !== 'cancelled';
   }
 
   /**
@@ -299,8 +369,10 @@ export class PaymentsService {
    * either loses the unique-insert race (reported as `duplicate`, nothing
    * re-applied) or finds `RazorpayOrder.status` already `captured`.
    */
-  private async settleCapture(razorpayOrderId: string, paymentId: string): Promise<'applied' | 'duplicate'> {
+  private async settleCapture(razorpayOrderId: string, paymentId: string): Promise<SettleResult> {
     const event = 'payment.captured';
+    let orderApplied: boolean | undefined;
+    let lateCapture: { orderId: string; amount: number } | undefined;
     try {
       await this.prisma.$transaction(async (tx) => {
         // Dedup claim first — if this exact (event, payment) was already
@@ -316,20 +388,32 @@ export class PaymentsService {
         if (rpOrder.purpose === 'topup') {
           if (!rpOrder.walletId) return; // defensive — schema invariant, shouldn't happen
           await this.walletService.creditTopupTx(tx, rpOrder.walletId, Number(rpOrder.amount), { razorpayOrderId });
+          orderApplied = true;
         } else {
           if (!rpOrder.orderId) return; // defensive — schema invariant, shouldn't happen
-          await this.ordersService.markPaidByRazorpayTx(tx, rpOrder.orderId);
+          const paid = await this.ordersService.markPaidByRazorpayTx(tx, rpOrder.orderId, {
+            amount: Number(rpOrder.amount),
+          });
+          if (paid.kind === 'placed') orderApplied = true;
+          if (paid.kind === 'late_capture') {
+            orderApplied = false;
+            lateCapture = { orderId: paid.orderId, amount: paid.amount };
+          }
         }
 
         await tx.razorpayOrder.update({ where: { id: rpOrder.id }, data: { status: 'captured' } });
       });
     } catch (err) {
       if (isUniqueConstraintError(err)) {
-        return 'duplicate';
+        return { outcome: 'duplicate' };
       }
       throw err;
     }
 
-    return 'applied';
+    // Only once the credit has committed — "it is back in your wallet" must
+    // not be sent for a transaction that then rolled back.
+    if (lateCapture) this.ordersService.notifyLateCaptureCredited(lateCapture.orderId, lateCapture.amount);
+
+    return { outcome: 'applied', orderApplied };
   }
 }

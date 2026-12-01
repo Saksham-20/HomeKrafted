@@ -2,6 +2,7 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { Vendor, VendorPhoto, VendorProfile } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { supplyMix } from '../seller-applications/specialty-taxonomy';
+import { notAbandonedWhere } from '../common/orders/order-money';
 
 /**
  * M16 (H5) — the HomeKrafter profile behind `/storefront/[vendor]`,
@@ -235,7 +236,13 @@ export class VendorProfileService {
     // A vendor's orders are the orders containing one of its products —
     // the same scoping `SellerOrdersService` uses, so "142 delivered" here
     // and the seller's own order list can never disagree.
-    const scope = { items: { some: { productId: { in: productIds } } } };
+    //
+    // `notAbandonedWhere` is what keeps this a fair trust signal: a buyer
+    // who took an unpaid order back into their basket
+    // (`POST /orders/:id/return-to-cart`) leaves a `cancelled` row behind,
+    // and counting it would lower a kitchen's public cancellation rate for
+    // something the kitchen never did and the order never became.
+    const scope = { ...notAbandonedWhere, items: { some: { productId: { in: productIds } } } };
     const [ordersDelivered, ordersCancelled, ordersSettled] =
       productIds.length === 0
         ? [0, 0, 0]

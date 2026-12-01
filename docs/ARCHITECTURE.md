@@ -281,7 +281,14 @@ anything until the next step). `POST /payments/razorpay/webhook`:
    linked `Order` `pending-payment -> placed` (`purpose: "order"`; a legacy
    order's stored cashback is credited too — `0` for every order created since
    2026-09-19) — both go through the same `postLedgerEntryTx`
-   primitive as every other credit in the app.
+   primitive as every other credit in the app. **The order transition locks
+   the order row and is a compare-and-set on `pending-payment`** (2026-09-19),
+   so it serialises with a buyer's cancel or return-to-basket instead of
+   overwriting it. **A capture that finds the order already `cancelled` and
+   never paid is credited to the buyer's wallet** (`category: refund`, at what
+   Razorpay captured) rather than dropped, and `POST /payments/razorpay/verify`
+   — which shares this `settleCapture` and its dedup key — reports it as
+   `orderApplied: false`.
 
 **Test-mode note:** `RAZORPAY_KEY_ID`/`_SECRET` ship as `.env.example`
 placeholders (`rzp_test_placeholder`/`placeholder_secret`); when detected,
@@ -376,7 +383,7 @@ grouped by who calls it. (`common/`, `config/`, `prisma/`,
 | `auth/` | JWT access+refresh, argon2 (`hashing.ts` owns the params), OTP, password reset + seller invite links, **verified** social sign-in (`social-token-verifier.ts`, jose + JWKS — needs client IDs to switch on), identifier parsing |
 | `users/` | Profile, addresses, notification-preference reads |
 | `catalog/` | Public browse: products (distance-filtered, moderation-allowlisted, candidate-capped), vendors (+ profile/photos/availability), categories, occasions, collections, hamper boxes |
-| `cart/` / `orders/` / `payments/` / `wallet/` | The money path: cart → order (`pending_payment` → `placed`), wallet ledger (`FOR UPDATE`, idempotency claims, `balanceAfter`), Razorpay order + verified webhook, unified `/orders/history` |
+| `cart/` / `orders/` / `payments/` / `wallet/` | The money path: cart → order (`pending_payment` → `placed`, or back to the basket via `return-to-cart`, which stamps `abandonedAt`; every writer of that transition locks the order row), wallet ledger (`FOR UPDATE`, idempotency claims, `balanceAfter`), Razorpay order + verified webhook (`RazorpayModule` holds the client and the payment-in-flight guard so `OrdersModule` can use them without importing `PaymentsModule`), unified `/orders/history` |
 | `meals/` | Meal plans, prepaid subscriptions (skip/pause/blackout, owed-not-lost), **dated menus + evening-before lock** (`menu-lock.ts`, pure), blackout cascade, delivery work queue |
 | `snacks/` | WhatsApp-ordered snacks: public menu, seller menu CRUD, snack orders |
 | `laundry/` | **Withdrawn** — owner reads + subscription change/cancel only; creates 410; browse deleted (M37) |

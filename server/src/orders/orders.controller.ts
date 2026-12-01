@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Post, Query } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, HttpStatus, Param, Post, Query } from '@nestjs/common';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { IdempotencyKey } from '../common/decorators/idempotency-key.decorator';
 import { Roles } from '../common/decorators/roles.decorator';
@@ -49,6 +49,23 @@ export class OrdersController {
   @Post(':id/reorder')
   reorder(@CurrentUser() user: RequestUser, @Param('id') id: string) {
     return this.ordersService.reorder(user.userId, id);
+  }
+
+  /**
+   * Takes an **unpaid** order back into the basket: cancels it, restores
+   * its stock and rebuilds the cart from its lines, in one transaction.
+   * Refuses (`409 ORDER_NOT_PENDING`) anything that is not waiting for
+   * payment, (`400 RETURN_TO_CART_UNSUPPORTED`) a pay-on-delivery order and
+   * (`409 PAYMENT_IN_FLIGHT`) one Razorpay may be taking a payment for. See
+   * `OrdersService.returnToCart`. Safe to retry with an `Idempotency-Key`.
+   */
+  @Post(':id/return-to-cart')
+  // 200, not the POST default of 201: nothing is created — an order is
+  // cancelled and a basket is rebuilt — and `POST /payments/razorpay/verify`
+  // answers 200 for the same reason.
+  @HttpCode(HttpStatus.OK)
+  returnToCart(@CurrentUser() user: RequestUser, @Param('id') id: string, @IdempotencyKey() key?: string) {
+    return this.ordersService.returnToCart(user.userId, id, key);
   }
 
   /**

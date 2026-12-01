@@ -85,10 +85,15 @@ describe("opening Razorpay Checkout", () => {
 
     // Every known call site must still be found. If a refactor moves one,
     // this fails and the rule gets re-pointed rather than silently lapsing.
-    // `CompletePaymentPanel` joined them on 2026-09-04 — reopening the
-    // payment for an order created and never paid.
+    // The order-payment hook joined them on 2026-09-04, as
+    // `CompletePaymentPanel` — reopening the payment for an order created
+    // and never paid — and became `useCompletePayment` on 2026-09-19 when
+    // the orders-list dialog and checkout's recovery panel began sharing it.
+    // The panel, the dialog and `UnpaidOrderRecovery` do **not** appear:
+    // none of them can open the SDK, only the hook can, so the `.mock` check
+    // below has exactly one place to be forgotten instead of four.
     expect(callers.sort()).toEqual([
-      "components/account/CompletePaymentPanel.tsx",
+      "components/account/useCompletePayment.ts",
       "components/checkout/CheckoutClient.tsx",
       "lib/wallet/WalletContext.tsx",
     ]);

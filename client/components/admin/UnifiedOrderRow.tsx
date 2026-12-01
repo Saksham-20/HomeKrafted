@@ -28,6 +28,7 @@ export function UnifiedOrderRow({ order }: UnifiedOrderRowProps) {
           <span className={styles.reference}>#{order.reference}</span>
           <span className={styles.meta}>
             {formatDate(order.placedAt)} · {order.customerName} · {order.sellerNames.join(", ")}
+            {order.abandoned ? " · Never paid — buyer took it back to their basket" : ""}
           </span>
         </div>
         <div className={styles.right}>

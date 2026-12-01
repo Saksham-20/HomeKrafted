@@ -353,3 +353,65 @@ export const seedOrders: Order[] = [
     paymentMethod: "razorpay",
   },
 ];
+
+/**
+ * One order that was created and never paid (2026-09-19), for mock mode.
+ *
+ * Mock `createOrder` places straight at `placed`, and no seed order is
+ * `pending-payment`, so the "Finish paying" row, the complete-payment
+ * dialog and the detail panel could not be seen anywhere but a live
+ * server. This is the one fixture that shows them.
+ *
+ * **A factory, not a `const` in `seedOrders`.** `seedOrders` is read by
+ * the seller and admin mock modules too, and an unpaid order must not
+ * appear on a maker's queue or in the admin GMV — the real server keeps
+ * `pending_payment` out of both (`common/orders/order-money.ts`). Only the
+ * buyer-facing history reads this, through `getMockBuyerFixtureOrders`.
+ * It is a factory because paying or returning it mutates the order, and a
+ * shared literal would carry that into the next test.
+ *
+ * `wallet`, not `razorpay`: the mock has no payment sheet to open, and the
+ * demo wallet (₹1,250) covers it, so "Pay from wallet" is the path that
+ * can be walked end to end. Order number `HK2042` is below the mock
+ * sequence's start (2044) and free of every seed, so nothing collides.
+ */
+export function makePendingPaymentFixture(): Order {
+  return {
+    id: "ord-seed-2042",
+    orderNumber: "HK2042",
+    userId: currentUser.id,
+    status: "pending-payment",
+    items: [
+      {
+        id: "oi-seed-2042-1",
+        productId: "pr3",
+        sku: "ragi-almond-cookies-200g",
+        name: "Ragi Almond Cookies",
+        quantity: 2,
+        price: 220,
+        addressId: "addr-demo-1",
+        giftWrap: false,
+      },
+      {
+        id: "oi-seed-2042-2",
+        productId: "pr2",
+        sku: "green-chilli-chutney-200g",
+        name: "Green Chilli Chutney",
+        quantity: 1,
+        price: 189,
+        addressId: "addr-demo-1",
+        giftWrap: false,
+      },
+    ],
+    shippingAddressIds: ["addr-demo-1"],
+    shipments: [{ addressId: "addr-demo-1" }],
+    placedAt: "2026-07-26T18:40:00+05:30",
+    subtotal: 629,
+    shippingFee: 49,
+    total: 678,
+    walletApplied: 678,
+    cashbackEarned: 0,
+    refundStatus: "none",
+    paymentMethod: "wallet",
+  };
+}

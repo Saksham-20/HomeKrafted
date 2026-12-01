@@ -506,10 +506,25 @@ enum SellerSpecialty {
   personalised
   /// Pre-M22 catch-all, kept readable. Now means "other handmade".
   crafts
+  /// 2026-11-29 — the Become a Home Entrepreneur tracks. Flowers and
+  /// event decor are things a person makes; they count as craft.
+  florist
+  event_decor
 
   // --- withdrawn module (M19), kept so existing rows resolve ---
   laundry
   cleaning
+  /// 2026-11-29 — Home Services is "coming soon": an applicant can raise a
+  /// hand, but like laundry/cleaning it is not a tag a live HomeKrafter picks.
+  home_services
+}
+
+/// What an `InterestSignup` is waiting for (2026-11-29).
+enum InterestTopic {
+  app
+  salt_magic
+  home_services
+  franchise
 }
 
 enum SellerStatus {
@@ -1053,6 +1068,25 @@ model CorporateInquiry {
 ///
 /// The status enum on `CorporateInquiry` already had `quoted` in it and
 /// there was nothing being quoted — a dropdown is not a B2B motion.
+/// A hand raised for something not on sale yet (2026-11-29): the app
+/// waitlist, The Salt Magic, Home Services, and franchise enquiries. One
+/// table because they are one motion — a person asking to be told — and
+/// one admin screen works them. At least one of `email`/`phone` is set
+/// (the DTO enforces it); a repeat of the same topic and contact returns
+/// the first row rather than adding another.
+model InterestSignup {
+  id        String        @id @default(cuid())
+  topic     InterestTopic
+  name      String?
+  email     String?
+  phone     String?
+  city      String?
+  message   String?
+  createdAt DateTime      @default(now())
+
+  @@index([topic, createdAt])
+}
+
 model CorporateQuote {
   id         String               @id @default(cuid())
   inquiryId  String
@@ -1662,6 +1696,12 @@ model Category {
   /// M20. Display order on the home page's category tiles. Ties fall back
   /// to name, so an unset value is stable rather than random.
   sortOrder        Int         @default(0)
+  /// 2026-11-29. Cakes, flowers, gift combos: things delivered locally on
+  /// a day the buyer names. A basket holding a listing on such a shelf (or
+  /// a subshelf of one) asks for a delivery date and time slot at checkout
+  /// and may offer express. Off by default — a made-to-order craft shelf
+  /// has no date to promise (`CheckoutClient`'s CRAFT_PENDING_MESSAGE).
+  scheduledDelivery Boolean    @default(false)
 
   /// G1. The committed icon id this shelf renders with, e.g.
   /// `"lucide-lab:yarn-ball"` or `"craft:diya"` — picked by an admin from
@@ -2534,6 +2574,19 @@ model Order {
   /// from `refundRequestedAt`: a `pending-payment` order can be cancelled
   /// with no money involved at all.
   cancelledAt            DateTime?
+  /// Set when the buyer took an unpaid order back into their basket
+  /// (`POST /orders/:id/return-to-cart`, 2026-09-19). It means "this order
+  /// was **never paid and never really happened**" — the row stays, as the
+  /// only record that can trace a late payment, but it is not an order the
+  /// buyer has, a kitchen took, or a cancellation anyone caused. Always
+  /// written together with `status: cancelled` + `cancelledAt`.
+  ///
+  /// **Every count of orders or cancellations must exclude it**
+  /// (`common/orders/order-money.ts` has the one predicate), or a buyer who
+  /// changed their mind at the payment sheet lowers a maker's public
+  /// cancellation trust score. NULL on every other order, and nothing is
+  /// backfilled.
+  abandonedAt            DateTime?
   paymentMethod          PaymentMethod
   /// How it gets there (2026-09-17). `standard` on every pre-existing row,
   /// which is what they were. See `OrderDeliveryMode`.
@@ -2547,6 +2600,10 @@ model Order {
   /// checkout promises exactly that message. NULL means nobody has said
   /// yet, which is the honest state and what the order screens show.
   pickupSpot             String?
+  /// 2026-11-29. Same-day express delivery, bought at checkout for a
+  /// scheduled-delivery basket. Its fee is already inside `shippingFee`
+  /// (snapshotted from `expressDeliveryFee`); this says why it is higher.
+  expressDelivery        Boolean       @default(false)
 
   items          OrderItem[]
   shipments      OrderShipment[]
@@ -2635,6 +2692,9 @@ model OrderShipment {
   addressId    String
   address      Address   @relation("ShipmentAddress", fields: [addressId], references: [id])
   deliveryDate DateTime?
+  /// 2026-11-29. A `DELIVERY_SLOTS` id (`common/delivery/slots.ts`), or
+  /// `express`. Only a scheduled-delivery basket carries one.
+  deliverySlot String?
 
   @@unique([orderId, addressId])
   // 2026-09-06 FK index pass. Postgres indexes a primary key, not the

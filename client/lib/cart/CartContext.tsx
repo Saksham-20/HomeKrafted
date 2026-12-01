@@ -49,6 +49,7 @@ import {
   updateCartItemQty,
 } from "@/lib/api/cart";
 import { getProducts } from "@/lib/api/products";
+import { getCategories } from "@/lib/api/catalog";
 import { FOOD_COMING_SOON, FOOD_COMING_SOON_MESSAGE, mockFoodOrdersOpen } from "@/lib/food-launch";
 import { getVendors } from "@/lib/api/vendors";
 import { getHamperBoxes } from "@/lib/api/site";
@@ -105,6 +106,8 @@ export interface CartLineInfo {
    */
   unitGst?: number;
   gstPct?: number;
+  /** On a scheduled-delivery shelf (cakes, flowers, combos) — see `ServerCartLine.scheduledDelivery`. */
+  scheduledDelivery?: boolean;
 }
 
 export interface CartContextValue {
@@ -201,9 +204,22 @@ export function CartProvider({ children }: { children: ReactNode }) {
   const [catalog, setCatalog] = useState<Product[]>([]);
   /** Mock mode only — so the one-maker refusal can name the maker. */
   const [makers, setMakers] = useState<Record<string, string>>({});
+  /** Mock mode only: shelves marked `scheduledDelivery`, with their subshelves. */
+  const [scheduledShelves, setScheduledShelves] = useState<ReadonlySet<string>>(new Set());
   const [boxes, setBoxes] = useState<HamperBox[]>([]);
   const [ready, setReady] = useState(false);
   const hydrated = useRef(false);
+  /**
+   * Mock mode's basket **as of the last add**, written synchronously by
+   * `addItem` and re-synced from state on every commit. `addItem` closes over
+   * `items` from the render it was created in, so a caller that awaits it in a
+   * loop (the mock return-to-cart restore) saw the *first* line's basket for
+   * every line and the one-maker rule never fired between them.
+   */
+  const itemsRef = useRef<CartItem[]>([]);
+  useEffect(() => {
+    itemsRef.current = items;
+  }, [items]);
 
   const applyServerCart = useCallback((lines: ServerCartLine[]) => {
     setServerLines(lines);
@@ -216,8 +232,12 @@ export function CartProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!mock) return;
     const stored = readStorage();
-    Promise.all([getProducts(), getHamperBoxes(), getVendors()])
-      .then(([products, hamperBoxes, vendors]) => {
+    Promise.all([getProducts(), getHamperBoxes(), getVendors(), getCategories()])
+      .then(([products, hamperBoxes, vendors, categories]) => {
+        const flagged = new Set(categories.filter((c) => c.scheduledDelivery).map((c) => c.id));
+        setScheduledShelves(
+          new Set(categories.filter((c) => flagged.has(c.id) || (c.parentId && flagged.has(c.parentId))).map((c) => c.id)),
+        );
         setItems(stored.items);
         setHampers(stored.hampers);
         setCatalog(products);
@@ -311,7 +331,8 @@ export function CartProvider({ children }: { children: ReactNode }) {
         if (adding?.kind === "food" && !mockFoodOrdersOpen(process.env.NEXT_PUBLIC_FOOD_ORDERS_OPEN)) {
           throw new ApiError(409, FOOD_COMING_SOON, FOOD_COMING_SOON_MESSAGE);
         }
-        const heldBy = items
+        const current = itemsRef.current;
+        const heldBy = current
           .map((item) => catalog.find((p) => p.id === item.productId))
           .find((p) => p && adding && p.vendorId !== adding.vendorId);
         if (heldBy) {
@@ -322,23 +343,21 @@ export function CartProvider({ children }: { children: ReactNode }) {
             `Your basket already has things from ${maker}. Finish that order first, or empty your basket to start one with this.`,
           );
         }
-        setItems((current) => {
-          const existing = current.find(
-            (item) => item.productId === productId && item.sku === sku,
-          );
-          if (existing) {
-            return current.map((item) =>
+        const existing = current.find((item) => item.productId === productId && item.sku === sku);
+        const next: CartItem[] = existing
+          ? current.map((item) =>
               item.id === existing.id ? { ...item, quantity: item.quantity + quantity } : item,
-            );
-          }
-          return [...current, { id: genId("ci"), productId, sku, quantity }];
-        });
+            )
+          : [...current, { id: genId("ci"), productId, sku, quantity }];
+        // Before `setItems`, so the next `addItem` in this tick sees this one.
+        itemsRef.current = next;
+        setItems(next);
         return;
       }
       const cart = await addCartItem(productId, sku, quantity);
       applyServerCart(cart.items);
     },
-    [mock, applyServerCart, catalog, items, makers],
+    [mock, applyServerCart, catalog, makers],
   );
 
   const updateQty = useCallback(
@@ -457,6 +476,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
           maker: line?.maker,
           unitGst: line?.unitGst,
           gstPct: line?.gstPct,
+          scheduledDelivery: line?.scheduledDelivery,
         };
       }
 
@@ -502,9 +522,12 @@ export function CartProvider({ children }: { children: ReactNode }) {
         kind: product?.kind,
         dietary: product?.dietary,
         maker: product && makers[product.vendorId] ? { name: makers[product.vendorId] } : undefined,
+        scheduledDelivery: product
+          ? [product.categoryId, ...(product.categoryIds ?? [])].some((id) => scheduledShelves.has(id))
+          : false,
       };
     },
-    [mock, serverLines, catalog, boxes, hampers, makers],
+    [mock, serverLines, catalog, boxes, hampers, makers, scheduledShelves],
   );
 
   const count = useMemo(() => items.reduce((sum, item) => sum + item.quantity, 0), [items]);

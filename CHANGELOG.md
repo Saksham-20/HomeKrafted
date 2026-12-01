@@ -14,6 +14,328 @@
 - No new templates: all ride `hk_order_notice` / `hk_wallet_notice`.
 - **Food and gift orders read differently**: status messages say *home kitchen* / *cooked fresh* for an all-food order, *maker* for craft and hampers, and name a gift's recipient ("on its way to Meera"). Same template, copy chosen in `order-status-copy.ts`.
 
+## 2026-12-01 — Home page polish: softer snow, frosted icons, even achievements
+
+- **Snow** (`SnowCap`): one 600px tile of uneven 28px drifts drawn as
+  smooth cubics (was a 160px tile of even scallops that read as a
+  pattern), a breath of blur and a haze fading below it; each host starts
+  at its own `--snow-shift` so the hero, Winter Edit band, meal-plans card
+  and footer no longer match. Snow on top edges only — the hero's sill is
+  gone (client).
+- **Winter icons** (`components/season/FrostBadge.module.css`): the trust
+  strip, recipient and coming-soon badges keep their pine line icons on a
+  frosted ice disc with a snow cap, while `SEASON.theme === "winter"`.
+- **Achievements**: every card has the same top row (stat, mark or a line
+  icon for the two with no mark) and reads from the top; card shadow like
+  the page's other cards. Backer marks untouched, sentences kept.
+- Occasion taglines wrap to two lines instead of an ellipsis; coming-soon
+  cards lose the dashed "unfinished" border; entrepreneur tracks get the
+  page's press feedback.
+- **Hero** fits one screen, Windows laptops included: the pane takes the
+  viewport's remaining height (`100svh − 142px`, 400–700px). The sentence is
+  lettered straight on the glass (no panel): cream Fraunces in the top-left
+  over a soft dark corner fade, door titles a step under it (38px). Gifts
+  moved to the left half (seam rests at 58%); the sentence scales down when
+  food opens so it never crosses the seam. A snowflake disc sits on the
+  middle of the mullion, placed from `--hp-seam`, so it rides the spring.
+- **Home header compact** (~150px → 96px): "Delivering to …" moved into the
+  top row beside a search icon that opens into the field on focus and the
+  icons; slimmer logo and tabs. Home page only; inner pages keep the open
+  field. The hero takes the space back (`100svh − 142px`).
+
+## 2026-11-29 — Winter Edit launch, the client's menu, Home Entrepreneur onboarding, delivery slots
+
+The client's ten-point brief. **Not committed or deployed; the migration
+needs the owner's go-ahead and a backup.**
+
+- **Home page.** `WinterLaunch` ("The Winter Edit 2026", a countdown to the
+  next of Christmas / New Year / Lohri, ticking only after mount, the
+  target date server-rendered in IST), `TrustStrip` (five promises),
+  `OccasionsBand` (occasion doors + what a dated delivery includes),
+  `MissionBand` ("Building India's largest home entrepreneur ecosystem",
+  the 100,000+ vision, `Achievements` — backer marks untouched),
+  `ComingSoonPair` (The Salt Magic, Home Services), `EntrepreneurBand`, and
+  a waitlist form on `AppSoon`. The words live once in `lib/brand-story.ts`,
+  `lib/coming-soon.ts`, `lib/entrepreneur-tracks.ts`, `SEASON.launch`.
+- **Menu.** `primaryNav` is the client's list; the season's tab follows
+  Home. The drawer shows all 13; the desktop strip folds the three
+  `soon` items into a **Coming soon** tab (`/coming-soon` + dropdown) and
+  steps down to 14px/16px gaps below 1340px. The landing bar's own five
+  tabs are gone — `/` uses the site's strip. Footer "About" column updated.
+- **Pages.** `/become-a-home-entrepreneur` (six tracks → `/sell?track=`,
+  which pre-ticks the track's specialties), `/franchise`, `/coming-soon`,
+  `/salt-magic`, `/home-services`, `/app`; `/corporate` retitled
+  "Corporate & Bulk Orders" with use cases and quote steps; `/about` gains
+  the vision and achievements. New specialties `florist`, `event_decor`,
+  `home_services`.
+- **Waitlists.** `InterestSignup` + `POST /interest-signups` (public,
+  5/60s, deduped per email/phone per topic) and `GET /admin/interest-signups`;
+  **Admin → Waitlists**. One `NotifyForm` for every "tell me when".
+- **Delivery slots (occasions).** `Category.scheduledDelivery` (shelf
+  switch in `ShelfEditor`) → `ResolvedLine.scheduledDelivery` → checkout asks
+  for a day (tomorrow–+7 IST) and one of four slots, or **Express — today
+  by 9 PM** (`PlatformSettings.expressDeliveryFee`, default 0 = off, until
+  17:00 IST, once per order inside `shippingFee`). `planDelivery`
+  (`server/src/common/delivery/slots.ts`, mirrored in
+  `client/lib/delivery-slots.ts`) is the authority; `OrderShipment.deliverySlot`,
+  `Order.expressDelivery`. Add-ons row from the admin's `add-ons`
+  collection (same maker). Buyer, maker and admin order screens show the
+  slot. **Dormant on production**: gift destinations are ISB-only and food
+  is closed, so `doorstepDeliveryOpen` is false and the home page says
+  "opening soon".
+- **Fixed on the way:** gift wrap and the message card were shown and
+  dropped on ISB orders; they are saved on every destination now.
+- Migration `20261129120000_occasion_slots_and_interest` (additive).
+  Tests: `delivery-slots.spec.ts` ×2, `interest-signup.spec.ts`,
+  `occasion-slots.e2e-spec.ts`, `countdown.spec.ts`, `destinations.spec.ts`,
+  header-capacity tab-strip checks at 1200/1280.
+
+## 2026-11-28 — The food/gifts split is the hero again, dressed as a winter window
+
+The diagonal food/gifts split from before the seasonal mockup is back as
+the home page's hero (`components/homepage/SplitHero.tsx`, replacing
+`SeasonHero`), under the season's sentence, and weighted toward gifts: the
+seam rests at 42% so the gift half is wider, lit, and carries the only
+filled action; on a phone gifts come first and taller. Food is not yet
+buyable, so its half rests frosted over and cold-blue and thaws when you
+lean toward it (or tab to it); the half you leave freezes. Winter is the
+whole pane: snow on the top frame and the sill (the shared `SnowCap`
+drawing, once each way up), a white mullion down the diagonal, SVG
+hoarfrost in the upper corners, lamp light in the open half, snow falling
+over the photographs and fading before the words, the global "Pause snow"
+switch top-right. The rotated "01/02" rail and the eyebrow pills of the
+old split did not come back. `SEASON.hero` keeps only its title and body
+(gifts named first); the old hero photograph and buttons are gone.
+
+**Refined the same day (apple-design pass).** The seam now rides a
+critically damped spring (`lib/spring.ts`, Apple's response/damping, unit
+tested) written straight to `--hp-seam`: it moves on the frame you lean
+(the old ease-in-out had covered 1% of the way after 180ms), carries its
+momentum when you change your mind mid-sweep, and drifts up to 3% toward
+the pointer inside the neutral middle as a hint. One driver fixes a real
+bug: the seam and both clip-paths ran separate CSS transitions, and a
+mid-flight reversal tore a wide white gap between the halves. Each
+photograph is now as wide as its half ever opens and pinned to its outer
+edge, so opening uncovers more of the scene instead of re-cropping and
+zooming it every frame; a shut half shrinks its title and action by
+transform, not `font-size`, so nothing reflows ("Find a kitchen" no longer
+breaks over two lines at 1024px). Frost became a material: backdrop blur
+with the colour drained and the light lifted, sparser crystals, a ragged
+turbulence-cut edge, a flat wash under `prefers-reduced-transparency`.
+Warming and cooling cross-fade under reduced motion instead of cutting.
+**Snow no longer melts into the paper:** wherever the `SnowCap` drawing
+lies (hero, Winter Edit band, meal-plans card, footer) the host casts a
+soft shadow up onto the page (`--snow-shadow`, added to each host's own
+`box-shadow`) and the mounds cast a small one down onto the green.
+
+## 2026-11-24 — After the first look: card arrows, the photo viewer, food out of Bestsellers, faster photos, more winter
+
+The owner's review of the live page. **Card photo arrows opened the
+product** instead of changing the photo, and the heart did the same: the
+card's 3px hover lift is a transform, which made the photo a stacking
+context painted under the card's stretched link. The photo is now its own
+layer above the link with `pointer-events: none` (its buttons take clicks
+back), and an e2e spec presses the arrow for real. **The product page's
+photo viewer** sat under the "Pairs well" cards — the gallery is
+`position: sticky`, which traps a fixed dialog — and is now portalled to
+`<body>`. **Bestsellers carry no food while food orders are closed**
+(gifts fill the row). **The phone menu says "Coming soon" beside Food.**
+Product-card type is larger site-wide (name 19, maker 15, size 14, price
+19px; phone steps too). **Photos load faster for a first visitor:** the
+image optimiser serves WebP only (AVIF took 1.5–3.4 s per size to encode on
+the 1-vCPU box; WebP ~5x faster for ~40% more bytes) and the hero goes at
+q50, which it fades into the paper at anyway. **More winter:** the Winter
+Edit band is now the page's window onto the night — deep pine, a cool
+light from one corner, snow lying along its top edge and falling past four
+photographs that glow warm — and the meal-plans card wears the same snow
+cap as the footer (one shared `SnowCap` drawing). Then the home page
+gained a last section, **"The Homekrafted app — coming soon"**: the app's
+real tile, one line, and App Store / Google Play badges reading "Coming
+soon on …" (`StoreBadges` with no store links, so labels rather than links
+to nowhere; their accessible name now has the space between its two
+lines). It sat in the footer for an hour first; the owner wanted it as a
+section of its own.
+
+## 2026-11-24 — The seasonal home page, and the site in winter dress
+
+The client's "Winter Edit" mockup, built from the catalogue rather than
+from the mockup's own pictures and listings (`components/homepage/`,
+words and doors in `lib/season.ts`). `/` now opens on "Winter tastes
+better when it's made at home." over a thali photograph that fades into
+cream paper, then six "What are you in the mood for?" doors, the Winter
+Edit band (`#winter-edit`), "Bestsellers this week" (the site's product
+card, framed, on a native scroll-snap row with paging arrows), two promo
+banners, and "Shop gifts by recipient" — six doors into `/gifts?recipient=`
+(her, him, kids, couple, colleague, host) beside a dark meal-plans card.
+The mockup's images were generated, so none are used: every picture is
+logged Pexels stock or the owner's first-build catalogue photography, and
+where neither fits (the recipient objects, the tiffin) a drawn line icon
+stands in. The hero's photograph is a new 2400×1600 cut of the licensed
+`hero-food` frame (`process-stock-images.mjs --hero`; logged) — the 3:1
+banner strip looked squashed at the hero's height. Bestsellers are the
+admin's `bestsellers-*` collections, else featured-then-top-rated; with
+nothing live the row is absent. A category door narrows `/shop` only when
+that shelf is live. The page's FAQPage JSON-LD went with its old visible
+questions. Motion follows apple-design: press feedback, critically damped
+easing, native momentum on the rows, nothing moving under reduced motion.
+The hero's "The Winter Edit · 2026" pill was removed at the client's
+request.
+
+**Site-wide seasonal dress (`SEASON.theme`, one switch):** the home page's
+paper on every header, a "Winter Edit" tab after Gifts, and snow (below).
+The pine "The Winter Edit is here." bar that briefly sat above the header
+was removed at the client's request. Nav labels are the mockup's:
+Food, Gifts, Meal Plans, Bulk Orders. The home header is now a sticky,
+translucent paper bar — logo, five tabs, search, icons — with a
+"Delivering to …" line under it that reopens the location prompt. The
+footer follows the mockup on every page: brand and "Made with love in real
+homes", Explore / Customer Care / About Homekrafted, "Stay in the loop"
+(an Instagram link — there is no newsletter list to put an email in), then
+every policy document in one compact row and the legal line (GeoNames and
+studio credits kept); its links are 26–30px targets. The old "On the
+table" page stays in `components/landing/` (untracked) until the client
+signs this off. e2e: the doors and logo-handover specs (old page) are
+replaced by the Winter Edit anchor spec and a snow-pause spec.
+
+**Snow, kept minimal (client: "snowy effects… professional and minimal"):**
+small soft flakes fall slowly inside the hero photograph (44; 22 on a
+phone) and in a band at the footer's top edge (26), which also wears a
+static snow cap. CSS animation on transform and opacity only (`Snowfall`,
+positions from a seeded generator in `lib/snow.ts` so server and client
+agree), never over the headline or links. One "Pause snow" control, in the
+hero and in every footer's legal line, stops it everywhere and is
+remembered (WCAG 2.2.2); under reduced motion there is no snow and no
+control. A light frost accent (`--hp-frost`, `--hp-ice` behind the
+recipient icons). The desktop cart pill now reserves its height at the end
+of the page, footer-pine, so it no longer covers the GeoNames credit or
+the pause control.
+
+## 2026-11-22 — Shopper pages and both portals take the landing page's shape
+
+Owner asked for the rest of the site to match the landing page. Carried
+over its shared grammar, not its festive colours (DESIGN.md keeps those on
+`/`): buttons, search, quantity steppers, filter/sort controls and the size
+choice are 6px rectangles instead of pills (`--hk-r-control`); the shop's
+Kitchens/Dishes switch is the landing's framed tab group (`--hk-r-tab`);
+the consumer nav uses the landing header's 600-weight tracked labels.
+`<strong>`/`<b>` render at Hanken's real 600 instead of a synthesised
+700. `/about`: the mission is a ruled pull-quote instead of a card with a
+gold side stripe, and the four "what makes us different" boxes became the
+same ruled columns as the section below. Sweep: 0 axe violations and no
+horizontal scroll on the shopper routes at desktop and mobile.
+Then the product card and the shop's category row: `ProductCard` (every
+grid — gifts, shop, search, storefronts, collections, hampers, guides) is
+now the landing's frameless card — an 8px photo that lifts 3px, the name,
+"by {maker}" in plain type, an ink price — instead of a bordered white box
+with a mono maker caption and a Fraunces price; wishlist, tags, pre-order,
+quick add and sold-out are unchanged. The shop's category tiles dropped
+their per-category pastels for one white face with pine marks, so the pine
+selection is the only colour that means anything.
+Then four follow-ups: the gifts department tiles lost their pastels too
+(one paper ground, pine marks); `/gifts` and `/shop` titles take the
+landing hero's turn — ink, then the second word in an upright lighter pine
+(`--hk-pine-turn`) instead of italic terracotta — and their counts line
+is in the reading face instead of mono; the product page's "Pairs well
+from this maker" uses the real `ProductGridCard` (the hand-built copy had
+a ₹199 fallback price, an optimised `next/image` on uploads, and an add
+that swallowed its refusal); and a shared `MoreLink` (ink words, gold
+underline, drawn arrow) replaces the typed "→" links on the shop's kitchen
+cards, the gifts empty state and the account wallet card.
+A third pass: mono is kept for recorded facts only — breadcrumbs (gifts,
+shop, product), the product page's maker line and its "Size / Option",
+"Make it a gift" and card-preview labels, the shop's "Quick filters"
+label, `/search`'s kicker and the footer's column headings and legal row
+are in Hanken now (the footer also renders on `/`, where DESIGN.md allows
+no mono). `/search` and the product title take the ink title + pine turn.
+The shop's kitchen cards hold frameless dishes (no card in a card), with
+ink prices. And a phone bug: every admin page and `/seller/profile` was
+~1106px wide at 390 — the `.hk-sr-only` labels inside the portals' nav
+strips escaped the strip's scroll box because the strip was `position:
+static`; `AdminShell`, `SellerShell` and `FormPage` strips are
+`position: relative` now and every page sampled measures 390.
+A fourth pass, into the HomeKrafter and admin portals: the shared portal
+`Notice` drops its 3px coloured left stripe (one even border; the tinted
+panel and icon carry the tone); `SegmentedFilter` takes the control
+shape, with the selected option solid pine; the seller dashboard loses
+its duplicate quick-links row and its typed arrows ("Finish today's
+pickups", "Adjust capacity & hours" are `MoreLink`s); "View live
+storefront" on `/seller/storefront` and `/seller/profile` is a `MoreLink`
+with a new `newTab` option (up-right arrow, the new tab announced to
+screen readers). The shop page's sale button no longer reads "Turn the
+sale off" at 0% with no sale running: it reads "Start the sale" and stays
+disabled until a percentage is in. Portal wayfinding is Hanken, sentence
+case: sidebar group labels, the "Sections" nav title, the
+"HomeKrafter"/"Admin" header tag, the sign-in gate's kicker and the
+"Soon" tag (the admin nav count badge and the form step dots stay mono).
+Fixes: the phone nav strip from the third pass inherited the desktop
+sticky `top: 20px` and sat 20px down over the page title (`top: auto`
+now); and the product gallery keyed thumbnails by photo URL, so a product
+with the same photo uploaded twice threw a duplicate-key error (keyed by
+position now). Full route sweep (230 page visits, mock): no horizontal
+scroll, no axe violations, no dead links or broken images.
+A fifth pass through the rest of both portals. Every remaining
+mono-uppercase label in `components/seller`, `components/admin` and
+`components/portal` (44 rules: status pills, stat labels, field and
+section labels, kickers, tags) is Hanken 600 in sentence case, with
+counts, step numbers and admin's system-vocabulary tags left in mono;
+the admin `StatusPill` builds its words in sentence case ("Out for
+delivery", was "Out For Delivery" under the caps). `SearchField` is 44px,
+level with the filter and buttons beside it in every portal toolbar.
+Typed "→" links are gone from the portals: section, card and notice links
+are `MoreLink`s, the dashboard's "Open" pills and "Fix and resubmit" carry
+a drawn arrow, and the curations filter button reads "Show outperforming
+items" (it filters, it doesn't go anywhere). HomeKrafter order, snack-order
+and pickup detail pages put "← Orders"/"← Pickups" in the page header like
+the other portal detail screens, read the payment as "Card / UPI" /
+"Paid from wallet" / "Cash on delivery" (was the raw `razorpay`; the map
+moved from the shopper's order page to `lib/orders/payment-method.ts`;
+admin keeps the raw value to search the provider by), and the advance
+button reads "Mark as confirmed". On Sales & trends, "What sells" gives
+each product name the full row width — every name read "Mango …".
+Two HomeKrafter bugs from the same pass. **A refused review reply vanished:**
+`replySellerReview` caught every error and resolved `undefined`, so the
+card closed the form and dropped the typed reply with no word said (the
+native app's error message never fired for the same reason). It rejects
+now; `/seller/reviews` keeps the draft open with the reason under it, and
+`silent-failure.spec` gained the `reply` verb in both of its scans, which
+is how the swallow had slipped past it. **Request payout stayed live
+while a request was pending**, though the server refuses (409) until that
+one is settled; it is disabled now, with the card saying which request is
+waiting. Also on reviews: a product review's tag names the product
+("Review of Mango Thokku Pickle", from the HomeKrafter's own listings; it
+falls back to "Product review" if that read fails), and Reply is sized to
+its word instead of a full-width gold bar under every review.
+And "Add a product" no longer focuses its first question on arrival (a
+focus ring round the heading on every page load, and keyboard users past
+the skip link); it still moves focus to each new question on Next/Back.
+On "Today", the menu's tick box reads **Available** (was "On sale" — the
+shoppers' "On sale" filter means discounted, and this portal also runs a
+sale), its count line reads "Available right now: 1 of 1" (was "1 of 1
+items are on sale") and "1 needs fixes" agrees. The shared `EmptyState`
+action and `/search`'s empty-state button take the control shape (they
+were the last pill buttons), and `/search`'s "Try" label is Hanken.
+
+## 2026-11-22 — Adding a product: quicker, and no more dead-end submit
+
+The guided "Add a product" flow now asks what the listing's family needs,
+from the same table the long form and validator use. Before, earrings were
+told size and material were optional and soap was never asked its
+ingredients, then Submit refused them over fields the screen did not show.
+Now each step blocks in place with the validator's own sentence.
+Phone photos are shrunk to the server's 2000px ceiling in the browser before
+upload (JPEG only), so a 4–6 MB camera shot goes up at well under 1 MB.
+A new listing is kept in this browser until submitted, with "Start fresh"
+(stopgap for GIFTING-REWORK D6 server drafts). Products list gains
+**Duplicate**: a new listing pre-answered from an existing one, with name,
+photos and SKUs cleared, opened on the one-page form. The name field's
+rotating placeholder (a 3-second re-render of the whole form) is gone.
+A blocked Next or Submit now scrolls to and focuses the field it names.
+Server: a listing whose derived SKU (name + size) is already taken — two
+makers both listing "Lemon pickle", or a Duplicate kept under the same
+name — gets a suffixed SKU instead of `409 SKU "…" is already in use`.
+Photo shrinking runs one image at a time so six picked at once cannot
+exhaust a low-end phone's memory.
+
 ## 2026-11-21 — WhatsApp through MSG91: templates only, and phone OTP on WhatsApp
 
 Outbound WhatsApp now goes through MSG91 (our BSP) instead of Meta's Graph
@@ -33,6 +355,33 @@ closed (`notifyHomeKraftersOfStatus`); before, they were told only "new
 order" and "cancelled". Buyers and HomeKrafters with no phone on their
 account are reached on their delivery-address / pickup phone (never a gift
 recipient's). Not done: inbound messages now reach MSG91, not our Meta-format webhook.
+
+## 2026-11-21 — Landing page: type, colour and polish pass
+
+Owner-approved: the landing page now speaks in the site's own pair —
+Fraunces headings over Hanken Grotesk — instead of Public Sans, and the
+Public Sans and Literata loads are gone from every page. Palette tightened:
+the two walnut-brown bands are ink-green, the calendar headers and accent
+are terracotta, the plaster wall is lighter. Undated occasions show a drawn
+calendar mark instead of a big initial; "How this works" finally shows its
+crossfading step word on desktop; categories are capped at two full rows
+and become a swipe rail on phones; the Instagram band uses the width; press
+feedback on buttons and pointer-only hover lifts. Dead `fonts.ts` (Eczar)
+and `MagneticLink` deleted. Axe AA clean at 1440/390/360, no overflow,
+production build passes.
+
+## 2026-10-23 — Festive landing and gift-order controls
+
+Refreshed the existing interactive landing page for Diwali without replacing
+its real maker/product content: Public Sans Regular/Bold now owns `/`, the ISB
+campaign banner has been replaced by a Diwali feature, and the festive edit
+deliberately leads with live hampers, candles and crochet before filling from
+the craft catalogue. “By Homekrafted” is now “Diwali hampers”, the homepage
+states that the app is coming soon on Google Play, and warm marigold/madder
+details make the page more festive while keeping pine and gold as the brand
+anchors. Administrators now get a “Customise sequence” route from `/gifts` to
+the existing persisted featured-order editor. Added focused festive-selection
+tests; client typecheck, lint, targeted Jest tests and production build pass.
 
 ## 2026-09-26 — Rider fleet: R6a, push for riders, and the words made true
 
@@ -367,6 +716,52 @@ without ever gating a buyer. Milestone R7 carries the brief and a migration that
 derives cells from today's circles behind `RIDER_ZONES_H3` and changes nothing on
 day one.
 
+## 2026-09-23 — The landing page, rebuilt: "On the table"
+
+A complete redesign of `/`, approved by the owner. **Client only — no
+migration, no env, nothing to run first.** Plan and history:
+`docs/LANDING-REDESIGN.md` (v2; the first direction, "The Maker's
+Notebook", was rejected at its specimen as "too symmetrical and repetitive"
+and deleted).
+
+- **New:** `client/components/landing/` — thirteen sections, no two
+  neighbours sharing a composition, each with its own interaction: a hero
+  with the ISB banner taped down and four real listings as prints you can
+  drag; the gifts/food doors that open toward the pointer (focus counts,
+  reduced motion does not move them); the reels, moved up to third; a
+  bestsellers/trending register whose heading word is the switch; the old
+  ticker as a sentence whose underlined phrases each open the rule behind
+  them; occasions with a picture that follows the pointer; a pinned "How
+  this works" story; and the rest. Pure helpers in `client/lib/landing/`
+  (`register.ts` with a spec, `faq.ts` shared by the accordion and the
+  FAQPage JSON-LD). Eczar is loaded for this page only.
+- **Owner's copy decisions applied (§12 of the plan):** "reviewed for
+  hygiene" → "checked by a person"; no "clean home kitchen" or "our
+  guarantee"; no fake QR code and "order status updates" instead of "live
+  tracking"; "cooked after you order" instead of "cooked this morning"; the
+  reels link says "See real orders"; the hero's second line is "Every
+  listing here carries its maker's name."
+- **Header on `/`:** transparent over paper with ink controls (it was
+  styled for a dark banner), and the logo handover is back — hidden until
+  the hero's own wordmark (`#hk-hero-brand`) scrolls under the bar.
+- **Removed:** `app/page.module.css` and eleven `components/home/*`
+  components (`IsbCrochetBanner`, `SplitPanels`, `Ticker`, `HowItWorks`,
+  `SellCta`, `SeasonalBand`, `QuickEntryRow`, `FaqSection`,
+  `BestsellersTabsSection`, and the orphaned `CraftCard`/`MakerCard`).
+  The reels components and `AppInstallPanel` (`/app-promo`) stay.
+- **Fixed on the way, site-wide:** `html, body { overflow-x: hidden }` made
+  `body` a scroll container that never scrolls, so every `position: sticky`
+  and every CSS scroll-driven animation was dead — now `overflow-x: clip`.
+  Sticky elements elsewhere (checkout summary, portal save bar, shells) now
+  actually stick. The skip link, dropped by commit `c9a014b`, is restored.
+- **Tests:** the split-hero e2e test now reads the doors' `--seam` rather
+  than box widths (clipped layers never change size). Landing a11y
+  (contrast + structure), one-h1, skip link, logo handover, doors and the
+  landing focus traps pass on desktop and phone against the dev server.
+- **Known, not fixed here:** dialog scroll locks (`body.style.overflow =
+  "hidden"`) do not lock — measured under both the old and new rules;
+  logged as item 11 in the plan's defects list.
+
 ## 2026-09-21 — The client's policy documents go live; the footer is their four columns
 
 The client sent sixteen reviewed documents plus a sitemap and a footer
@@ -453,6 +848,141 @@ never placed as a free campus order the screen never offered.
   the buyer keeps (M50), so either the payload or step 3 has to change.
 - The food layout is unchanged: no ISB control, food orders still gated by
   `foodOrdersOpen`.
+
+## 2026-09-19 — Unpaid orders can be paid or taken back into the basket, the pay/cancel races are closed, and a late payment goes to the wallet
+
+**Built, NOT yet deployed.** It is on the working tree, uncommitted, and it
+**carries a production migration** — `20260919180000_order_abandoned_at`, one
+nullable `Order.abandonedAt` — which needs the owner's go-ahead and a fresh
+backup in the turn it ships (`docs/DEPLOY.md`, "Return-to-cart migration").
+The migration must run before the API restarts, because the new code selects the
+column. No env vars. Every claim below was checked against the code; the docs
+that said otherwise are corrected in the same change (`CLAUDE.md`, `docs/API.md`,
+`DATA-MODEL.md`, `DEPLOY.md`, `TESTING.md`, `TESTS.md`, `APP.md`,
+`NOTIFICATIONS.md`).
+
+Every order is written at `pending-payment` and **empties the basket in the same
+transaction**, so a buyer who closed the Razorpay sheet had an order and no
+basket. The order page could finish paying it (since 2026-09-04), but checkout
+kept its form up over lines that no longer existed anywhere but the tab's
+memory, the orders list had no action on the row, and there was **no way to get
+the items back** — a wallet order the balance could not cover was a dead end.
+Two explicit exits now exist and **neither is automatic** (a dismiss also fires
+after a decline and on a stray click, so nothing is cancelled by closing the
+sheet).
+
+### Return to cart — server
+
+- **`POST /orders/:id/return-to-cart`** (owner, no body, optional
+  `Idempotency-Key`, HTTP 200). One transaction, the order row locked and
+  re-checked inside the lock: restocks (`restockOrderLines`, the loop
+  `cancelOrder` now shares), marks the open Razorpay orders `failed` (a status
+  nothing wrote before), sets `cancelled` + `cancelledAt` + **`abandonedAt`**,
+  and rebuilds the cart from the order's own lines **faithfully** — gift wrap,
+  hamper lines (the same `Hamper`), and a line's address only for a non-gift,
+  non-campus order and only while that address is still active. Returns `{
+  orderId, orderNumber, restored, skipped }`; a line that cannot come back
+  (paused, food closed, another maker in the basket, stock gone) is **reported,
+  never thrown**. The kitchen is sent the usual stop-work message; the buyer is
+  sent nothing. The client must mint a fresh `Idempotency-Key` for its next
+  `POST /orders` — the old key replays the cancelled order.
+- **Refusals:** `404`; `409 ORDER_NOT_PENDING`; `400 RETURN_TO_CART_UNSUPPORTED`
+  (cash on delivery sits at `pending-payment` by design); `409 PAYMENT_IN_FLIGHT`
+  when Razorpay reports an `authorized`/`captured` payment on the order **or the
+  lookup fails** — it fails closed. The guard is
+  `payments/payment-in-flight.service.ts` behind a new `RazorpayModule`
+  (`OrdersModule` cannot import `PaymentsModule`); `isRazorpayMockMode` is now
+  the single definition of "placeholder keys", read by both.
+- **`Order.abandonedAt` means "never paid, never happened".** Every order and
+  cancellation count excludes it through one predicate in
+  `common/orders/order-money.ts` (`notAbandonedWhere`, `notAbandonedSql`,
+  `revenueOrderSql`/`countedOrderSql`; `countedOrderWhere` and
+  `revenueOrderWhere` carry it), or a changed mind would lower a kitchen's
+  **public** `cancellationRate`. It is out of the buyer's `GET /orders` and
+  history, the kitchen's `GET /seller/orders`, the admin list, count and CSV
+  export (a `q` search still finds it, labelled `abandoned: true`), both
+  dashboards, a listing's units-ordered, analytics and the seller detail. The
+  by-id reads still resolve it as `cancelled`. Admin refund and the admin status
+  override refuse it. `order-money.spec.ts` now pins the abandoned predicate.
+  `POST /orders/:id/cancel` does not set it — a cancel stays a cancellation.
+- **`POST /orders/:id/pay` and a *new* `POST /payments/razorpay/order`** refuse
+  an order whose lines are no longer sellable (`409 ORDER_ITEMS_UNAVAILABLE`, or
+  `FOOD_COMING_SOON`) — an unpaid order held stock but never held the listing's
+  availability. Not when a Razorpay order is already open: that buyer is
+  mid-payment.
+
+### The pay/cancel races, closed
+
+- **`payWithWallet` and `markPaidByRazorpayTx` read the order unlocked and wrote
+  `placed` unconditionally**, so a cancel (or a return) committing between the
+  two was overwritten: a paid `placed` order whose stock had already been put
+  back and whose items were already in somebody's basket again. Both now lock
+  the row, re-check the status inside the lock and flip with a compare-and-set
+  (a lost compare-and-set rolls the wallet debit back). `POST
+  /payments/razorpay/order` re-checks inside its lock as well, so a cancelled
+  order can no longer get a payable Razorpay order.
+
+### A payment that lands late goes to the wallet
+
+- **A capture on an order that was already cancelled and never paid** used to
+  return silently: the webhook acknowledged, the Razorpay order read
+  `captured`, and the money sat with Razorpay against an order that no longer
+  existed while `verify` said it had worked. It is now credited to the buyer's
+  wallet (`category: refund`, at what Razorpay captured, `refundStatus:
+  refunded`), logged, and the buyer is messaged **after** the commit
+  (`notifyLateCaptureCredited`). `settleCapture` is shared by webhook and
+  verify, so a pair credits once. Never thrown — a webhook must answer 200.
+- **`POST /payments/razorpay/verify` now answers `orderApplied: boolean`**;
+  `false` means the payment landed after the order was cancelled and went to the
+  wallet, and the web says so instead of "order placed".
+
+### Web
+
+- `CompletePaymentDialog` on the `/account/orders` row (banner "1 order is
+  waiting for payment", "Finish paying", a popup with the order, its first three
+  items, the total, the method and "Nothing has been charged yet."),
+  `CompletePaymentPanel` on the detail page, `UnpaidOrderRecovery` on checkout
+  — all through `useCompletePayment` (the only opener of the Razorpay SDK,
+  which `payments-guard.spec.ts` now pins) and `useReturnToCart` (an inline
+  two-step, then a cart refresh, then `/checkout`, or a report of what could not
+  come back first).
+- **Checkout's idempotency key is rotated only when the order it created is
+  finished with** (a committed return, or an order found already settled) —
+  which also fixes a wallet failure retried as Card/UPI replaying the wallet
+  order under the same key and being 400'd for ever.
+- **Money copy stopped lying:** `needsPayment` excludes cash on delivery,
+  `nothingChargedYet` reads the status and never `walletApplied` (an
+  intent, equal to the total from creation on a wallet order), the order's
+  Payment line reads "Wallet — not paid yet" until money moves, a pending
+  confirmation reads "Almost there — payment pending" instead of "Order
+  placed!", and while a payment awaits the bank nothing offers to pay again or
+  return the items.
+- **Mock mode** keeps one unpaid wallet order, HK2042 (₹678), out of
+  `seedOrders`; mock pay/cancel/return refuse like the server.
+  `getOrderHistoryEntry` falls back to `GET /orders/:id`, so a kept link to an
+  abandoned order (or one past the newest 100) still opens as `cancelled`.
+- **Tests:** `pending-payment.spec.ts`, `complete-payment.spec.ts`,
+  `orders-mock.spec.ts`; `payments-guard.spec.ts` and `silent-failure.spec.ts`
+  updated; four new dialog cases in `e2e/tests/focus-traps.spec.ts`, **listed by
+  Playwright but not yet run**.
+
+### Tests added
+
+Server unit: `return-to-cart`, `order-lines`, `late-capture`,
+`payment-in-flight`, `payments-create-order-race`, `admin-orders-abandoned`;
+`order-money` and `razorpay-checkout-verify` extended. Server e2e:
+`return-to-cart.e2e-spec.ts` (a payment and a return at the same moment, a
+payment landing after the return by webhook, by verify and by both together, and
+what an abandoned order is left out of). The docs pass that wrote this entry did
+not run any of these suites.
+
+### Docs corrected in passing
+
+`docs/API.md` said an abandoned `pending-payment` order "has no cancel path" (the
+buyer cancel has existed since M15; only a TTL sweep is still missing) and that
+`campusDrop` is required for campus delivery (it has been optional since
+2026-09-17). `docs/NOTIFICATIONS.md` named two methods that do not exist
+(`notifySellerOfNewOrder`, `notifySellerOfCancellation`).
 
 ## 2026-09-19 — Featured listings an admin ranks, categories as one-shelf scopes, order cashback removed, and a session that survives a failed refresh
 

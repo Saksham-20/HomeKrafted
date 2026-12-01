@@ -683,6 +683,13 @@ export interface AdminOrderSummary {
    * server refuses them regardless of what is sent.
    */
   statusOptions?: string[];
+  /**
+   * Marketplace only, and only present when true: the buyer took this
+   * order back into their basket before paying. It reads `cancelled`, but
+   * it was never paid and never an order anybody had — the list leaves it
+   * out unless it is searched for, and it has no status to correct.
+   */
+  abandoned?: boolean;
   sellerNames: string[];
   status: string;
   total: number;
@@ -2042,6 +2049,8 @@ export interface PlatformSettings {
   deliveryFee?: number;
   /** Orders at or above this subtotal deliver free, ₹. 0 = no free-delivery offer. */
   freeDeliveryThreshold?: number;
+  /** Same-day express fee for a scheduled-delivery basket, ₹ (2026-11-29). 0 = express not offered. */
+  expressDeliveryFee?: number;
 }
 
 export async function getPlatformSettings(): Promise<PlatformSettings | undefined> {
@@ -2056,6 +2065,7 @@ export async function getPlatformSettings(): Promise<PlatformSettings | undefine
       foodOrdersOpen: false,
       deliveryFee: 0,
       freeDeliveryThreshold: 999,
+      expressDeliveryFee: 149,
     };
   try {
     return await http.get<PlatformSettings>("/admin/settings");
@@ -2078,6 +2088,7 @@ export async function updatePlatformSettings(
         foodOrdersOpen: false,
         deliveryFee: 0,
         freeDeliveryThreshold: 999,
+        expressDeliveryFee: 149,
         ...patch,
       };
   return http.patch<PlatformSettings>("/admin/settings", patch);
@@ -2743,6 +2754,8 @@ export interface UpdateCategoryInput extends Partial<CreateCategoryInput> {
   icon?: string | null;
   description?: string | null;
   synonyms?: string[];
+  /** 2026-11-29 — checkout asks for a date, time slot or express (cakes, flowers, combos). */
+  scheduledDelivery?: boolean;
 }
 
 export async function updateCategory(

@@ -422,8 +422,9 @@ idempotency and signature rejection.
 
 **It is a server-side env change and nothing else.** Nothing in the tree
 branches on `rzp_test_` versus `rzp_live_` — the only key-sensitive gate is
-`PaymentsService.isMockMode`, which compares against the literal
-`.env.example` placeholders. And the browser takes the key from the API
+`isRazorpayMockMode` (`payments/razorpay.client.ts`, read by
+`PaymentsService` and by `PaymentInFlightService`), which compares against
+the literal `.env.example` placeholders. And the browser takes the key from the API
 response (`rzpOrder.keyId || NEXT_PUBLIC_RAZORPAY_KEY_ID`), so the server's
 key wins and **no client rebuild is required**. Steps:
 
@@ -438,6 +439,16 @@ key wins and **no client rebuild is required**. Steps:
 
 Update `NEXT_PUBLIC_RAZORPAY_KEY_ID` too for tidiness, but it is only a
 fallback — it is not what is used.
+
+**One more thing reads the key since 2026-09-19:** "Return items to cart"
+asks Razorpay (`GET /v1/orders/:id/payments`, server side) whether a payment
+on the order is `authorized` or `captured` before it cancels anything, and
+**fails closed** — a lookup that errors (a revoked or wrong key, an outage)
+answers `409 PAYMENT_IN_FLIGHT`. So a bad key shows up as buyers being told
+"a payment for this order may still be going through" whenever they try to
+take an unpaid card order back, with a `Could not read payments for Razorpay
+order …; treating as in flight` warning in `pm2 logs homekrafted-api`. It is
+skipped entirely on the placeholder keys, so local dev is unaffected.
 
 ### Switching to the markup commission model (2026-09-16)
 
@@ -475,6 +486,56 @@ moment this code goes live:
 Skipping step 2, or running it twice, are both real-money mistakes in
 opposite directions — read the script's own header comment before running
 it on production.
+
+### Return-to-cart migration (`20260919180000_order_abandoned_at`) — NOT yet applied
+
+**Not deployed.** This is on the working tree, uncommitted, and it carries a
+production migration, so it needs the owner's go-ahead **in the turn it
+happens** and a fresh backup first ("Database backups" below; the
+featured-ranking section after this one is the shape to copy: backup, lineage
+check against `information_schema`, `deploy.sh`, then confirm the column).
+
+The migration is one additive statement:
+
+```sql
+ALTER TABLE "Order" ADD COLUMN "abandonedAt" TIMESTAMP(3);
+```
+
+Nullable, no default, **no backfill, no index** — nothing to rewrite, safe on
+a live database with `prisma migrate deploy` (which `scripts/deploy.sh` runs).
+Every existing order reads `NULL`, which is "not abandoned". **No new env
+vars.**
+
+**Order matters: migrate before the API restarts.** Prisma selects
+`abandonedAt` on every `Order` read, so the new code running against the old
+schema fails order reads (the column does not exist). `deploy.sh` already
+runs `prisma migrate deploy` (line 99) before the API build and `pm2
+restart` (line 105); do not restart the API by hand ahead of it, and do not
+roll the code back without leaving the column (it is harmless to old code).
+The web app needs the API first, as always ("Gotcha: the API must be up
+before the client builds").
+
+After deploy, a quick check: `\d "Order"` shows `abandonedAt`; place a card
+order, close the Razorpay sheet, take it back from Account → Orders, and
+confirm the order left the list while `GET /orders/:id` still answers it as
+`cancelled`.
+
+### Occasion slots + waitlists migration (`20261129120000_occasion_slots_and_interest`) — NOT yet applied
+
+**Not deployed**, uncommitted; owner's go-ahead in the turn it ships and a
+fresh backup first, same steps as above. Additive only: enum
+`InterestTopic`, three `SellerSpecialty` values (`florist`, `event_decor`,
+`home_services`), `Category.scheduledDelivery` and
+`Order.expressDelivery` (both `BOOLEAN NOT NULL DEFAULT false`),
+`OrderShipment.deliverySlot TEXT`, table `InterestSignup` + one index. No
+backfill. **Migrate before the API restarts** — Prisma selects the new
+columns on cart and order reads. `ALTER TYPE … ADD VALUE` cannot be undone
+in a transaction; rolling the code back leaves harmless unused values.
+**No new env vars.** New setting key `expressDeliveryFee` defaults to 0
+(express off) until an admin sets it. New public route
+`POST /interest-signups` is throttled 5/60s by its decorator. After deploy:
+`\d "OrderShipment"` shows `deliverySlot`; a Notify me on `/app` lands in
+Admin → Waitlists.
 
 ### Featured ranking migration (applied 2026-09-19)
 

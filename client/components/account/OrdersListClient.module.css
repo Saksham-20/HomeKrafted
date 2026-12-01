@@ -84,8 +84,80 @@
   gap: var(--hk-s3);
 }
 
+/* One row: the link, and — for an order that needs paying — the bar of
+   actions beneath it. The bar is a sibling of the link, not a child, because
+   a button inside an anchor is invalid and unreachable in some browsers. */
+.item {
+  display: flex;
+  flex-direction: column;
+}
+
 .rowLink {
   display: block;
+}
+
+/* The row and its bar read as one card: the row loses its bottom corners
+   and the bar takes them. Two classes so it beats `Card`'s own radius
+   whichever stylesheet loads last. */
+.row.rowAwaiting {
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+  border-bottom-color: var(--hk-gold-border);
+}
+
+.awaitingBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--hk-s3);
+  padding: var(--hk-s3) var(--hk-s4);
+  background: var(--hk-gold-tint);
+  border: 1px solid var(--hk-gold-border);
+  border-top: none;
+  border-radius: 0 0 var(--hk-r-lg) var(--hk-r-lg);
+}
+
+.awaitingNote {
+  font: var(--hk-small);
+  color: var(--hk-ink-2);
+}
+
+/* One calm line when something is waiting. Pine tint, ink text — this is a
+   reminder, not an alarm, and nothing has been charged. */
+.banner {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: var(--hk-s3) var(--hk-s4);
+  background: var(--hk-pine-tint);
+  border: 1px solid var(--hk-border);
+  border-radius: var(--hk-r-lg);
+}
+
+.bannerTitle {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--hk-pine);
+}
+
+.bannerCopy {
+  font-size: 13px;
+  color: var(--hk-ink-2);
+}
+
+/* The good-news line after a payment or a return. Same surface as the
+   banner so the two read as one family. */
+.flash {
+  margin: 0;
+  padding: var(--hk-s3) var(--hk-s4);
+  background: var(--hk-pine-tint);
+  border: 1px solid var(--hk-border);
+  border-radius: var(--hk-r-lg);
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--hk-pine);
 }
 
 .row {
@@ -179,6 +251,11 @@
 }
 
 @media (max-width: 480px) {
+  .awaitingBar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
   .row {
     flex-wrap: wrap;
   }

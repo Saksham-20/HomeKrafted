@@ -18,6 +18,7 @@ import { SetVerificationDto } from './dto/set-verification.dto';
 import { AdminSettingsService } from './settings.service';
 import { SellerInviteService, type InviteDeliveryReport } from './seller-invite.service';
 import { vendorTypeForSpecialties } from '../seller-applications/specialty-taxonomy';
+import { notAbandonedSql, notAbandonedWhere } from '../common/orders/order-money';
 
 function slugify(value: string): string {
   return value
@@ -479,13 +480,17 @@ export class AdminSellersService {
       this.prisma.product.count({ where: { vendorId, moderationStatus: 'pending' } }),
       this.prisma.snack.count({ where: { sellerId } }),
       this.prisma.mealPlan.count({ where: { vendorId } }),
-      this.prisma.order.count({ where: { items: { some: { product: { vendorId } } } } }),
+      // `notAbandonedWhere` on all four order reads below: an order the
+      // buyer took back into their basket before paying (`Order.abandonedAt`)
+      // was never this kitchen's, whatever `pending-payment` rows are or
+      // are not counted as here.
+      this.prisma.order.count({ where: { ...notAbandonedWhere, items: { some: { product: { vendorId } } } } }),
       this.prisma.orderItem.aggregate({
-        where: { product: { vendorId } },
+        where: { product: { vendorId }, order: notAbandonedWhere },
         _sum: { quantity: true },
       }),
       this.prisma.order.findFirst({
-        where: { items: { some: { product: { vendorId } } } },
+        where: { ...notAbandonedWhere, items: { some: { product: { vendorId } } } },
         orderBy: { placedAt: 'desc' },
         select: { placedAt: true },
       }),
@@ -518,7 +523,8 @@ export class AdminSellersService {
         SELECT COALESCE(SUM(COALESCE(oi."sellerAmount", oi."price") * oi."quantity"), 0)::float AS revenue
         FROM "OrderItem" oi
         JOIN "Product" p ON p."id" = oi."productId"
-        WHERE p."vendorId" = ${vendorId}
+        JOIN "Order" o ON o."id" = oi."orderId"
+        WHERE p."vendorId" = ${vendorId} AND ${notAbandonedSql('o')}
       `,
       // What they were approved on. Matched by email, the same key
       // `approveApplication` reuses an account by — so a kitchen created

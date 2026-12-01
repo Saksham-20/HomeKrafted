@@ -81,6 +81,15 @@ export interface RazorpayVerifyResult {
   verified: true;
   /** `pending` = Razorpay authorised it but has not captured yet; the webhook finishes it. */
   status: "captured" | "pending";
+  /**
+   * `false` means the payment was captured but the order was **not** pending
+   * any more (cancelled, or returned to the basket, before the money
+   * arrived), so the server credited the buyer's wallet instead of applying
+   * it to the order. Say so — a cancelled order beside a card debit reads as
+   * money taken for nothing. Optional because a server older than the field
+   * omits it, and an absent flag must read as "applied", never as "lost".
+   */
+  orderApplied?: boolean;
 }
 
 /**

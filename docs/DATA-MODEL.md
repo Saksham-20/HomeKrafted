@@ -47,7 +47,7 @@ place the Prisma model deviates from the literal TS shape). All ids are
 | `Wishlist` | items[{productId, addedAt}] | belongs to `User` |
 | `HamperBox` | name, maxItems, price | referenced by `Hamper.boxId` |
 | `Hamper` | boxId, items[{productId,quantity}], giftNote?, wrap?, ribbon?, nameCard?, recipientAddressId?, hidePrice | belongs to `User`; optional `Address` (recipient) — **M3 note:** the recipient/hide-price fields exist on this type but aren't set by the Hamper builder UI; gift-to-recipient is Checkout's order-wide `Order.gift`, not per-hamper (see CHANGELOG M3) |
-| `Order` (+`OrderItem`, +`OrderShipment`) | status (7-state), shippingAddressIds[], shipments[{addressId, deliveryDate?}], gift? {isGift, recipientAddressId?, hidePrice, message?}, walletApplied, cashbackEarned (**legacy since 2026-09-19: `0` on every new order**, a legacy figure on older ones — it is a checkout *snapshot*, so the credit and reversal paths still read it and an order quoted a cashback before the removal is credited if paid and reversed if cancelled), refundStatus, **refundReason?/refundRequestedAt?/cancelledAt?/deliveredAt? (M15)**, paymentMethod (`wallet`\|`razorpay`\|`cod`) | belongs to `User`; `OrderItem` is the same product-or-hamper polymorphism as `CartItem`; `OrderItem.addressId` ties each line to one of `shippingAddressIds`; `shipments` carries that address's own delivery date (M3 — replaces a single order-wide `deliveryDate`). **The markup commission model (2026-09-16):** `OrderItem.price` is the buyer-charged figure (the maker's base plus Homekrafted's fee plus GST on the fee); `sellerAmount?/commissionAmount?/gstAmount?/commissionPct?/gstPct?` snapshot the split at checkout, NULL on pre-2026-09-16 rows where `price` never carried a fee. A payout sums `COALESCE(sellerAmount, price)` — a marketplace line is never deducted a second time at payout, whichever era it was placed in. |
+| `Order` (+`OrderItem`, +`OrderShipment`) | status (7-state), shippingAddressIds[], shipments[{addressId, deliveryDate?}], gift? {isGift, recipientAddressId?, hidePrice, message?}, walletApplied, cashbackEarned (**legacy since 2026-09-19: `0` on every new order**, a legacy figure on older ones — it is a checkout *snapshot*, so the credit and reversal paths still read it and an order quoted a cashback before the removal is credited if paid and reversed if cancelled), refundStatus, **refundReason?/refundRequestedAt?/cancelledAt?/deliveredAt? (M15)**, **abandonedAt? (2026-09-19 — the buyer took an unpaid order back into their basket; see "`Order.abandonedAt`" below)**, paymentMethod (`wallet`\|`razorpay`\|`cod`) | belongs to `User`; `OrderItem` is the same product-or-hamper polymorphism as `CartItem`; `OrderItem.addressId` ties each line to one of `shippingAddressIds`; `shipments` carries that address's own delivery date (M3 — replaces a single order-wide `deliveryDate`). **The markup commission model (2026-09-16):** `OrderItem.price` is the buyer-charged figure (the maker's base plus Homekrafted's fee plus GST on the fee); `sellerAmount?/commissionAmount?/gstAmount?/commissionPct?/gstPct?` snapshot the split at checkout, NULL on pre-2026-09-16 rows where `price` never carried a fee. A payout sums `COALESCE(sellerAmount, price)` — a marketplace line is never deducted a second time at payout, whichever era it was placed in. |
 
 ## Laundry (`lib/types/laundry.ts`)
 
@@ -490,7 +490,12 @@ be a valid symbol (underscored, e.g. `per_kg @map("per-kg")`).
   - `RazorpayOrder` — one row per Razorpay order opened, tracking
     `purpose`/`amount`/`userId`/`orderId?`/`walletId?` so the webhook
     handler never has to trust anything in the webhook payload beyond the
-    payment id itself.
+    payment id itself. `status` is one of `created`, `captured`, `failed`;
+    **`failed` is written since 2026-09-19** (by `return-to-cart`, on the
+    order's open `created` rows) — nothing wrote it before. It is not what
+    stops a late payment (the order's own status does); it makes the row
+    recognisable afterwards, and `PaymentInFlightService` reads only
+    `created` rows.
 - Every seller/admin-scoped query in M8.1–M8.3 must resolve its scoping id
   (`vendorId`/`sellerId`/`userId`) from the verified JWT
   (`RequestUser.sellerId`/`.userId`, `server/src/common/types/jwt-payload.type.ts`)
@@ -527,7 +532,8 @@ be a valid symbol (underscored, e.g. `per_kg @map("per-kg")`).
   stored, for the same reason M15 recomputes rating aggregates rather
   than incrementing them: a stored score has no owner and quietly stops
   being true. `stats.cancellationRate` is `null` until something has
-  closed — an unknown rate, not a perfect one.
+  closed — an unknown rate, not a perfect one. Orders with `abandonedAt`
+  set are not counted (see "`Order.abandonedAt`" below).
 ### Notes for M16 — platform settings (M5)
 
 - **`PlatformSetting` is key/value, not a wide single row.** Each setting
@@ -1350,3 +1356,86 @@ with a fee and a courier).
 
 Rules live in `server/src/common/delivery/isb-campus.ts`; CLAUDE.md has
 the reasoning.
+
+## `Order.abandonedAt` (2026-09-19)
+
+`DateTime?`, nullable, no default, nothing backfilled — NULL is what every
+existing order is, and what every order still is unless the buyer takes it
+back. Migration `20260919180000_order_abandoned_at` is one additive
+`ALTER TABLE "Order" ADD COLUMN "abandonedAt" TIMESTAMP(3)`.
+
+**Every order is written at `pending-payment` before it is paid**, and the
+cart is emptied in the same transaction. `POST /orders/:id/return-to-cart`
+is the buyer's way to say "I changed my mind": it cancels the order,
+restocks it, rebuilds the basket, and sets `abandonedAt` **together with**
+`status: cancelled` + `cancelledAt` (never alone). The column is the
+difference between "cancelled" — a real event, a kitchen may have started —
+and "this never happened": the row stays only because it is the one record
+that can trace a payment that lands late.
+
+**What it excludes, and how.** Every read that counts orders or
+cancellations must exclude it, and the predicate lives in exactly one file,
+`server/src/common/orders/order-money.ts`: `notAbandonedWhere`
+(`{ abandonedAt: null }`), `notAbandonedSql(alias?)` for `$queryRaw`, and
+the two whole-rule fragments `revenueOrderSql(alias?)` /
+`countedOrderSql(alias?)`. `countedOrderWhere` and `revenueOrderWhere`
+**carry it themselves**, so a call site that picks either constant gets the
+whole rule and cannot take half of it. It rides *beside* the status sets
+rather than inside them because `cancelled` is still in
+`COUNTED_ORDER_STATUSES` — a cancellation somebody caused keeps showing.
+Anything that counts orders **without** going through that file (a bare
+`order.count`, a raw join on `"Order"`) owes the same predicate; grep
+`abandonedAt`. Today that is the buyer's `GET /orders` and
+`/orders/history`, the kitchen's order list, the admin order list/count/CSV
+export (a `q` search is the exception — support must be able to find it),
+both dashboards' revenue and order counts and the seller detail, a listing's
+"units ordered", a kitchen's public `cancellationRate` and its analytics
+first-order lookup. The by-id reads (`GET /orders/:id`,
+`GET /seller/orders/:id`, the admin summary) still resolve it, as `cancelled`.
+
+`POST /orders/:id/cancel` does **not** set it: cancelling an unpaid order
+that way is an ordinary cancellation and counts as one.
+`PATCH /admin/orders/:type/:id/status` and the order refund routes
+(`POST /orders/:id/refund`, `POST /admin/orders/:type/:id/refund`) refuse an
+abandoned order.
+
+Pinned by `server/test/unit/order-money.spec.ts` (the predicate, in both
+Prisma and SQL shapes, including that an alias is a plain identifier),
+`admin-orders-abandoned.spec.ts` and `e2e/return-to-cart.e2e-spec.ts`.
+
+## Delivery slots, express and waitlists (2026-11-29)
+
+One migration, `20261129120000_occasion_slots_and_interest` — **unshipped;
+needs the owner's go-ahead and a backup in the turn it ships**, like every
+production migration. Every change is additive with a default, so the API
+built before it keeps working against the migrated database.
+
+- **`Category.scheduledDelivery Boolean @default(false)`** — an admin's
+  switch on a shelf (`ShelfEditor`, "Buyer picks a delivery slot"). A
+  listing on a flagged shelf, or on a child of one, makes checkout ask for a
+  delivery date and a time slot. A shelf flag, not a product flag: "cakes,
+  flowers and gift combos" is a property of the aisle, and a maker cannot
+  turn it off for one listing. `resolveCartLine` reads it from the primary
+  category and every `ProductCategory` placement (`ResolvedLine.scheduledDelivery`).
+- **`OrderShipment.deliverySlot String?`** — `morning`, `afternoon`,
+  `evening`, `night` or `express`. A string, not an enum, so a slot can be
+  added or retired in `common/delivery/slots.ts` without a migration; the
+  DTO is what refuses an unknown one. `null` on every shipment that was not
+  scheduled. Rides beside the existing `deliveryDate`.
+- **`Order.expressDelivery Boolean @default(false)`** — the buyer paid for
+  same-day. The fee itself is inside `shippingFee` (the platform's line, never
+  the maker's), so payouts and the commission split are untouched.
+- **`PlatformSetting expressDeliveryFee`** — a key in the existing table, not
+  a column; default 0, which is express off.
+- **`InterestSignup`** — `{ id, topic, name?, email?, phone?, city?, message?,
+  createdAt }`, indexed `(topic, createdAt)`. `topic` is the new enum
+  **`InterestTopic { app, salt_magic, home_services, franchise }`**. No
+  `userId`: a waitlist is for people who have no account yet, the same as
+  `CorporateInquiry`. One row per person per topic (the service dedupes on
+  email or phone; there is no unique index because either may be absent).
+- **`SellerSpecialty` gains `florist`, `event_decor`** (craft — listed under
+  the gifts group) **and `home_services`** (in `SERVICE_SPECIALTIES`, beside
+  the withdrawn laundry/cleaning values: an applicant can say it, nothing can
+  be listed under it until Home Services opens). `ALTER TYPE … ADD VALUE`
+  cannot be rolled back inside a transaction; leaving an unused enum value is
+  the rollback.

@@ -434,12 +434,17 @@ export function WalletProvider({ children }: { children: ReactNode }) {
         // only protection was the `pending_payment` status check — which
         // holds for a sequential retry but not for two requests in flight.
         await payOrder(ref.refId, `order-pay-${ref.refId}`);
-        await refreshFromServer();
-        return { ok: true };
       } catch (err) {
         if (err instanceof ApiError) return { ok: false, message: err.message };
         return { ok: false };
       }
+      // The debit has committed. A failed re-read of the balance is a stale
+      // number on screen, never a failed payment: the two used to share one
+      // `try`, so a `GET /wallet` that dropped after the money moved answered
+      // `ok: false` and checkout told a buyer who had just paid that "nothing
+      // has been charged". The next wallet read corrects the figure.
+      await refreshFromServer().catch(() => undefined);
+      return { ok: true };
     },
     [mock, state.balance, refreshFromServer],
   );

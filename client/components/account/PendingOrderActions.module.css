@@ -1,0 +1,128 @@
+/*
+  The actions under an unpaid order, in the dialog, the detail panel and
+  checkout's recovery panel. It carries no surface of its own — the three
+  containers give it a card, a sheet or a gold panel — only the rhythm of
+  what sits inside.
+*/
+.root {
+  display: flex;
+  flex-direction: column;
+  gap: var(--hk-s3);
+  min-width: 0;
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--hk-s3);
+}
+
+/* The sentence that says what the next press does. Ink, not a warning
+   colour: calling off an unpaid order is a tidy-up, not a danger. */
+.sentence {
+  margin: 0;
+  font: var(--hk-body);
+  color: var(--hk-ink-2);
+  max-width: 52ch;
+}
+
+.error {
+  margin: 0;
+  font: var(--hk-small);
+  /* Terracotta carries a refusal (gold-family text is banned, M34), but
+     `--hk-terracotta` is 4.0:1 on the gold tint the detail panel sits on —
+     under AA at this size. `--hk-terracotta-text` is 5.1:1 there and 5.8:1
+     on white, so one shade serves all three containers. */
+  color: var(--hk-terracotta-text);
+}
+
+.note {
+  margin: 0;
+  font: var(--hk-small);
+  color: var(--hk-ink-2);
+}
+
+/* The quiet third action. Underlined ink rather than a third button, so
+   the pay button stays the only loud thing on the screen. */
+.textButton {
+  min-height: 40px;
+  padding: 0 var(--hk-s2);
+  border: none;
+  background: none;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--hk-ink-3);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.textButton:hover:not(:disabled) {
+  color: var(--hk-ink);
+}
+
+.textButton:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* "Add money" sits beside the pay button as the way to make it work, so it
+   reads as an action, but it is a link to somewhere else and is drawn as
+   one. */
+.linkButton {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 0 var(--hk-s2);
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--hk-pine);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.report {
+  display: flex;
+  flex-direction: column;
+  gap: var(--hk-s2);
+}
+
+.report:focus {
+  outline: none;
+}
+
+.reportHeadline {
+  margin: 0;
+  font: var(--hk-body);
+  font-weight: 600;
+  color: var(--hk-ink);
+}
+
+.skipped {
+  margin: 0;
+  padding-left: var(--hk-s5);
+  display: flex;
+  flex-direction: column;
+  gap: var(--hk-s1);
+  font: var(--hk-small);
+  color: var(--hk-ink-2);
+}
+
+.skippedName {
+  font-weight: 600;
+  color: var(--hk-ink);
+}
+
+@media (max-width: 560px) {
+  .actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .actions > * {
+    justify-content: center;
+    text-align: center;
+  }
+}

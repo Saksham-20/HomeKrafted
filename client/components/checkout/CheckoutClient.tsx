@@ -13,6 +13,10 @@ import { SlotPicker } from "@/components/ui/SlotPicker";
 import { Textarea } from "@/components/ui/Textarea";
 import { AddressForm, EMPTY_ADDRESS_FORM, type AddressFormValues } from "./AddressForm";
 import { OrderConfirmation } from "./OrderConfirmation";
+import { DeliveryTimeFields } from "./DeliveryTimeFields";
+import { OccasionAddOns } from "./OccasionAddOns";
+import { SCHEDULED_HORIZON_DAYS, expressOpen } from "@/lib/delivery-slots";
+import { UnpaidOrderRecovery } from "./UnpaidOrderRecovery";
 import { CartLineRow } from "@/components/cart/CartLineRow";
 import { useCart } from "@/lib/cart/CartContext";
 import { checkoutModeOf } from "@/lib/cart/checkout-mode";
@@ -34,10 +38,20 @@ import {
 } from "@/lib/api";
 import { isMockMode } from "@/lib/api/http";
 import { openRazorpayCheckout } from "@/lib/payments/razorpay";
+import {
+  PAYMENTS_UNAVAILABLE_MESSAGE,
+  PaymentUnconfirmed,
+  feedbackForPayFailure,
+  type PayFeedback,
+} from "@/lib/payments/complete-payment";
 import { useAuth } from "@/lib/auth/AuthContext";
 import { formatCurrency } from "@/lib/format";
 import { CHECKOUT_LOADING, kitchenLoading } from "@/lib/kitchen-copy";
-import { deliveryDateOptions as buildDeliveryDates, type DeliveryDateOption } from "@/lib/schedule";
+import {
+  DELIVERY_DATE_COUNT,
+  deliveryDateOptions as buildDeliveryDates,
+  type DeliveryDateOption,
+} from "@/lib/schedule";
 import {
   clearGiftIntent,
   hasGiftIntent,
@@ -72,6 +86,9 @@ const MOCK_GIFT_ADDRESS_ID = "gift-recipient";
  * rolling-window default (`firstDateId`) — it's simply never shown or
  * chosen here, and nothing downstream reads it as a promise yet.
  */
+/** Place order on a scheduled basket with no slot and no express (2026-11-29). */
+const SLOT_MISSING_ERROR = "Choose a delivery time slot for this order.";
+
 const CRAFT_PENDING_MESSAGE =
   "This is made to order — please allow 2–3 days while it's prepared. We'll show a delivery date here once it's packed and on its way.";
 
@@ -135,7 +152,8 @@ export function CheckoutClient() {
   /** The delivery rule from `/admin/settings`; `undefined` until read, and Place order waits for it. */
   const publicSettings = usePublicSettings();
   const { user } = useAuth();
-  const { items, ready, lineInfo, subtotal, gstTotal, assignAddress, clear, updateQty, removeItem } = useCart();
+  const { items, ready, lineInfo, subtotal, gstTotal, assignAddress, clear, updateQty, removeItem, refresh } =
+    useCart();
   /**
    * A shipment's date picker is craft-only when every line in it is —
    * `checkoutModeOf` already guarantees gift-mode carries no food line, so
@@ -223,10 +241,44 @@ export function CheckoutClient() {
   const [wantsCard, setWantsCard] = useState(false);
 
   const [dateByAddress, setDateByAddress] = useState<Record<string, string>>({});
+  /**
+   * A scheduled-delivery basket (cakes, flowers, combos — 2026-11-29) has
+   * one day, one time slot or express for the whole order: one maker makes
+   * one run. No slot is chosen for the buyer (`DeliveryTimeFields`).
+   */
+  const [scheduledDateId, setScheduledDateId] = useState("");
+  const [slotId, setSlotId] = useState("");
+  const [slotMissing, setSlotMissing] = useState(false);
+  const [wantsExpress, setWantsExpress] = useState(false);
+  /** The 5 PM IST cutoff on the buyer's clock — read after mount, like the dates. */
+  const [expressAvailable, setExpressAvailable] = useState(false);
   const [preferredPaymentMethod, setPreferredPaymentMethod] = useState<PaymentMethod>("razorpay");
   const [placing, setPlacing] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [order, setOrder] = useState<Order | null>(null);
+  /**
+   * The order this attempt created and could not get paid (2026-09-19) — a
+   * dismissed or declined Razorpay sheet, or a wallet that could not cover
+   * it. `POST /orders` writes the row at `pending_payment` and empties the
+   * server basket in the same transaction, so at this point the order exists,
+   * nothing has been charged, and **the basket is empty**. Held here so
+   * `UnpaidOrderRecovery` can offer the two ways out — pay it again, or put
+   * the items back — instead of leaving the buyer on a form whose lines no
+   * longer exist anywhere but in this tab's memory.
+   *
+   * Never set in mock mode: the mock places straight at `placed`, so there is
+   * no unpaid order to recover and a return-to-cart would be refused.
+   */
+  const [unpaidOrder, setUnpaidOrder] = useState<Order | null>(null);
+  /**
+   * Set when the attempt that left `unpaidOrder` behind is one whose outcome
+   * checkout cannot vouch for — the payment sheet accepted a payment and
+   * confirming it with the server failed. The recovery panel then starts in
+   * its "confirming" state instead of asserting that nothing has been charged.
+   * `null` for the ordinary case (a dismissed sheet, a decline, a wallet that
+   * could not cover it), where nothing was taken.
+   */
+  const [unpaidFeedback, setUnpaidFeedback] = useState<PayFeedback | null>(null);
 
   /** Flipped synchronously on submit — see `handlePlaceOrder`. */
   const submittingRef = useRef(false);
@@ -237,6 +289,24 @@ export function CheckoutClient() {
    * balance, a dismissed payment) legitimately retries under the same key,
    * and the server does not consume a key whose work threw. A genuinely
    * new purchase means a new mount, and therefore a new key.
+   *
+   * **It is rotated only when the order it created is finished with** — the
+   * items were returned to the basket, or the order turned out to be settled
+   * elsewhere — and control passes back from `UnpaidOrderRecovery` to this
+   * form. The server replays a key's first answer verbatim and ignores the
+   * new payload, so a key left standing after that hands the buyer back the
+   * *old* order (cancelled, and Razorpay then refuses it). Two cases follow:
+   *
+   * - A wallet payment that fails after `createOrder`, retried "with Card /
+   *   UPI", used to replay the wallet-method order under this same key, and
+   *   `createRazorpayOrder` 400'd it ("saved and awaiting payment", for
+   *   ever). Paying an order now retries **that order by its own method**
+   *   rather than going back through `createOrder`, and switching method
+   *   means returning the items — which is what rotates the key.
+   * - Rotating it anywhere else (on a dismiss, on "Try payment again") would
+   *   let a second `createOrder` run against a basket the first one already
+   *   emptied, or against a refilled one, and place a second order. Keep
+   *   the key while the order it made is alive.
    */
   const idempotencyKeyRef = useRef<string>(crypto.randomUUID());
 
@@ -282,7 +352,10 @@ export function CheckoutClient() {
     Promise.all([getAddresses(), getWallet(), getPaymentsConfig()]).then(
       ([addresses, w, payments]) => {
         if (cancelled) return;
-        setDeliveryDateOptions(buildDeliveryDates());
+        // A week of days: scheduled baskets offer all of them, every other
+        // picker the first `DELIVERY_DATE_COUNT` (see `dateOptions`).
+        setDeliveryDateOptions(buildDeliveryDates(new Date(), SCHEDULED_HORIZON_DAYS));
+        setExpressAvailable(expressOpen(new Date()));
         setSavedAddresses(addresses);
         if (w.payWithWalletDefault && w.balance > 0) setPreferredPaymentMethod("wallet");
         setCardPayments(payments.cardPaymentsEnabled);
@@ -337,7 +410,14 @@ export function CheckoutClient() {
   const shippingKnown = isCampus || publicSettings !== undefined;
   const shipping = isCampus ? 0 : publicSettings ? computeShipping(subtotal, publicSettings) : 0;
   const freeOver = freeDeliveryHint(publicSettings, shipping);
-  const total = subtotal + shipping;
+  // Scheduled delivery (2026-11-29): any line on a cakes/flowers/combos
+  // shelf. Never on campus — we carry those on our own round.
+  const scheduled = !isCampus && items.some((item) => lineInfo(item).scheduledDelivery);
+  const expressFee = publicSettings?.expressDeliveryFee ?? 0;
+  const express = scheduled && wantsExpress && expressFee > 0 && expressAvailable;
+  // Charged by the server inside `shippingFee`; never waived by the free-delivery threshold.
+  const expressCharge = express ? expressFee : 0;
+  const total = subtotal + shipping + expressCharge;
   // Unknown counts as not sufficient — the safe direction, since the
   // server is the authority and would refuse anyway. What changes is what
   // the screen *says*: "we could not read it", never a made-up ₹0.
@@ -432,6 +512,20 @@ export function CheckoutClient() {
     return saved.id;
   }
 
+  /**
+   * Hand a created-but-unpaid order to the recovery panel, and re-pull the
+   * basket. The server emptied it when the order was created; this tab still
+   * holds the lines, and a form quietly offering to place them again is the
+   * "stale cart" defect. The panel replaces the page either way, so a failed
+   * re-pull costs nothing here and is not reported.
+   */
+  function keepUnpaidOrder(created: Order, feedback: PayFeedback | null = null) {
+    if (mock) return;
+    setUnpaidOrder(created);
+    setUnpaidFeedback(feedback);
+    void refresh().catch(() => undefined);
+  }
+
   async function handlePlaceOrder() {
     // A ref, not `placing`. `setPlacing(true)` is a state update: the
     // button is not actually disabled until React re-renders, so several
@@ -447,6 +541,12 @@ export function CheckoutClient() {
     setFormError(null);
 
     if (items.length === 0) return;
+
+    if (scheduled && !express && !slotId) {
+      setSlotMissing(true);
+      setFormError(SLOT_MISSING_ERROR);
+      return;
+    }
 
     if (isGift) {
       // Same treatment as "Save address" above: name the empty boxes and
@@ -487,11 +587,22 @@ export function CheckoutClient() {
         // whole parcel, and a per-line control would be a cart feature
         // (there is no endpoint that writes `CartItem.giftWrap`). An
         // already-set line stays set.
-        giftWrap: isGift ? (item.giftWrap || giftWrap) : false,
+        // Every destination since 2026-11-29: "Gift options" shows on all
+        // three, and a wrapped gift handed over by the buyer — or on campus —
+        // is still wrapped. Dropping the tick was a silent loss.
+        giftWrap: item.giftWrap || giftWrap,
       };
     });
 
-    const shipments: OrderShipment[] = isGift
+    const scheduledDate = deliveryDateOptions.find((d) => d.id === (scheduledDateId || firstDateId))?.isoDate;
+    const shipments: OrderShipment[] = scheduled
+      ? // One day and slot for the whole order; express sends neither (the server sets today).
+        (isGift ? [giftAddressId ?? MOCK_GIFT_ADDRESS_ID] : Array.from(groups.keys())).map((addressId) => ({
+          addressId,
+          deliveryDate: express ? undefined : scheduledDate,
+          deliverySlot: express ? undefined : slotId,
+        }))
+      : isGift
       ? [
           {
             addressId: giftAddressId ?? MOCK_GIFT_ADDRESS_ID,
@@ -515,7 +626,12 @@ export function CheckoutClient() {
           hidePrice,
           message: wantsCard && trimmedMessage ? trimmedMessage : undefined,
         }
-      : undefined;
+      : // A message card on an order to the buyer's own address or the
+        // campus (2026-11-29): the server takes a gift with no recipient, and
+        // dropping the card the buyer typed in "Gift options" was a silent loss.
+        wantsCard && trimmedMessage
+        ? { isGift: true, hidePrice: false, message: trimmedMessage }
+        : undefined;
 
     // Until 2026-09-15 nothing caught this: a refused order (food while it
     // is coming soon, a listing gone out of stock since it was added) left
@@ -536,6 +652,8 @@ export function CheckoutClient() {
         // (2026-09-17). An operator names the spot once the parcel is
         // packed and the buyer is emailed it.
         campusPhone: isCampus ? campusPhone.trim() || undefined : undefined,
+        express: express || undefined,
+        expressFee: express ? expressFee : undefined,
       });
     } catch (err) {
       setFormError(apiErrorMessage(err, "We couldn't place this order. Nothing was charged — please try again."));
@@ -551,10 +669,8 @@ export function CheckoutClient() {
         refId: created.id,
       });
       if (!result.ok) {
-        setFormError(
-          result.message ??
-            "Your wallet balance changed before this order could be charged — please choose Card / UPI instead.",
-        );
+        setFormError(result.message ?? "Your wallet balance changed before this order could be charged.");
+        keepUnpaidOrder(created);
         submittingRef.current = false;
         setPlacing(false);
         return;
@@ -578,12 +694,34 @@ export function CheckoutClient() {
             prefill: { name: user?.name, email: user?.email, contact: user?.phone },
             onSuccess: () => resolve(),
             onDismiss: (failureReason) => reject(new Error(failureReason ?? "Payment cancelled")),
-            onError: reject,
+            // Only fires after the sheet reported a payment and our server
+            // could not confirm it — money may have moved, so it must not be
+            // worded as a payment that did not happen (`PaymentUnconfirmed`).
+            onError: (error) => reject(new PaymentUnconfirmed(error)),
           }).catch(reject);
         });
       } catch (err) {
-        const reason = err instanceof Error && err.message !== "Payment cancelled" ? ` ${err.message}` : "";
-        setFormError(`Payment wasn't completed — your order is saved and awaiting payment.${reason}`);
+        if (err instanceof PaymentUnconfirmed) {
+          // Paid on the sheet, unconfirmed by us: not "payment wasn't
+          // completed", and not something that may be paid again or called
+          // off (the server would refuse the return as `PAYMENT_IN_FLIGHT`).
+          setFormError(null);
+          keepUnpaidOrder(created, feedbackForPayFailure(err));
+          submittingRef.current = false;
+          setPlacing(false);
+          return;
+        }
+        // A dismiss also fires after a decline and on a stray click on the
+        // sheet's backdrop, so **nothing is cancelled here** — the order stays
+        // exactly as it is and the buyer is handed two explicit actions
+        // (`UnpaidOrderRecovery`). Calling off a saved order on a dismiss
+        // would destroy work somebody only meant to pause.
+        const detail =
+          err instanceof Error && err.message !== "Payment cancelled"
+            ? ` ${err.message === "PAYMENTS_UNAVAILABLE" ? PAYMENTS_UNAVAILABLE_MESSAGE : err.message}`
+            : "";
+        setFormError(`Payment wasn't completed — your order is saved and awaiting payment.${detail}`);
+        keepUnpaidOrder(created);
         submittingRef.current = false;
         setPlacing(false);
         return;
@@ -613,6 +751,37 @@ export function CheckoutClient() {
       <section className={clsx("container", styles.page)}>
         <OrderConfirmation order={order} onContinueShopping={() => router.push("/shop")} />
       </section>
+    );
+  }
+
+  if (unpaidOrder) {
+    return (
+      <UnpaidOrderRecovery
+        order={unpaidOrder}
+        reason={formError}
+        cardAvailable={cardPayments !== false}
+        initialFeedback={unpaidFeedback}
+        onPaid={(paid) => {
+          setOrder(paid);
+          setUnpaidOrder(null);
+          setUnpaidFeedback(null);
+          setFormError(null);
+        }}
+        onReturned={() => {
+          // See `idempotencyKeyRef`. Immediately, not when the report is
+          // closed: the order this key created is cancelled from here on.
+          idempotencyKeyRef.current = crypto.randomUUID();
+        }}
+        onBackToCheckout={() => {
+          // Also here, for the order that was found already settled rather
+          // than returned — a new attempt is a new purchase either way, and
+          // rotating twice costs nothing.
+          idempotencyKeyRef.current = crypto.randomUUID();
+          setUnpaidOrder(null);
+          setUnpaidFeedback(null);
+          setFormError(null);
+        }}
+      />
     );
   }
 
@@ -652,7 +821,8 @@ export function CheckoutClient() {
           */}
           <p className={styles.emptyHint}>
             Placed an order just now? A refresh mid-payment can land you here —{" "}
-            <Link href="/account/orders">check your orders</Link> before trying again.
+            <Link href="/account/orders">check your orders</Link> before trying again. One that
+            isn&rsquo;t paid yet can be finished there, or its items put back in your basket.
           </p>
           <Button variant="primary" onClick={() => router.push("/shop")}>
             Continue shopping
@@ -709,12 +879,55 @@ export function CheckoutClient() {
           {cartError}
         </p>
       ) : null}
+      {scheduled && <OccasionAddOns />}
     </div>
   );
   const maker = lineInfos.map(({ info }) => info.maker).find(Boolean);
   const itemCount = items.reduce((sum, item) => sum + item.quantity, 0);
   const selectedAddressId = items[0]?.addressId ?? defaultAddress?.id ?? "";
-  const dateOptions = deliveryDateOptions.map((d) => ({ id: d.id, primary: d.day, secondary: d.date }));
+  const dateOptions = deliveryDateOptions
+    .slice(0, DELIVERY_DATE_COUNT)
+    .map((d) => ({ id: d.id, primary: d.day, secondary: d.date }));
+  const weekOptions = deliveryDateOptions.map((d) => ({ id: d.id, primary: d.day, secondary: d.date }));
+  /** Answering the slot question (a slot, or express) retires the error it raised. */
+  function clearSlotError() {
+    setSlotMissing(false);
+    if (formError === SLOT_MISSING_ERROR) setFormError(null);
+  }
+  /** The one date/slot/express block a scheduled basket shows, in either layout. */
+  const scheduledFields = (
+    <DeliveryTimeFields
+      expressFee={expressFee}
+      expressAvailable={expressAvailable}
+      express={express}
+      onExpressChange={(next) => {
+        setWantsExpress(next);
+        clearSlotError();
+      }}
+      slotId={slotId}
+      onSlotChange={(next) => {
+        setSlotId(next);
+        clearSlotError();
+      }}
+      slotMissing={slotMissing}
+      datePicker={
+        <SlotPicker
+          variant="day"
+          options={weekOptions}
+          value={scheduledDateId || firstDateId}
+          onChange={setScheduledDateId}
+          ariaLabel="Delivery date"
+        />
+      }
+    />
+  );
+  /** The express line in both bills — its own row so the delivery fee still reads as the platform's. */
+  const expressRow = express && (
+    <div className={styles.billRow}>
+      <dt>Express delivery</dt>
+      <dd>{formatCurrency(expressCharge)}</dd>
+    </div>
+  );
   /** A food basket while food is coming soon can't be placed; the server refuses it too. */
   const foodClosed = mode === "food" && foodOrdersOpen === false;
   const placeDisabled = placing || cannotPay || !accountReady || foodClosed || !shippingKnown;
@@ -1076,18 +1289,24 @@ export function CheckoutClient() {
 
           <div className={styles.card}>
             <h2 className={styles.cardTitle}>When should it arrive?</h2>
-            <p className={styles.cardHint}>Cooked for the day you pick.</p>
-            <SlotPicker
-              variant="day"
-              columns={4}
-              options={dateOptions}
-              value={isGift ? giftDateId || firstDateId : (dateByAddress[dateAddressId] ?? firstDateId)}
-              onChange={(id) =>
-                isGift
-                  ? setGiftDateId(id)
-                  : setDateByAddress((current) => ({ ...current, [dateAddressId]: id }))
-              }
-            />
+            <p className={styles.cardHint}>
+              {scheduled ? "Pick the day and the time it should reach the door." : "Cooked for the day you pick."}
+            </p>
+            {scheduled ? (
+              scheduledFields
+            ) : (
+              <SlotPicker
+                variant="day"
+                columns={4}
+                options={dateOptions}
+                value={isGift ? giftDateId || firstDateId : (dateByAddress[dateAddressId] ?? firstDateId)}
+                onChange={(id) =>
+                  isGift
+                    ? setGiftDateId(id)
+                    : setDateByAddress((current) => ({ ...current, [dateAddressId]: id }))
+                }
+              />
+            )}
           </div>
 
           <div className={styles.card} id="bill">
@@ -1106,6 +1325,7 @@ export function CheckoutClient() {
                 </dt>
                 <dd>{!shippingKnown ? "…" : shipping === 0 ? "Free" : formatCurrency(shipping)}</dd>
               </div>
+              {expressRow}
               {gstTotal > 0 && (
                 <div className={styles.billRow}>
                   <dt>GST (platform fee)</dt>
@@ -1155,6 +1375,7 @@ export function CheckoutClient() {
           <dt>Delivery</dt>
           <dd>{!shippingKnown ? "…" : shipping === 0 ? "Free" : formatCurrency(shipping)}</dd>
         </div>
+        {expressRow}
         {gstTotal > 0 && (
           <div className={styles.billRow}>
             <dt>GST (platform fee)</dt>
@@ -1255,9 +1476,10 @@ export function CheckoutClient() {
                   is the part that is genuinely per-shipment — which date
                   each address gets, and which address each item goes to
                   when there is more than one. */}
-              <span className={styles.stepNumber}>5</span> Delivery date
+              <span className={styles.stepNumber}>5</span> {scheduled ? "Delivery date & time" : "Delivery date"}
             </h2>
             <div className={styles.stepBody}>
+              {scheduled && scheduledFields}
               {isCampus ? (
                 /*
                   Nothing here is about the buyer's own addresses: a campus
@@ -1276,7 +1498,7 @@ export function CheckoutClient() {
                   <span className={styles.shipmentHead}>
                     Delivering to {recipient.recipientName || "your recipient"}
                   </span>
-                  {isAllCraft(items) ? (
+                  {scheduled ? null : isAllCraft(items) ? (
                     <p className={styles.craftNotice}>{CRAFT_PENDING_MESSAGE}</p>
                   ) : (
                     <SlotPicker
@@ -1310,7 +1532,7 @@ export function CheckoutClient() {
                         Delivering to {address?.label ?? "your address"}
                         {address ? ` · ${address.city}` : ""}
                       </span>
-                      {isAllCraft(groupItems) ? (
+                      {scheduled ? null : isAllCraft(groupItems) ? (
                         <p className={styles.craftNotice}>{CRAFT_PENDING_MESSAGE}</p>
                       ) : (
                         <SlotPicker

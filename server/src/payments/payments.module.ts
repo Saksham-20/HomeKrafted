@@ -3,11 +3,11 @@ import { OrdersModule } from '../orders/orders.module';
 import { WalletModule } from '../wallet/wallet.module';
 import { PaymentsController } from './payments.controller';
 import { PaymentsService } from './payments.service';
-import { RazorpayClient } from './razorpay.client';
+import { RazorpayModule } from './razorpay.module';
 
 @Module({
-  imports: [WalletModule, OrdersModule],
+  imports: [WalletModule, OrdersModule, RazorpayModule],
   controllers: [PaymentsController],
-  providers: [PaymentsService, RazorpayClient],
+  providers: [PaymentsService],
 })
 export class PaymentsModule {}

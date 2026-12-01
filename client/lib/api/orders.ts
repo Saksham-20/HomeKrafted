@@ -6,11 +6,15 @@ import type {
   OrderShipment,
   PaymentMethod,
 } from "@/lib/types";
-import { nextOrderNumber } from "@/lib/data/orders";
+import { makePendingPaymentFixture, nextOrderNumber } from "@/lib/data/orders";
 import { currentUser } from "@/lib/data/user";
 import { computeShipping, DEFAULT_DELIVERY_RULE } from "@/lib/cart/pricing";
 import { deliveryDateOptions } from "@/lib/schedule";
-import { http, isMockMode } from "./http";
+import {
+  ORDER_NOT_PENDING,
+  RETURN_TO_CART_UNSUPPORTED,
+} from "@/lib/orders/pending-payment";
+import { ApiError, http, isMockMode } from "./http";
 
 /**
  * Static content today — no delivery-date-options endpoint, so this stays
@@ -74,10 +78,55 @@ export interface CreateOrderInput {
   campusDrop?: string;
   /** A number to ring on arrival, if it differs from the one on the account. */
   campusPhone?: string;
+  /**
+   * Same-day express (2026-11-29) on a scheduled-delivery basket. The server
+   * sets today and the `express` slot and adds `expressDeliveryFee`; the
+   * shipments' own date/slot are ignored.
+   */
+  express?: boolean;
+  /** Mock mode only: the express fee to add, as the server would from settings. */
+  expressFee?: number;
 }
 
 /** Mock-mode-only in-memory order "table" — see `createOrder`'s doc comment. */
 const orders: Order[] = [];
+
+/**
+ * Mock mode's one order that was created and never paid — see
+ * `makePendingPaymentFixture`. Kept apart from `orders` on purpose:
+ * `getPlacedOrders()` feeds the seller and admin mock modules, and an
+ * unpaid order belongs on neither a maker's queue nor the admin's GMV.
+ *
+ * **Built on first use, never at module scope.** The native app compiles
+ * this file, and there `@/lib/data/*` resolves to a stub that *throws on any
+ * read* (`mobile/src/platform/mock-data-stub.ts`) — safe only while every
+ * fixture is touched behind `isMockMode()`. A module-scope call would read
+ * one at import time and take the whole app down on launch. Everything that
+ * reaches this is a mock branch.
+ */
+let buyerFixtureOrders: Order[] | undefined;
+function buyerFixtures(): Order[] {
+  if (!buyerFixtureOrders) buyerFixtureOrders = [makePendingPaymentFixture()];
+  return buyerFixtureOrders;
+}
+
+/** Ids the mock has returned to the basket. The real buyer list omits those (`Order.abandonedAt`); so does this. */
+const abandonedFixtureIds = new Set<string>();
+
+function findMockOrder(id: string): Order | undefined {
+  return orders.find((o) => o.id === id) ?? buyerFixtures().find((o) => o.id === id);
+}
+
+/**
+ * Mock mode only: the buyer-facing extras the history list adds on top of
+ * `getPlacedOrders()`. Empty in real mode, where the server is the list.
+ * An order returned to the basket drops out, the way it does server-side —
+ * it is not an order the buyer has.
+ */
+export function getMockBuyerFixtureOrders(): Order[] {
+  if (!isMockMode()) return [];
+  return buyerFixtures().filter((o) => !abandonedFixtureIds.has(o.id));
+}
 
 /**
  * Real mode: `POST /orders` — creates an order from the caller's current
@@ -101,7 +150,8 @@ export async function createOrder(input: CreateOrderInput): Promise<Order> {
     // order, whatever the rule says. A mock branch that skips a rule is
     // a rule the only people who can test it never see.
     const shippingFee =
-      input.deliveryMode === "isb-campus" ? 0 : computeShipping(subtotal, DEFAULT_DELIVERY_RULE);
+      (input.deliveryMode === "isb-campus" ? 0 : computeShipping(subtotal, DEFAULT_DELIVERY_RULE)) +
+      (input.express ? (input.expressFee ?? 0) : 0);
     const total = subtotal + shippingFee;
 
     const items: OrderItem[] = input.lines.map((line, index) => ({
@@ -125,7 +175,15 @@ export async function createOrder(input: CreateOrderInput): Promise<Order> {
       status: "placed",
       items,
       shippingAddressIds,
-      shipments: input.shipments,
+      // Express is today and the `express` slot, set the way the server sets
+      // it (`common/delivery/slots.ts#planDelivery`) — today in IST.
+      shipments: input.express
+        ? input.shipments.map((s) => ({
+            ...s,
+            deliveryDate: new Date(Date.now() + 330 * 60_000).toISOString().slice(0, 10),
+            deliverySlot: "express",
+          }))
+        : input.shipments,
       gift: input.gift,
       placedAt: new Date().toISOString(),
       subtotal,
@@ -136,6 +194,7 @@ export async function createOrder(input: CreateOrderInput): Promise<Order> {
       cashbackEarned: 0,
       refundStatus: "none",
       paymentMethod: input.paymentMethod,
+      expressDelivery: input.express || undefined,
     };
 
     orders.push(order);
@@ -152,6 +211,7 @@ export async function createOrder(input: CreateOrderInput): Promise<Order> {
       deliveryMode: input.deliveryMode,
       campusDrop: input.campusDrop,
       campusPhone: input.campusPhone,
+      express: input.express || undefined,
     },
     { idempotencyKey: input.idempotencyKey },
   );
@@ -159,7 +219,7 @@ export async function createOrder(input: CreateOrderInput): Promise<Order> {
 
 /** `GET /orders/:id` — owner-scoped full order detail. */
 export async function getOrder(id: string): Promise<Order | undefined> {
-  if (isMockMode()) return orders.find((o) => o.id === id);
+  if (isMockMode()) return findMockOrder(id);
   try {
     return await http.get<Order>(`/orders/${encodeURIComponent(id)}`);
   } catch {
@@ -177,6 +237,26 @@ export async function getOrder(id: string): Promise<Order | undefined> {
  * balance).
  */
 export async function payOrder(orderId: string, idempotencyKey?: string): Promise<Order> {
+  if (isMockMode()) {
+    // Refuses the way the server does, so a screen built in mock mode meets
+    // the same three answers: unknown, wrong method, already settled. The
+    // wallet *ledger* is not here — in mock mode it lives in the wallet
+    // store, which the caller debits (`useCompletePayment`).
+    const order = findMockOrder(orderId);
+    if (!order) throw new ApiError(404, "NOT_FOUND", "Order not found");
+    if (order.paymentMethod !== "wallet") {
+      throw new ApiError(
+        400,
+        "BAD_REQUEST",
+        `Order payment method is "${order.paymentMethod}", not "wallet" — pay via POST /payments/razorpay/order instead`,
+      );
+    }
+    if (order.status !== "pending-payment") {
+      throw new ApiError(409, "CONFLICT", `Order is not awaiting payment (status: ${order.status})`);
+    }
+    order.status = "placed";
+    return { ...order };
+  }
   return http.post<Order>(`/orders/${encodeURIComponent(orderId)}/pay`, undefined, { idempotencyKey });
 }
 
@@ -239,13 +319,86 @@ export async function reorder(orderId: string): Promise<ReorderResult> {
  */
 export async function cancelOrder(orderId: string, reason?: string): Promise<Order> {
   if (isMockMode()) {
-    const order = orders.find((o) => o.id === orderId);
+    const order = findMockOrder(orderId);
     if (!order) throw new Error("Order not found");
     order.status = "cancelled";
     order.refundReason = reason;
     return order;
   }
   return http.post<Order>(`/orders/${encodeURIComponent(orderId)}/cancel`, { reason });
+}
+
+/** One line of an order that went back into the basket. */
+export interface ReturnToCartRestored {
+  name: string;
+  quantity: number;
+}
+
+/** One line that could not, and why — the server's own sentence, shown verbatim. */
+export interface ReturnToCartSkipped {
+  name: string;
+  reason: string;
+}
+
+export interface ReturnToCartResult {
+  orderId: string;
+  orderNumber: string;
+  restored: ReturnToCartRestored[];
+  skipped: ReturnToCartSkipped[];
+}
+
+/**
+ * `POST /orders/:id/return-to-cart` (2026-09-19) — take an unpaid order's
+ * items back into the basket and call the order off.
+ *
+ * Checkout writes an order at `pending_payment` and empties the basket in
+ * the same transaction, so a buyer who closes the payment sheet is left
+ * with a saved order and nothing in their cart. This is the way back: one
+ * server transaction restocks, closes the open Razorpay order, cancels the
+ * order (marked abandoned, so it leaves the buyer's list) and rebuilds the
+ * basket from the order's own lines. A client-only "cancel, then reorder"
+ * cannot do that — it is not atomic, it reprices at today's catalogue and
+ * it loses gift wrap, hampers and per-line addresses.
+ *
+ * Refusals the screen branches on by `error.code` (never the sentence):
+ * `ORDER_NOT_PENDING` (409 — already paid or cancelled), `PAYMENT_IN_FLIGHT`
+ * (409 — a payment may be going through, so nothing is touched) and
+ * `RETURN_TO_CART_UNSUPPORTED` (400 — cash on delivery).
+ *
+ * Keyed on the order, not the click: a timeout that provokes a retry must
+ * replay the first answer rather than meet `ORDER_NOT_PENDING` for a call
+ * that had in fact succeeded. One order can only be returned once, so a
+ * per-order key can never suppress a genuinely new attempt.
+ *
+ * Partial success is the normal outcome: a line the maker has since paused,
+ * or that clashes with another maker's basket, is in `skipped`, not thrown.
+ * The caller must render it. In mock mode the basket lives in
+ * `CartContext`, out of this layer's reach, so the mock reports every line
+ * as restored and `useReturnToCart` puts them back through `addItem`.
+ */
+export async function returnOrderToCart(orderId: string): Promise<ReturnToCartResult> {
+  if (isMockMode()) {
+    const order = findMockOrder(orderId);
+    if (!order) throw new ApiError(404, "NOT_FOUND", "Order not found");
+    if (order.paymentMethod === "cod") {
+      throw new ApiError(400, RETURN_TO_CART_UNSUPPORTED, "A cash-on-delivery order can't be returned to your basket.");
+    }
+    if (order.status !== "pending-payment") {
+      throw new ApiError(409, ORDER_NOT_PENDING, `This order is no longer awaiting payment (${order.status}).`);
+    }
+    order.status = "cancelled";
+    order.cancelledAt = new Date().toISOString();
+    abandonedFixtureIds.add(order.id);
+    return {
+      orderId: order.id,
+      orderNumber: order.orderNumber,
+      restored: order.items.map((item) => ({ name: item.name, quantity: item.quantity })),
+      skipped: [],
+    };
+  }
+  return http.post<ReturnToCartResult>(`/orders/${encodeURIComponent(orderId)}/return-to-cart`, undefined, {
+    idempotencyKey: `return-to-cart-${orderId}`,
+  });
 }
 
 /**

@@ -52,4 +52,13 @@ export const PUBLIC_ROUTES = [
   '/rider/terms',
   '/rider/privacy',
   '/rider/delete-account',
+  // The client's 2026-11-29 pages: onboarding, franchise, Corporate & Bulk
+  // Orders, and the coming-soon hub with its three lines.
+  '/become-a-home-entrepreneur',
+  '/franchise',
+  '/corporate',
+  '/coming-soon',
+  '/salt-magic',
+  '/home-services',
+  '/app',
 ] as const;

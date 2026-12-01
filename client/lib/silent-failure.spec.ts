@@ -130,7 +130,7 @@ describe("a lib/api mutation wrapper", () => {
    * that says why the button did nothing.
    */
   const MUTATION_VERB =
-    /^(create|update|delete|remove|submit|cancel|approve|reject|moderate|pause|resume|skip|advance|request|apply|follow|unfollow|set|assign|issue|resend|refund|adjust|takedown|hide|feature|unfeature|flag|verify|acknowledge|resolve|deactivate|suspend|reinstate)[A-Z]/;
+    /^(create|update|delete|remove|submit|cancel|approve|reject|moderate|pause|resume|skip|advance|request|apply|follow|unfollow|set|assign|issue|resend|refund|adjust|takedown|hide|feature|unfeature|flag|verify|return|acknowledge|resolve|deactivate|suspend|reinstate|reply)[A-Z]/;
 
   /** `catch { return undefined }` and its equivalents — no rethrow, nothing said. */
   const SWALLOW = /catch\s*(?:\([^)]*\))?\s*\{\s*return\s+(?:undefined|null|\[\]|\{\})?\s*;?\s*\}/;
@@ -169,7 +169,7 @@ describe("a component that mutates server state", () => {
    * ignore-comment and then earns deletion.
    */
   const MUTATION_VERB =
-    /^(create|update|delete|remove|submit|cancel|approve|reject|moderate|pause|resume|skip|advance|request|apply|follow|unfollow|set|mark|acknowledge|resolve|deactivate|suspend|reinstate)[A-Z]/;
+    /^(create|update|delete|remove|submit|cancel|approve|reject|moderate|pause|resume|skip|advance|request|apply|follow|unfollow|set|mark|return|acknowledge|resolve|deactivate|suspend|reinstate|reply)[A-Z]/;
 
   /** Every identifier this file pulls in from the api layer. */
   function apiImports(source: string): string[] {

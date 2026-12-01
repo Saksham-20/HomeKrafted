@@ -25,6 +25,25 @@ export interface OrderResolutionPanelProps {
 
 /** Cancellation closes once the HomeKrafter starts packing — matches `OrdersService.CANCELLABLE`. */
 
+/** What an already-resolved order says about its money. */
+function resolvedBody(order: Order): string {
+  if (order.status === "cancelled" && order.refundStatus === "refunded") {
+    return "This order was cancelled and the amount is back in your wallet.";
+  }
+  // Cancelled with no refund is usually an order that was never paid for (a
+  // paid cancellation is written `refunded`), and the fallback at the bottom
+  // — "being processed" — would promise money nobody took. But an operator
+  // can also cancel by hand, so this says only what is true either way.
+  if (order.status === "cancelled" && order.refundStatus === "none") {
+    return "This order was cancelled. If anything was charged for it, you'll see it returned to your wallet.";
+  }
+  if (order.refundStatus === "refunded") return "The amount is back in your wallet.";
+  if (order.refundStatus === "requested") {
+    return "We've got your request and someone is looking at it. We'll be in touch.";
+  }
+  return "This refund is being processed.";
+}
+
 /**
  * "Something's wrong with this order" — the buyer's side of cancellation
  * and returns (M15).
@@ -109,15 +128,7 @@ export function OrderResolutionPanel({ order, onUpdated }: OrderResolutionPanelP
               ? "Refunded"
               : "Return requested"}
         </span>
-        <p className={styles.statusBody}>
-          {order.status === "cancelled" && order.refundStatus === "refunded"
-            ? "This order was cancelled and the amount is back in your wallet."
-            : order.refundStatus === "refunded"
-              ? "The amount is back in your wallet."
-              : order.refundStatus === "requested"
-                ? "We've got your request and someone is looking at it. We'll be in touch."
-                : "This refund is being processed."}
-        </p>
+        <p className={styles.statusBody}>{resolvedBody(order)}</p>
         {order.refundReason ? (
           <p className={styles.reasonEcho}>
             <span className={styles.reasonLabel}>You told us:</span> {order.refundReason}
@@ -214,7 +225,12 @@ export function OrderResolutionPanel({ order, onUpdated }: OrderResolutionPanelP
 
           {mode === "cancel" ? (
             <p className={styles.note}>
-              Anything you paid goes straight back to your Homekrafted wallet.
+              {order.status === "pending-payment"
+                ? // Nothing was captured for an unpaid order, so there is
+                  // nothing to give back — and saying "anything you paid goes
+                  // to your wallet" invites the question of what was paid.
+                  "This order hasn't been paid for, so nothing was charged and there is nothing to refund."
+                : "Anything you paid goes straight back to your Homekrafted wallet."}
             </p>
           ) : (
             <p className={styles.note}>

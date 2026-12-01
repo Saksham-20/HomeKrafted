@@ -1,4 +1,6 @@
 import { test, expect, Page } from '@playwright/test';
+import { storageStateFor } from '../fixtures/accounts';
+import { skipLocationPrompt } from '../fixtures/location';
 
 /**
  * Every dialog in the app, against the contract all three owe.
@@ -269,6 +271,167 @@ test.describe('the mobile filter sheet (M56)', () => {
     await expect(page.locator(FILTER_SHEET)).toBeHidden();
     // Back to the Filters button that opened it.
     await expect(opener).toBeFocused();
+  });
+});
+
+/**
+ * The popup that completes a payment from the orders list (2026-09-19).
+ *
+ * Every order is created before it is paid, so a buyer who closes the payment
+ * sheet is left with an order at `pending-payment`. The list offers "Complete
+ * payment" on it, and that opens a real `aria-modal` dialog — a fourth
+ * claim this file has to hold it to.
+ *
+ * **The unpaid order is served by the browser, not created.** Making one for
+ * real means a checkout, a payment sheet and a Razorpay key, and none of that
+ * is what is under test: the dialog reads the order it is handed and calls
+ * nothing until a button is pressed. Intercepting the list keeps the case
+ * independent of the database, of the demo account's history, and of the
+ * desktop and mobile projects running it against the same account at once.
+ * Nothing here presses Pay or the confirming "Return items to cart" — both
+ * would call the server.
+ */
+test.describe('the complete-payment dialog (2026-09-19)', () => {
+  test.use({ storageState: storageStateFor('consumer') });
+
+  const PAY_DIALOG = '[role="dialog"][aria-labelledby="hk-pay-title"]';
+
+  // 2 x 220 + 189 + 340 + 160 = 1129 of goods, plus 49 delivery = 1178.
+  const line = (id: string, name: string, quantity: number, price: number) => ({
+    id,
+    productId: `p-${id}`,
+    sku: `sku-${id}`,
+    name,
+    quantity,
+    price,
+    addressId: 'a1',
+    giftWrap: false,
+  });
+  const PENDING_ORDER = {
+    id: 'e2e-pending-1',
+    orderNumber: 'HK9001',
+    userId: 'e2e-user',
+    status: 'pending-payment',
+    items: [
+      line('1', 'Ragi Almond Cookies', 2, 220),
+      line('2', 'Green Chilli Chutney', 1, 189),
+      line('3', 'Dark Chocolate Bark', 1, 340),
+      line('4', 'Roasted Makhana', 1, 160),
+    ],
+    shippingAddressIds: ['a1'],
+    shipments: [{ addressId: 'a1' }],
+    placedAt: '2026-09-18T10:00:00.000Z',
+    subtotal: 1129,
+    shippingFee: 49,
+    total: 1178,
+    walletApplied: 0,
+    cashbackEarned: 0,
+    refundStatus: 'none',
+    paymentMethod: 'razorpay',
+  };
+
+  async function openDialog(page: Page) {
+    await skipLocationPrompt(page);
+    // Only the list read (`GET /orders?pageSize=100`). The create call is a
+    // POST to the same path and carries no `pageSize`.
+    await page.route(
+      (url) => url.pathname.endsWith('/api/v1/orders') && url.searchParams.get('pageSize') === '100',
+      (route) =>
+        route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({ items: [PENDING_ORDER], page: 1, pageSize: 100, total: 1 }),
+        }),
+    );
+    await page.goto('/account/orders');
+
+    await expect(page.getByText('1 order is waiting for payment')).toBeVisible();
+    const opener = page.getByRole('button', { name: 'Complete payment' });
+    await expect(opener).toBeVisible();
+    await opener.click();
+    await expect(page.locator(PAY_DIALOG)).toBeVisible();
+    return opener;
+  }
+
+  test('states what is being paid, and that nothing has been charged', async ({ page }) => {
+    await openDialog(page);
+    const dialog = page.locator(PAY_DIALOG);
+
+    await expect(dialog.getByRole('heading', { name: 'Finish paying for #HK9001' })).toBeVisible();
+    // First three lines, then "and N more" for the fourth.
+    await expect(dialog.getByText('Ragi Almond Cookies × 2')).toBeVisible();
+    await expect(dialog.getByText('and 1 more')).toBeVisible();
+    // `exact`, or it would also match the pay button's "Pay ₹1,178 now".
+    await expect(dialog.getByText('₹1,178', { exact: true })).toBeVisible();
+    await expect(dialog.getByText('Nothing has been charged yet.')).toBeVisible();
+    await expect(dialog.getByRole('button', { name: /^Pay ₹1,178 now$/ })).toBeVisible();
+    await expect(dialog.getByRole('button', { name: 'Return items to cart' })).toBeVisible();
+    await expect(dialog.getByRole('button', { name: 'Not now' })).toBeVisible();
+  });
+
+  test('moves focus in, traps Tab, closes on Escape, and gives focus back', async ({ page }) => {
+    const opener = await openDialog(page);
+
+    // 1. Focus moved in — onto the primary action, not the page behind.
+    expect(await focusIsInside(page, PAY_DIALOG)).toBe(true);
+
+    // 2. Tab is trapped, both directions. Twenty-five presses is well past
+    //    the dialog's own three controls, so anything that escapes has
+    //    plenty of chances to.
+    for (const key of ['Tab', 'Shift+Tab'] as const) {
+      for (let i = 0; i < 25; i += 1) {
+        await page.keyboard.press(key);
+        expect(
+          await focusIsInside(page, PAY_DIALOG),
+          `${key} press ${i + 1} left the dialog (focus: ${await focusedDescriptor(page)})`,
+        ).toBe(true);
+      }
+    }
+
+    // 3. Escape closes it and focus returns to the button that opened it.
+    await page.keyboard.press('Escape');
+    await expect(page.locator(PAY_DIALOG)).toBeHidden();
+    await expect(opener).toBeFocused();
+  });
+
+  test('keeps focus inside when "Return items to cart" swaps the buttons', async ({ page }) => {
+    await openDialog(page);
+    const dialog = page.locator(PAY_DIALOG);
+
+    // The first press only asks: the sentence comes before the button that
+    // does it, and nothing has been sent to the server yet.
+    await dialog.getByRole('button', { name: 'Return items to cart' }).click();
+    await expect(
+      dialog.getByText('Your items go back to your basket and this order is cancelled. You have not been charged.'),
+    ).toBeVisible();
+
+    // The button that was focused has just unmounted. Focus must land on the
+    // confirming one rather than falling to <body>, where the next Tab would
+    // walk out into the page behind the scrim.
+    expect(await focusIsInside(page, PAY_DIALOG)).toBe(true);
+    await expect(dialog.getByRole('button', { name: 'Return items to cart' })).toBeFocused();
+
+    for (let i = 0; i < 10; i += 1) {
+      await page.keyboard.press('Tab');
+      expect(
+        await focusIsInside(page, PAY_DIALOG),
+        `Tab press ${i + 1} left the dialog (focus: ${await focusedDescriptor(page)})`,
+      ).toBe(true);
+    }
+
+    // "Keep this order" backs out, and focus goes back to where the choice was.
+    await dialog.getByRole('button', { name: 'Keep this order' }).click();
+    await expect(dialog.getByRole('button', { name: 'Return items to cart' })).toBeFocused();
+    await expect(dialog.getByText(/Your items go back to your basket/)).toBeHidden();
+  });
+
+  test('closes from "Not now" without touching the order', async ({ page }) => {
+    const opener = await openDialog(page);
+    await page.locator(PAY_DIALOG).getByRole('button', { name: 'Not now' }).click();
+    await expect(page.locator(PAY_DIALOG)).toBeHidden();
+    await expect(opener).toBeFocused();
+    // Still waiting: closing is not a decision.
+    await expect(page.getByText('1 order is waiting for payment')).toBeVisible();
   });
 });
 

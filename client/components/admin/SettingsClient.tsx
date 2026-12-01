@@ -30,6 +30,7 @@ interface Draft {
   foodOrdersOpen: boolean;
   deliveryFee: string;
   freeDeliveryThreshold: string;
+  expressDeliveryFee: string;
 }
 
 function toDraft(loaded: PlatformSettings): Draft {
@@ -44,6 +45,7 @@ function toDraft(loaded: PlatformSettings): Draft {
     foodOrdersOpen: loaded.foodOrdersOpen !== false,
     deliveryFee: String(loaded.deliveryFee ?? 0),
     freeDeliveryThreshold: String(loaded.freeDeliveryThreshold ?? 999),
+    expressDeliveryFee: String(loaded.expressDeliveryFee ?? 0),
   };
 }
 
@@ -163,6 +165,7 @@ export function SettingsClient() {
         foodOrdersOpen: draft.foodOrdersOpen,
         deliveryFee: Number(draft.deliveryFee),
         freeDeliveryThreshold: Number(draft.freeDeliveryThreshold),
+        expressDeliveryFee: Number(draft.expressDeliveryFee),
       });
       if (!updated) {
         setError("That did not save. Commission must be 0–100%, radius 1–100 km, delivery fee ₹0–₹1,000.");
@@ -298,6 +301,18 @@ export function SettingsClient() {
                   affixStart="₹"
                   value={draft.freeDeliveryThreshold}
                   onChange={(event) => edit({ freeDeliveryThreshold: event.target.value })}
+                />
+              </Field>
+              <Field
+                label="Express delivery fee"
+                className={styles.number}
+                hint="Same-day delivery on cakes, flowers and gift combos (shelves marked “Buyer picks a delivery slot”), until 5 PM. 0 turns express off. Switch it on only once those makers can deliver the same day."
+              >
+                <Input
+                  inputMode="numeric"
+                  affixStart="₹"
+                  value={draft.expressDeliveryFee}
+                  onChange={(event) => edit({ expressDeliveryFee: event.target.value })}
                 />
               </Field>
             </div>
