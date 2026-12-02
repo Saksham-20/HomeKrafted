@@ -7,9 +7,10 @@ export interface SnowfallProps {
   /**
    * `hero` sits inside the hero photograph and takes its fades; `footer` is
    * a band that thins out before the links; `band` falls past the Winter
-   * Edit photographs and clear of its headline.
+   * Edit photographs and clear of its headline; `launch` falls over the
+   * launch banner's gifts, clear of its words.
    */
-  variant: "hero" | "footer" | "band";
+  variant: "hero" | "footer" | "band" | "launch";
   count: number;
   seed: number;
 }

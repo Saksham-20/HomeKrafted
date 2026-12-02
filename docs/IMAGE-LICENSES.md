@@ -4,8 +4,10 @@ Provenance for every committed image that was not shot for Homekrafted
 and is not an owner-supplied asset. All entries below are **real
 photographs** downloaded from Pexels under the
 [Pexels License](https://www.pexels.com/license/) — free for commercial
-use, no attribution owed, modification allowed. None is AI-generated
-(checked against the platform's AI labels at download time).
+use, no attribution owed, modification allowed. None of the Pexels
+entries is AI-generated (checked against the platform's AI labels at
+download time). Generated banner and occasion art is listed separately in
+the last section and is never used as a product photograph.
 
 **These are stand-ins for the demo catalogue.** A stock photograph is a
 real photo of a generic dish or object, not the listed maker's actual
@@ -71,3 +73,45 @@ character avatars are Open Peeps by Pablo Stanley (CC0 1.0 — see
 `client/scripts/build-chef-avatars.mjs`), and the pincode table is
 GeoNames (CC-BY 4.0 — the footer credit is the licence condition, see
 CLAUDE.md).
+
+## Generated art — banners, occasions, decoration (2026-12-02)
+
+**Not photographs and not products.** Generated on 2026-12-02 for the home
+page's banners and occasion doors, on the owner's instruction ("no
+generated pictures for products but we can make the banners and other
+things like categories"). Every prompt forbade text, logos, brand marks and
+people. Resized to the sizes below as JPEG q82 (mozjpeg) with `sharp`,
+metadata stripped. Product photographs never come from here.
+
+| Committed file (under `client/public/images/`) | Made with | Size | Used by |
+|---|---|---|---|
+| site/banners/winter-gifts.jpg | OpenAI Codex image generation | 2400×800 | launch banner (`WinterLaunch`) |
+| site/banners/promo-gifts-winter.jpg | OpenAI Codex image generation | 1600×900 | `PromoPair`, gifts card (plum) |
+| site/banners/promo-food-winter.jpg | OpenAI Codex image generation | 1600×900 | `PromoPair`, food card (spruce) |
+| site/banners/salt-magic.jpg | OpenAI Codex image generation | 2400×800 | `ComingSoonPair`, The Salt Magic |
+| occasions/birthday.jpg | Google Gemini (Antigravity) image generation | 800×800 | Occasions band |
+| occasions/anniversary.jpg | Google Gemini (Antigravity) image generation | 800×800 | Occasions band |
+| occasions/baby-shower.jpg | Google Gemini (Antigravity) image generation | 800×800 | Occasions band |
+| occasions/corporate.jpg | Google Gemini (Antigravity) image generation | 800×800 | Occasions band |
+| occasions/diwali.jpg | Google Gemini (Antigravity) image generation | 800×800 | Occasions band |
+| occasions/housewarming.jpg | Google Gemini (Antigravity) image generation | 800×800 | Occasions band |
+| occasions/karwa-chauth.jpg | OpenAI Codex image generation | 800×800 | Occasions band |
+| occasions/raksha-bandhan.jpg | OpenAI Codex image generation | 800×800 | Occasions band |
+| occasions/thank-you.jpg | OpenAI Codex image generation | 800×800 | Occasions band |
+| occasions/wedding.jpg | OpenAI Codex image generation | 800×800 | Occasions band |
+| site/banners/trio-santa.jpg | OpenAI Codex image generation | 1500×1000 | winter trio (`PromoPair`), Secret Santa |
+| site/banners/trio-corporate.jpg | OpenAI Codex image generation | 1500×1000 | winter trio, corporate |
+| site/banners/trio-hamper.jpg | OpenAI Codex image generation | 1500×1000 | winter trio, hampers |
+| site/banners/home-services.jpg | OpenAI Codex image generation | 1600×900 | `ComingSoonPair`, Home Services |
+| site/recipients/{her,him,kids,couples,colleagues,home}.jpg | OpenAI Codex image generation | 600×600 | `RecipientRow` (round) |
+| site/decor/pine-corner.webp | OpenAI Codex image generation (transparent) | 360×360 | `PineCorners` |
+| site/decor/pine-bough.webp | OpenAI Codex image generation (transparent) | 720×240 | `PineBough` |
+| site/decor/winter-pattern.svg | composed from Lucide icon paths (ISC licence) | 640×640 tile | the home page's paper (`HomePage.module.css .winter`) |
+
+The two promo banners were regenerated on dark backdrops the same day
+(client: "darker colours for banners") and renamed (`promo-homefood.jpg` →
+`promo-food-winter.jpg`, `promo-gifting.jpg` → `promo-gifts-winter.jpg`) so
+no image cache serves the old picture.
+
+Each occasion door's colour is sampled from its picture's backdrop
+(`client/lib/occasion-tiles.ts`) — replace a picture, re-sample its tint.

@@ -3,16 +3,20 @@
   grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 0;
   margin: 0;
-  padding: 0;
+  padding: 6px;
   list-style: none;
-  border-block: 1px solid var(--hp-line);
+  /* A raised card, so the five facts read as one object off the paper
+     rather than a ruled band on it (client, 2026-12-02: "pop"). */
+  border-radius: 18px;
+  background: var(--hp-card);
+  box-shadow: var(--hp-shadow);
 }
 
 .point {
   display: flex;
   align-items: flex-start;
   gap: 12px;
-  padding: 18px clamp(10px, 1.4vw, 20px);
+  padding: 14px clamp(10px, 1.3vw, 18px);
 }
 
 /* Hairlines between, not boxes around: a row of facts, not five cards. */
@@ -24,11 +28,15 @@
   display: grid;
   place-items: center;
   flex: none;
-  width: 38px;
-  height: 38px;
+  width: 42px;
+  height: 42px;
   border-radius: 50%;
-  background: var(--hp-tint);
-  color: var(--hp-pine);
+  /* One festive pastel per point (Swatches.module.css); the winter frost
+     dress reads its disc colour from --hp-ice, so it takes the pastel too. */
+  --hp-ice: var(--sw, var(--hp-tint));
+  background: var(--sw, var(--hp-tint));
+  color: var(--sw-ink, var(--hp-pine));
+  --frost-ink: var(--sw-ink, var(--hk-pine-deep));
 }
 
 .words {
@@ -76,6 +84,6 @@
   }
 
   .point {
-    padding-inline: 0;
+    padding: 10px 4px;
   }
 }

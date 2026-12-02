@@ -1,15 +1,23 @@
 .sheet {
   display: flex;
   flex-direction: column;
-  gap: clamp(22px, 3vw, 36px);
-  padding-block: clamp(8px, 1.5vw, 16px);
+  gap: clamp(16px, 2vw, 24px);
 }
 
+/* The mission as a banner (2026-12-02, after the client's reference: a
+   coloured panel, not a headline floating on the paper — the page's
+   largest empty stretch before). Mint, not pine: the entrepreneur band and
+   the footer below are already pine. */
 .statement {
+  position: relative;
+  overflow: hidden;
   display: grid;
   grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
-  align-items: end;
-  gap: clamp(20px, 4vw, 64px);
+  align-items: center;
+  gap: clamp(20px, 4vw, 56px);
+  padding: clamp(24px, 3.2vw, 44px);
+  border-radius: 20px;
+  background: var(--hp-mint);
 }
 
 .mission {
@@ -17,7 +25,7 @@
   max-width: 16ch;
   font-family: var(--hk-font-display);
   font-weight: 600;
-  font-size: clamp(34px, 4.6vw, 64px);
+  font-size: clamp(30px, 3.8vw, 52px);
   line-height: 1.02;
   letter-spacing: -0.028em;
   color: var(--hp-ink);
@@ -29,7 +37,7 @@
   flex-direction: column;
   gap: 10px;
   padding-left: clamp(16px, 2vw, 28px);
-  border-left: 2px solid var(--hk-gold);
+  border-left: 2px solid var(--hp-pine);
 }
 
 .visionLabel {
@@ -38,7 +46,7 @@
   font-weight: 600;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: var(--hp-muted);
+  color: var(--hp-mint-ink);
 }
 
 .visionBody {
@@ -58,6 +66,9 @@
 }
 
 .pillar {
+  padding: 4px 12px;
+  border-radius: var(--hk-r-pill);
+  background: rgb(255 255 255 / 0.75);
   font-size: 14px;
   font-weight: 600;
   color: var(--hp-pine);

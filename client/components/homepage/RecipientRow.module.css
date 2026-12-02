@@ -21,12 +21,12 @@
   font-weight: 600;
   font-size: clamp(22px, 2vw, 28px);
   letter-spacing: -0.015em;
-  color: var(--hp-ink);
+  color: var(--hp-head-ink, var(--hp-ink));
 }
 
 .spark {
   flex: none;
-  color: var(--hp-ink);
+  color: var(--hp-head-underline, var(--hp-ink));
 }
 
 .sparkMirrored {
@@ -36,59 +36,69 @@
 .grid {
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: 12px;
+  gap: clamp(10px, 1.4vw, 20px);
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
+/* No card: a round picture and its name, standing on the cinnamon sheet. */
 .door {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
   height: 100%;
-  padding: 16px 8px 14px;
+  padding: 4px 2px 6px;
   border-radius: var(--hp-radius);
-  background: var(--hp-card);
-  box-shadow: var(--hp-shadow);
-  color: var(--hp-ink);
+  color: var(--hp-head-ink, var(--hp-ink));
   text-decoration: none;
-  transition:
-    transform 260ms var(--hp-ease),
-    box-shadow 260ms var(--hp-ease);
 }
 
-.badge {
-  display: grid;
-  place-items: center;
-  width: 64px;
-  height: 64px;
-  border-radius: var(--hk-r-pill);
-  background: var(--hp-ice);
-  color: var(--hp-pine);
-  transition: transform 260ms var(--hp-ease);
+/* The picture's own pastel shows while it loads; a white rim lifts it
+   off the sheet the way a sticker sits on paper. */
+.art {
+  width: min(100%, 148px);
+  border-radius: 50%;
+  background: var(--sw, #f3e5cd);
+  box-shadow:
+    0 0 0 4px #fff,
+    0 14px 26px -12px rgb(0 0 0 / 0.55);
+  transition:
+    transform 320ms var(--hp-ease),
+    box-shadow 320ms var(--hp-ease);
+}
+
+.art img {
+  transition: transform 600ms var(--hp-ease);
 }
 
 .label {
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 600;
   text-align: center;
   line-height: 1.25;
 }
 
 @media (hover: hover) {
-  .door:hover {
-    transform: translateY(-3px);
-    box-shadow: var(--hp-shadow-lift);
+  .door:hover .art {
+    transform: translateY(-4px);
+    box-shadow:
+      0 0 0 4px #fff,
+      0 20px 32px -14px rgb(0 0 0 / 0.6);
   }
 
-  .door:hover .badge {
+  .door:hover .art img {
     transform: scale(1.06);
   }
 }
 
-.door:active {
+/* The site's link hover is gold; the name keeps its cream on the sheet. */
+.door:hover {
+  color: var(--hp-head-ink, var(--hp-ink));
+}
+
+.door:active .art {
   transform: scale(0.97);
   transition-duration: 100ms;
 }
@@ -188,16 +198,16 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .door,
-  .badge,
+  .art,
+  .art img,
   .meal,
   .mealCta svg {
     transition: none;
   }
 
-  .door:hover,
-  .door:active,
-  .door:hover .badge,
+  .door:hover .art,
+  .door:active .art,
+  .door:hover .art img,
   .meal:active {
     transform: none;
   }

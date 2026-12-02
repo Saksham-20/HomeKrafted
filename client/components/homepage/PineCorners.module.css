@@ -1,0 +1,49 @@
+.corner,
+.bough {
+  position: absolute;
+  z-index: -1;
+  background-repeat: no-repeat;
+  background-size: contain;
+  pointer-events: none;
+}
+
+.corner {
+  top: 0;
+  width: clamp(96px, 11vw, 168px);
+  aspect-ratio: 1 / 1;
+  background-image: url("/images/site/decor/pine-corner.webp");
+}
+
+.left {
+  left: 0;
+}
+
+.right {
+  right: 0;
+  transform: scaleX(-1);
+}
+
+.bough {
+  top: -6px;
+  left: clamp(8px, 2vw, 28px);
+  width: clamp(200px, 24vw, 340px);
+  aspect-ratio: 3 / 1;
+  background-image: url("/images/site/decor/pine-bough.webp");
+}
+
+@media (max-width: 560px) {
+  .corner {
+    width: 84px;
+  }
+
+  .bough {
+    width: 168px;
+  }
+}
+
+@media (forced-colors: active) {
+  .corner,
+  .bough {
+    display: none;
+  }
+}

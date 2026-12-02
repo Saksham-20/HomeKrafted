@@ -1,6 +1,7 @@
 import clsx from "clsx";
 import { StoreBadges } from "@/components/ui/StoreBadges";
 import { NotifyForm } from "@/components/interest/NotifyForm";
+import sheet from "./Sheet.module.css";
 import styles from "./AppSoon.module.css";
 
 /**
@@ -22,7 +23,7 @@ export function AppSoon() {
   return (
     <section className={styles.section} aria-labelledby="hp-app-title">
       <div className={clsx("container", "container-wide")}>
-        <div className={styles.panel}>
+        <div className={clsx(styles.panel, sheet.night)}>
           <span className={styles.tile} aria-hidden="true">
             {/* eslint-disable-next-line @next/next/no-img-element -- fixed vector lockup, as in the footer. */}
             <img src="/images/site/logo.svg" alt="" className={styles.logo} />
@@ -36,9 +37,9 @@ export function AppSoon() {
               Homemade food, handmade gifts and every order&rsquo;s progress, on iPhone and Android.
               Until it lands, the whole site works in your phone&rsquo;s browser.
             </p>
-            <NotifyForm topic="app" cta="Join the waitlist" className={styles.notify} />
+            <NotifyForm topic="app" cta="Join the waitlist" tone="dark" className={styles.notify} />
           </div>
-          <StoreBadges variant="solid" className={styles.badges} />
+          <StoreBadges variant="outline" className={styles.badges} />
         </div>
       </div>
     </section>

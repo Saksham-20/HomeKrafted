@@ -1,5 +1,43 @@
 # Changelog
 
+## 2026-12-02 — Home page: festive colour, photographed banners, a new Occasions band
+
+The client's brief: less whitespace, more colour, a festive feel, beautiful
+banners (some with gifts as backgrounds), a more beautiful Occasions
+section. Copy, section order and data unchanged.
+
+- **Tighter rhythm:** section gap 24–36px (was 40–64px), smaller heading
+  margins; the mission statement is a mint banner instead of a headline on
+  the paper.
+- **Banners:** the Winter Edit launch strip is a photographed rani banner
+  (gifts on the right, countdown in turmeric tiles); both promo cards and
+  The Salt Magic are full-bleed photo banners with the words on the
+  picture's plain side.
+- **Occasions:** a white sheet under CSS bunting, six colour-blocked photo
+  doors (FNP-style, `lib/occasion-tiles.ts`), the delivery promises as one
+  strip; a swipe rail on phones.
+- **Colour:** six festive pastels dealt out to the trust marks, mood
+  labels, recipient badges and promise chips (`Swatches.module.css`); the
+  frost badge lets a host tint its glyph (`--frost-ink`).
+- **Generated art is allowed for banners, categories and decoration**
+  (owner, 2026-12-02) — never for product photographs. Logged in
+  `docs/IMAGE-LICENSES.md`.
+- **Second pass, same day** (client's reference image; "more coloured
+  sections", "less gradients, more banners, darker colours"):
+  - Sections sit on flat deep sheets (`Sheet.module.css`): mood tiles on
+    winter night, bestsellers on cranberry, the recipient row on cinnamon,
+    the app panel on night; headings turn cream there (`--hp-head-*`). The
+    trust strip is a raised white card; the Occasions and mission washes
+    are gone.
+  - Banners are dark: both promo cards (spruce food, plum gifts), a new
+    winter trio — Secret Santa under ₹500, corporate quote, hampers — and
+    Home Services joins The Salt Magic as a photo banner. Cream type,
+    turmeric doors.
+  - Recipients are FNP-style round pictures (generated category art).
+  - Winter decoration: pine corners and a pine bough on the dark sheets,
+    snow over the launch banner's gifts, and a faint tile of the site's
+    own line icons (snowflakes, pines, gifts) on the page's paper.
+
 ## 2026-12-01 — Home page polish: softer snow, frosted icons, even achievements
 
 - **Snow** (`SnowCap`): one 600px tile of uneven 28px drifts drawn as

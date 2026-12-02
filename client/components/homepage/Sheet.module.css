@@ -1,0 +1,58 @@
+/*
+ * A coloured sheet a section sits on (client, 2026-12-02: "more coloured
+ * sections… differentiate from the background", "make the components
+ * pop", then "less gradients… darker colours"). Each paper is one flat,
+ * deep festive colour; white cards, pastel labels and round pictures lift
+ * off it instead of floating on the page's cream.
+ *
+ * A dark sheet re-points the section heading's inks (SectionHead reads
+ * --hp-head-*) to cream — checked at 4.5:1 and above on each colour.
+ *
+ * The sheet re-points --hp-gutter at its own padding, so a swipe row
+ * inside bleeds to the sheet's edge; on a phone the sheet itself goes
+ * full-bleed (reading the page's gutter from --hp-edge).
+ */
+.sheet {
+  --sheet-x: clamp(16px, 2.4vw, 34px);
+  --hp-gutter: var(--sheet-x);
+
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  padding: clamp(26px, 2.8vw, 40px) var(--sheet-x) clamp(24px, 2.6vw, 36px);
+  border-radius: 24px;
+  box-shadow: var(--hp-shadow);
+}
+
+/* The colours stand alone too (the app panel wears one without the sheet's
+   box), so each carries the cream heading inks itself. */
+.night,
+.cranberry,
+.cinnamon {
+  --hp-head-ink: var(--hp-on-pine);
+  --hp-head-muted: #e9dfcf;
+  --hp-head-underline: var(--hk-gold-bright, #e5c879);
+}
+
+/* Winter night: the mood tiles' sky. */
+.night {
+  background: #1c3553;
+}
+
+/* Cranberry: a festive shelf under the white product cards. */
+.cranberry {
+  background: #651c2d;
+}
+
+/* Cinnamon: warm brown under the round recipient pictures. */
+.cinnamon {
+  background: #5a3418;
+}
+
+@media (max-width: 560px) {
+  .sheet {
+    --sheet-x: var(--hp-edge);
+    margin-inline: calc(var(--hp-edge) * -1);
+    border-radius: 0;
+  }
+}

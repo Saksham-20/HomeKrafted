@@ -169,7 +169,8 @@ These bind as much as anything above; they moved out only so this file stays sho
   `e2e/tests/public-routes.ts` and run `node e2e/sweep.mjs` before calling a
   visual change done.
 - **Images: real assets or the placeholder, always via `<ImageSlot>`.** Never
-  AI-generated product/food imagery. Stock photos only if logged in
+  AI-generated product imagery; generated banners, category/occasion art and
+  decoration are allowed (owner, 2026-12-02) and logged in `IMAGE-LICENSES.md`. Stock photos only if logged in
   `docs/IMAGE-LICENSES.md` and processed by `scripts/process-stock-images.mjs`.
 - **CSS Modules + `var(--hk-*)` only.** No Tailwind/shadcn/framer-motion/cva,
   no inline `style` except genuinely dynamic values.

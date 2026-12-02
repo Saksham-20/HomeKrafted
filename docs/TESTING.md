@@ -1690,6 +1690,27 @@ Worth trying on purpose:
 
 The client's "Winter Edit" design. Check it at desktop width and on a phone.
 
+- **Festive pass (2026-12-02):** under the first screen, a deep-pink
+  **The Winter Edit 2026** banner with a photo of wrapped gifts on the
+  right and the countdown in yellow tiles; **Occasions by Homekrafted**
+  hangs a string of coloured flags along its top and shows six coloured
+  cards, each with a picture (Anniversary, Baby Shower, Birthday …) —
+  every card opens that occasion; on a phone they scroll sideways. The two
+  promo cards and **The Salt Magic** are photo banners; text must never sit
+  over the busy part of a picture. Hovering an occasion card must not turn
+  its name gold.
+  Second pass: **What are you in the mood for?** sits on a dark-blue
+  panel, **Bestsellers this week** on a deep-red one, **Shop gifts by
+  recipient** shows six round pictures on a brown panel (each opens
+  `/gifts` for that person); pine branches hang at the panels' top
+  corners. Three dark winter banners follow the recipients — **Secret
+  Santa, sorted.** (opens `/gifts` filtered to ₹0–500), **Year-end gifts
+  for the team.** (`/corporate`), **Hampers, packed at home.** (`/hamper`).
+  **Home Services** is now a photo banner beside The Salt Magic. Faint line
+  drawings (snowflakes, pines, gifts) show on the cream between sections —
+  they should be barely visible. Snow falls over the launch banner's gifts,
+  never over its words; **Pause snow** stops it.
+
 - **First screen:** "Winter tastes better when it's made at home." over
   a wide photo split on a slant: **Handcrafted gifts** on the right (the
   wider half, lit, gold arrow) opens `/gifts`; **Homemade food** on the

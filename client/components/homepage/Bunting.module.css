@@ -1,0 +1,28 @@
+/*
+ * One 144×30 swag of string with four pennants, repeated along the line.
+ * Each swag sags in the middle, so a run of them reads as bunting hung
+ * between nails rather than a ruler. The flags take the home page's
+ * festive colours (coral, marigold, rani, mint, sky — the colours are in
+ * the drawing because a data URI cannot read custom properties).
+ * Decorative only: never on text, never a pointer target.
+ */
+.bunting {
+  display: block;
+  height: 30px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='144' height='30' viewBox='0 0 144 30'%3E%3Cpath d='M0 3 Q72 15 144 3' fill='none' stroke='%23a06a3a' stroke-width='1.2' stroke-opacity='.55'/%3E%3Cpath d='M9 4.7 L29 6.9 L18.4 25 Z' fill='%23F38A6C'/%3E%3Cpath d='M43 7.4 L63 8.6 L52.7 27 Z' fill='%23DDA94F'/%3E%3Cpath d='M81 8.6 L101 7.4 L91.3 27 Z' fill='%23A63A57'/%3E%3Cpath d='M115 6.9 L135 4.7 L125.6 25 Z' fill='%2387C9A8'/%3E%3C/svg%3E")
+    left top / 144px 30px repeat-x;
+  pointer-events: none;
+}
+
+@media (max-width: 640px) {
+  .bunting {
+    height: 24px;
+    background-size: 115px 24px;
+  }
+}
+
+@media (forced-colors: active) {
+  .bunting {
+    display: none;
+  }
+}

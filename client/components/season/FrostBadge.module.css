@@ -23,7 +23,9 @@
   background:
     radial-gradient(circle at 32% 70%, rgb(255 255 255 / 0.7) 0 14%, transparent 60%),
     var(--hp-ice, #e6eef1);
-  color: var(--hk-pine-deep);
+  /* A host can tint the glyph (the home page's festive pastels set
+     --frost-ink); pine-deep everywhere else. */
+  color: var(--frost-ink, var(--hk-pine-deep));
   box-shadow:
     inset 0 -1px 0 rgb(52 77 92 / 0.06),
     0 1px 2px rgb(52 77 92 / 0.12);

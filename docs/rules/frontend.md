@@ -116,7 +116,9 @@ the old page's visible questions). Words, pictures and doors live in
   `OccasionsBand` (occasion doors + what a dated delivery includes) →
   bestsellers (the site's `ProductGridCard` in a white frame on a native
   scroll-snap row) → two promos → "Shop gifts by recipient"
-  (`/gifts?recipient=…`) + the meal-plans card → `MissionBand` (the
+  (`/gifts?recipient=…`) + the meal-plans card → the winter trio
+  (`SEASON.trio` through `PromoPair`: Secret Santa under ₹500, corporate,
+  hampers; 2026-12-02) → `MissionBand` (the
   brand line, the vision, `Achievements`) → `ComingSoonPair` (The Salt
   Magic, Home Services) → `EntrepreneurBand` (the six tracks) → "The
   Homekrafted app — coming soon" (`AppSoon` with a waitlist form; store
@@ -139,10 +141,15 @@ the old page's visible questions). Words, pictures and doors live in
   server renders the target date, `<time>` formatted in `Asia/Kolkata`,
   and the digits fill in on the client, `aria-hidden` so a screen reader
   is not read a ticking number.
-- **No generated pictures.** The mockup's were; every picture here is
-  logged Pexels stock or the owner's first-build catalogue photography. A
-  door whose subject has no such photo gets a drawn line icon, never a
-  stand-in that pretends.
+- **No generated product pictures.** A listing, product card, bestseller
+  row or anything that reads as "this item, for sale" shows the maker's
+  photograph, logged stock or `ImageSlot`'s placeholder — never generated
+  art. **Banners, category/occasion art and decoration may be generated**
+  (owner, 2026-12-02): the launch banner, the promo cards and winter trio,
+  The Salt Magic's and Home Services' backdrops, the ten occasion doors,
+  the six recipient circles and the pine decoration are, and each is
+  logged in `docs/IMAGE-LICENSES.md`. A door whose subject has neither gets a drawn
+  line icon, never a stand-in that pretends.
 - **Data, not the mockup's listings.** Bestsellers come from the admin's
   `bestsellers-*` collections, else featured-then-top-rated; nothing live
   means no row. A category door narrows `/shop` only when that shelf is in

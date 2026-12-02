@@ -1,24 +1,65 @@
 /*
- * A horizontal launch strip between the hero and the mood doors: name and
- * line on the left, the countdown in the middle as the one set of figures
- * on the page, the door on the right. White-warm card on the paper, the
- * home page's own shadow; no pill — the hero already has the pills.
+ * The launch banner under the hero (2026-12-02, client: "beautiful
+ * banners, some with gifts as their backgrounds"). The picture fills the
+ * banner; its left part is a plain rani wall, and the words, the countdown
+ * and the door sit there on a rani scrim (cream on rani, 7.4:1), so they
+ * stay legible whatever the crop. On a phone the picture stands above the
+ * words instead of behind them.
  */
 .banner {
+  position: relative;
+  isolation: isolate;
   display: grid;
-  grid-template-columns: minmax(0, 1.2fr) auto auto;
-  align-items: center;
-  gap: clamp(18px, 3vw, 44px);
-  padding: clamp(18px, 2.2vw, 26px) clamp(20px, 3vw, 40px);
-  border-radius: var(--hp-radius);
-  background: var(--hp-card);
+  grid-template-columns: minmax(0, 48%) 1fr;
+  min-height: clamp(270px, 24vw, 340px);
+  overflow: hidden;
+  border-radius: 18px;
+  background: var(--hp-rani);
   box-shadow: var(--hp-shadow);
+}
+
+.photo {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  height: 100%;
+  border-radius: 0;
+  box-shadow: none;
+  background: var(--hp-rani);
+}
+
+.photo img {
+  object-position: 95% 62%;
+}
+
+/* The scrim: solid behind the words, gone by the time the gifts begin. */
+.banner::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--hp-rani) 94%, transparent) 0%,
+    color-mix(in srgb, var(--hp-rani) 82%, transparent) 36%,
+    transparent 58%
+  );
+  pointer-events: none;
+}
+
+.content {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 16px;
+  padding: clamp(22px, 3vw, 40px);
 }
 
 .copy {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 6px;
   min-width: 0;
 }
 
@@ -26,23 +67,25 @@
   margin: 0;
   font-family: var(--hk-font-display);
   font-weight: 600;
-  font-size: clamp(22px, 2.1vw, 30px);
-  line-height: 1.1;
-  letter-spacing: -0.016em;
-  color: var(--hp-ink);
+  font-size: clamp(28px, 3vw, 42px);
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+  color: var(--hp-on-pine);
+  text-wrap: balance;
 }
 
 .body {
   margin: 0;
-  font-size: 15px;
+  max-width: 44ch;
+  font-size: 15.5px;
   line-height: 1.5;
-  color: var(--hp-muted);
+  color: var(--hp-on-pine);
 }
 
 .countdown {
   display: flex;
   flex-direction: column;
-  align-items: center;
+  align-items: flex-start;
   gap: 6px;
 }
 
@@ -50,7 +93,7 @@
   margin: 0;
   font-size: 13.5px;
   font-weight: 600;
-  color: var(--hp-muted);
+  color: var(--hp-on-pine);
 }
 
 .digits {
@@ -64,9 +107,9 @@
   align-items: center;
   min-width: 58px;
   padding: 8px 6px 6px;
-  border: 1px solid var(--hp-line);
   border-radius: 10px;
-  background: var(--hp-paper);
+  background: var(--hp-turmeric);
+  color: var(--hp-ink);
 }
 
 .number {
@@ -75,7 +118,6 @@
   font-size: 26px;
   line-height: 1;
   font-variant-numeric: tabular-nums;
-  color: var(--hp-ink);
 }
 
 .unitLabel {
@@ -84,43 +126,113 @@
   font-weight: 600;
   letter-spacing: 0.04em;
   text-transform: uppercase;
-  color: var(--hp-muted);
 }
 
 .cta {
-  justify-self: end;
-  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 20px;
+  border-radius: var(--hk-r-pill);
+  background: var(--hp-turmeric);
+  color: var(--hp-ink);
+  font-size: 14.5px;
+  font-weight: 600;
+  text-decoration: none;
+  transition:
+    transform 120ms var(--hp-ease),
+    background-color 200ms var(--hp-ease);
 }
 
+.cta svg {
+  transition: transform 240ms var(--hp-ease);
+}
+
+/* Keeps its ink on hover — the site's gold link hover is 2.3:1 on turmeric. */
+.cta:hover {
+  color: var(--hp-ink);
+}
+
+@media (hover: hover) {
+  .cta:hover {
+    background: var(--hp-on-pine);
+  }
+
+  .cta:hover svg {
+    transform: translateX(3px);
+  }
+}
+
+.cta:active {
+  transform: scale(0.97);
+}
+
+.cta:focus-visible {
+  outline: 2px solid var(--hp-on-pine);
+  outline-offset: 3px;
+}
+
+/* Narrower screens: the words need more of the width, the gifts move right. */
 @media (max-width: 900px) {
   .banner {
-    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 64%) 1fr;
   }
 
-  .copy {
-    grid-column: 1 / -1;
-  }
-
-  .countdown {
-    align-items: flex-start;
+  .banner::before {
+    background: linear-gradient(
+      90deg,
+      color-mix(in srgb, var(--hp-rani) 95%, transparent) 0%,
+      color-mix(in srgb, var(--hp-rani) 88%, transparent) 55%,
+      transparent 78%
+    );
   }
 }
 
-@media (max-width: 560px) {
+/* A phone: the picture above, cropped to the gifts; the words below on rani. */
+@media (max-width: 640px) {
   .banner {
     grid-template-columns: 1fr;
+    min-height: 0;
   }
 
-  .cta {
-    justify-self: start;
+  .photo {
+    position: relative;
+    inset: auto;
+    z-index: auto;
+    height: auto;
   }
 
-  .unit {
-    min-width: 0;
-    flex: 1;
+  .photo img {
+    object-position: 86% 62%;
+  }
+
+  .banner::before {
+    display: none;
+  }
+
+  .content {
+    padding: 18px 18px 20px;
   }
 
   .digits {
     width: 100%;
+  }
+
+  .unit {
+    flex: 1;
+    min-width: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cta,
+  .cta svg {
+    transition: none;
+  }
+
+  .cta:hover svg,
+  .cta:active {
+    transform: none;
   }
 }

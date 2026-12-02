@@ -20,6 +20,30 @@
      neither ever carries text. */
   --hp-frost: #a9bdca;
   --hp-ice: #e6eef1;
+  /* The festive palette (client brief, 2026-12-02: "more colours, festive
+     design"). Six pastels, each with an ink that clears 7:1 on it, dealt
+     out by `Swatches.module.css`; rani carries cream text (7.4:1);
+     turmeric carries pine-deep text (9.6:1); coral and marigold are
+     decoration only — never text. */
+  --hp-butter: #fef0b8;
+  --hp-butter-ink: #4a2e05;
+  --hp-rose: #fce0e8;
+  --hp-rose-ink: #6b1d3a;
+  --hp-sky: #dceefb;
+  --hp-sky-ink: #15324b;
+  --hp-mint: #d7f3e6;
+  --hp-mint-ink: #113828;
+  --hp-peach: #fadfd4;
+  --hp-peach-ink: #6b2410;
+  --hp-lavender: #e9ddfb;
+  --hp-lavender-ink: #3b1e66;
+  --hp-rani: #922d41;
+  --hp-turmeric: #f1d88c;
+  --hp-coral: #f38a6c;
+  --hp-marigold: #dda94f;
+  /* The gap between sections — tightened from 40–64px on the client's
+     "less whitespace" (2026-12-02). */
+  --hp-gap: clamp(24px, 2.6vw, 36px);
   --hp-radius: 14px;
   --hp-shadow: 0 1px 2px rgb(74 52 24 / 0.06), 0 10px 24px -16px rgb(74 52 24 / 0.32);
   --hp-shadow-lift: 0 2px 4px rgb(74 52 24 / 0.08), 0 18px 32px -18px rgb(74 52 24 / 0.4);
@@ -28,13 +52,33 @@
   /* `.container`'s side padding at each width (globals.css) — what a
      swipe row bleeds by so it runs to the screen edge and no further. */
   --hp-gutter: var(--hk-s8);
+  /* The page's own gutter, kept under another name: a coloured sheet
+     re-points --hp-gutter at its padding (so swipe rows bleed to the
+     sheet's edge) and reads this one to go full-bleed on a phone. */
+  --hp-edge: var(--hp-gutter);
 
   display: flex;
   flex-direction: column;
-  gap: clamp(40px, 5vw, 64px);
-  padding-bottom: clamp(40px, 5vw, 64px);
+  gap: var(--hp-gap);
+  /* No bottom padding: the footer brings its own top margin, and the two
+     together left a gap half again the page's rhythm. */
   background: var(--hp-paper);
   color: var(--hp-text);
+}
+
+/* Winter's paper (client, 2026-12-02: "very light illustrations on the
+   background, barely noticeable"): a 640px tile of the site's own line
+   icons — snowflakes, pines, gifts, stars — in pine ink at 7.5%. It shows
+   only in the margins and gutters between sheets, never under words. */
+.winter {
+  background-image: url("/images/site/decor/winter-pattern.svg");
+  background-size: 640px 640px;
+}
+
+@media (max-width: 640px) {
+  .winter {
+    background-size: 480px 480px;
+  }
 }
 
 @media (max-width: 780px) {
@@ -52,5 +96,5 @@
 /* The hero sits flush under the header; every later section keeps the
    rhythm above. */
 .root > :first-child {
-  margin-bottom: calc(clamp(40px, 5vw, 64px) * -0.4);
+  margin-bottom: calc(var(--hp-gap) * -0.4);
 }

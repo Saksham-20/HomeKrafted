@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ImageSlot } from "@/components/placeholder/ImageSlot";
 import clsx from "clsx";
 import { Smartphone, Sparkles, Wrench, type LucideIcon } from "lucide-react";
 import { NotifyForm } from "@/components/interest/NotifyForm";
@@ -23,15 +24,32 @@ export function ComingSoonCard({
   line,
   headingLevel = "h3",
   className,
+  backdrop,
 }: {
   line: ComingSoonLine;
   headingLevel?: "h2" | "h3";
   className?: string;
+  /**
+   * A photographed backdrop (home page, 2026-12-02): the card becomes a
+   * dark banner — the picture's plain left side under the words, its
+   * subject on the right. Without it the card is the plain light card.
+   */
+  backdrop?: string;
 }) {
   const Icon = ICONS[line.icon];
   const Heading = headingLevel;
   return (
-    <article className={clsx(styles.card, className)}>
+    <article className={clsx(styles.card, backdrop && styles.backdrop, className)}>
+      {backdrop && (
+        <ImageSlot
+          ratio="16/9"
+          src={backdrop}
+          label={line.title}
+          alt=""
+          sizes="(max-width: 780px) 100vw, 680px"
+          className={styles.backdropPhoto}
+        />
+      )}
       <div className={styles.head}>
         <span className={clsx(styles.mark, SEASON.theme === "winter" && frost.frost)} aria-hidden="true">
           <Icon size={22} strokeWidth={1.6} />
@@ -44,7 +62,7 @@ export function ComingSoonCard({
         </Link>
       </Heading>
       <p className={styles.body}>{line.blurb}</p>
-      <NotifyForm topic={line.topic} />
+      <NotifyForm topic={line.topic} tone={backdrop ? "dark" : "light"} />
     </article>
   );
 }

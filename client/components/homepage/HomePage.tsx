@@ -1,3 +1,4 @@
+import clsx from "clsx";
 import { getCategories, getCollections, getOccasions, getProducts, getPublicSettings, getVendors } from "@/lib/api";
 import { isPurchasable } from "@/lib/catalog-availability";
 import { uncuratedRail } from "@/lib/home-rails";
@@ -82,13 +83,14 @@ export async function HomePage() {
   const withHref = (door: SeasonDoor) => ({ ...door, href: seasonDoorHref(door, liveShelves) });
 
   return (
-    <div className={styles.root}>
+    <div className={clsx(styles.root, SEASON.theme === "winter" && styles.winter)}>
       <SplitHero />
       <WinterLaunch
         title={SEASON.launch.title}
         body={SEASON.launch.body}
         cta={SEASON.launch.cta}
         moments={SEASON.launch.moments}
+        image={SEASON.launch.image}
       />
       <TrustStrip points={TRUST_POINTS} pending={!slotsOpen} />
       <MoodTiles title={SEASON.mood.title} subtitle={SEASON.mood.subtitle} doors={SEASON.mood.doors.map(withHref)} />
@@ -108,8 +110,9 @@ export async function HomePage() {
       {bestsellers.length > 0 && (
         <BestsellerRail title={SEASON.bestsellers.title} more={SEASON.bestsellers.more} items={bestsellers} />
       )}
-      <PromoPair promos={SEASON.promos} />
+      <PromoPair promos={SEASON.promos} label="Ways in" />
       <RecipientRow title={SEASON.recipients.title} recipients={SEASON.recipients.list} mealPlans={SEASON.mealPlans} />
+      <PromoPair promos={SEASON.trio} label={SEASON.name} />
       <MissionBand />
       <ComingSoonPair />
       <EntrepreneurBand />

@@ -9,3 +9,17 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* Home Services' banner: its picture's plain side is a deep slate. */
+.slate {
+  --backdrop: #283140;
+}
+
+/* Stacked on a narrow card, the picture stands above the words: zoom in on
+   the subject, which sits in the picture's right two-fifths. */
+@media (max-width: 780px) {
+  .slate img {
+    transform: scale(1.6);
+    transform-origin: 80% 62%;
+  }
+}
