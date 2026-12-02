@@ -133,6 +133,7 @@
 .mealCapped {
   /* Its own stretch of the shared snow drawing (SnowCap). */
   --snow-shift: -430px;
+  --snow-radius: 18px;
   padding-top: 36px;
   box-shadow: var(--snow-shadow);
 }
@@ -165,6 +166,16 @@
 
 .mealCta svg {
   transition: transform 240ms var(--hp-ease);
+}
+
+/* The pot bleeds off the card's corner; it is clipped here rather than by
+   the card, which lets its snow cap lie over its top edge (SnowCap .hug). */
+.mealArtClip {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
 }
 
 .mealArt {

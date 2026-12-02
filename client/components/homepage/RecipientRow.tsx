@@ -54,14 +54,16 @@ export function RecipientRow({ title, recipients, mealPlans }: RecipientRowProps
 
         <Link
           href={mealPlans.cta.href}
-          className={clsx(styles.meal, SEASON.theme === "winter" && [snowCap.cap, styles.mealCapped])}
+          className={clsx(styles.meal, SEASON.theme === "winter" && [snowCap.cap, snowCap.hug, styles.mealCapped])}
         >
           <span className={styles.mealTitle}>{mealPlans.title}</span>
           <span className={styles.mealCta}>
             {mealPlans.cta.label}
             <ArrowRight size={15} strokeWidth={2} aria-hidden="true" />
           </span>
-          <CookingPot className={styles.mealArt} size={112} strokeWidth={1} aria-hidden="true" />
+          <span className={styles.mealArtClip} aria-hidden="true">
+            <CookingPot className={styles.mealArt} size={112} strokeWidth={1} />
+          </span>
         </Link>
       </div>
     </section>

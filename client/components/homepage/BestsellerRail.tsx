@@ -6,7 +6,7 @@ import { ArrowLeft, ArrowRight } from "lucide-react";
 import { ProductGridCard } from "@/components/product/ProductGridCard";
 import type { Product } from "@/lib/types";
 import { SectionHead } from "./SectionHead";
-import { PineBough } from "./PineCorners";
+import { PineGarland } from "./PineCorners";
 import sheet from "./Sheet.module.css";
 import styles from "./BestsellerRail.module.css";
 
@@ -65,8 +65,7 @@ export function BestsellerRail({ title, more, items }: BestsellerRailProps) {
   return (
     <section className={clsx("container", "container-wide")} aria-labelledby="hp-best-title">
       <div className={clsx(sheet.sheet, sheet.cranberry)}>
-        <PineBough />
-        <SectionHead id="hp-best-title" title={title} more={more} />
+        <SectionHead id="hp-best-title" title={title} more={more} ornament={<PineGarland />} />
         <div className={styles.stage}>
           <ul ref={trackRef} className={styles.track}>
             {items.map(({ product, makerName }, index) => (

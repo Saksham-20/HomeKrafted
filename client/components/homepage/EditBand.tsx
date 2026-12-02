@@ -34,7 +34,7 @@ export function EditBand({ anchor, kicker, title, more, doors }: EditBandProps) 
   return (
     <section id={anchor} className={styles.section} aria-labelledby="hp-edit-title">
       <div className={clsx("container", "container-wide")}>
-        <div className={clsx(styles.panel, winter && [styles.winter, snowCap.cap])}>
+        <div className={clsx(styles.panel, winter && [styles.winter, snowCap.cap, snowCap.hug])}>
           <Snowflake className={styles.flake} size={34} strokeWidth={1.1} aria-hidden="true" />
           <div className={styles.copy}>
             <p className={styles.kicker}>{kicker}</p>

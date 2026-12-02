@@ -35,6 +35,9 @@
    Stacked below 1100px the copy is on top, so the fade turns vertical. */
 .band {
   z-index: 2;
+  /* The band no longer clips (its snow cap lies over its edge), so the
+     falling snow keeps its corners itself. */
+  border-radius: inherit;
   -webkit-mask-image: linear-gradient(90deg, transparent 0%, transparent 22%, #000 34%);
   mask-image: linear-gradient(90deg, transparent 0%, transparent 22%, #000 34%);
 }

@@ -105,7 +105,7 @@ metadata stripped. Product photographs never come from here.
 | site/banners/home-services.jpg | OpenAI Codex image generation | 1600×900 | `ComingSoonPair`, Home Services |
 | site/recipients/{her,him,kids,couples,colleagues,home}.jpg | OpenAI Codex image generation | 600×600 | `RecipientRow` (round) |
 | site/decor/pine-corner.webp | OpenAI Codex image generation (transparent) | 360×360 | `PineCorners` |
-| site/decor/pine-bough.webp | OpenAI Codex image generation (transparent) | 720×240 | `PineBough` |
+| site/decor/pine-garland.webp | OpenAI Codex image generation (transparent), trimmed to the garland | 640×109 | `PineGarland` (Bestsellers title) |
 | site/decor/winter-pattern.svg | composed from Lucide icon paths (ISC licence) | 640×640 tile | the home page's paper (`HomePage.module.css .winter`) |
 
 The two promo banners were regenerated on dark backdrops the same day

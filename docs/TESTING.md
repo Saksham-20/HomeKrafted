@@ -1703,8 +1703,12 @@ The client's "Winter Edit" design. Check it at desktop width and on a phone.
   see-through blue panel, **Bestsellers this week** on a pale rose one,
   **Shop gifts by recipient** shows six round pictures on a pale sand
   panel (each opens
-  `/gifts` for that person); pine branches hang at the panels' top
-  corners. Three dark winter banners follow the recipients — **Secret
+  `/gifts` for that person); pine branches hang at the mood panel's top
+  corners and a pine garland sits either side of **Bestsellers this
+  week** — it must never cover the title or **View all**, on a phone too.
+  The snow on the dark Winter Edit band, the meal-plans card and the round
+  and rounded icon badges sits on top of each shape, curving over its
+  corners — never a flat white strip inside it. Three dark winter banners follow the recipients — **Secret
   Santa, sorted.** (opens `/gifts` filtered to ₹0–500), **Year-end gifts
   for the team.** (`/corporate`), **Hampers, packed at home.** (`/hamper`).
   **Home Services** is now a photo banner beside The Salt Magic. Faint line

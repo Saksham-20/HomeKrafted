@@ -18,7 +18,11 @@ export function PineCorners() {
   );
 }
 
-/** One bough hung along a sheet's top edge, off to the left of the title. */
-export function PineBough() {
-  return <span className={styles.bough} aria-hidden="true" />;
+/**
+ * A garland for a section heading's ornament slot (`SectionHead`), in
+ * place of its hairlines: the left half of one garland before the title,
+ * the right half after, so it reads as one garland hung behind the words.
+ */
+export function PineGarland() {
+  return <span className={styles.garland} aria-hidden="true" />;
 }

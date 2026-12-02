@@ -46,3 +46,30 @@
   filter: blur(0.45px) drop-shadow(0 2px 2px rgb(6 20 14 / 0.4));
   pointer-events: none;
 }
+
+/*
+ * `.hug` (2026-12-02, client: the snow should follow the shapes, not sit
+ * in them as a square slab): snow lying ON the host rather than painted
+ * inside its top edge. The drawing rises 7px above the edge with a soft
+ * mounded top, overhangs each side by 3px, and rounds over the host's
+ * corners (`--snow-radius`, the host's own radius) before its drifts hang
+ * down the face. The host stops clipping (doubled class, so it wins
+ * whichever stylesheet loads last) and keeps anything else it must clip
+ * in a wrapper of its own. One shadow lays the drifts on the green, a
+ * second traces the mounds against the paper, where snow white and cream
+ * are nearly one colour. The hero and the footer keep the plain cap.
+ */
+.hug.hug {
+  overflow: visible;
+}
+
+.hug::before {
+  inset: -7px -3px auto;
+  height: 56px;
+  border-radius: calc(var(--snow-radius, 20px) + 3px) calc(var(--snow-radius, 20px) + 3px) 0 0;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='600' height='36' viewBox='0 -1 600 36'%3E%3Cpath fill='%23fbf9f4' d='M0 4C25 4 25 1.6 50 1.6C80 1.6 80 4.6 110 4.6C135 4.6 135 2.4 160 2.4C200 2.4 200 5.2 240 5.2C268 5.2 268 1.8 296 1.8C330 1.8 330 4.2 364 4.2C392 4.2 392 2.6 420 2.6C455 2.6 455 5 490 5C520 5 520 2 550 2C575 2 575 4 600 4V16.8C581 16.8 581 25.3 562 25.3C546 25.3 546 19.9 530 19.9C504 19.9 504 29.2 478 29.2C446 29.2 446 16.8 414 16.8C398 16.8 398 23 382 23C367 23 367 19.1 352 19.1C326 19.1 326 27.7 300 27.7C268 27.7 268 17.6 236 17.6C220 17.6 220 23.8 204 23.8C190 23.8 190 19.9 176 19.9C152 19.9 152 30.8 128 30.8C99 30.8 99 18.3 70 18.3C54 18.3 54 24.6 38 24.6C19 24.6 19 16.8 0 16.8z'/%3E%3C/svg%3E")
+      repeat-x var(--snow-shift, 0px) top / 600px 36px,
+    linear-gradient(rgb(251 249 244 / 0.26), rgb(251 249 244 / 0.1) 45%, transparent) 0 17px / 100% 39px no-repeat;
+  filter: blur(0.45px) drop-shadow(0 2px 2px rgb(6 20 14 / 0.4)) drop-shadow(0 -1px 1.5px rgb(74 52 24 / 0.3));
+}

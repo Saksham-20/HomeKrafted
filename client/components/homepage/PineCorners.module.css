@@ -1,17 +1,11 @@
-.corner,
-.bough {
-  position: absolute;
-  z-index: -1;
-  background-repeat: no-repeat;
-  background-size: contain;
-  pointer-events: none;
-}
-
 .corner {
+  position: absolute;
   top: 0;
+  z-index: -1;
   width: clamp(96px, 11vw, 168px);
   aspect-ratio: 1 / 1;
-  background-image: url("/images/site/decor/pine-corner.webp");
+  background: url("/images/site/decor/pine-corner.webp") center / contain no-repeat;
+  pointer-events: none;
 }
 
 .left {
@@ -23,27 +17,33 @@
   transform: scaleX(-1);
 }
 
-.bough {
-  top: -6px;
-  left: clamp(8px, 2vw, 28px);
-  width: clamp(200px, 24vw, 340px);
-  aspect-ratio: 3 / 1;
-  background-image: url("/images/site/decor/pine-bough.webp");
+.garland {
+  /* Half of the trimmed garland (640×109): the picture is drawn twice as
+     wide as the slot and each side shows its own end. The cut end fades
+     out by the title, so the garland seems to pass behind the words. */
+  flex: 0 1 150px;
+  aspect-ratio: 320 / 109;
+  background: url("/images/site/decor/pine-garland.webp") left center / 200% 100% no-repeat;
+  -webkit-mask-image: linear-gradient(to right, #000 62%, transparent);
+  mask-image: linear-gradient(to right, #000 62%, transparent);
+  pointer-events: none;
+}
+
+.garland:last-child {
+  background-position: right center;
+  -webkit-mask-image: linear-gradient(to left, #000 62%, transparent);
+  mask-image: linear-gradient(to left, #000 62%, transparent);
 }
 
 @media (max-width: 560px) {
   .corner {
     width: 84px;
   }
-
-  .bough {
-    width: 168px;
-  }
 }
 
 @media (forced-colors: active) {
   .corner,
-  .bough {
+  .garland {
     display: none;
   }
 }

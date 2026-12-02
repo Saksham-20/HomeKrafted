@@ -35,9 +35,15 @@ section. Copy, section order and data unchanged.
     Home Services joins The Salt Magic as a photo banner. Cream type,
     turmeric doors.
   - Recipients are FNP-style round pictures (generated category art).
-  - Winter decoration: pine corners and a pine bough on the dark sheets,
-    snow over the launch banner's gifts, and a faint tile of the site's
-    own line icons (snowflakes, pines, gifts) on the page's paper.
+  - Winter decoration: pine corners on the mood sheet, a pine garland
+    either side of the Bestsellers title (in place of its hairlines), snow
+    over the launch banner's gifts, and a faint tile of the site's own line
+    icons (snowflakes, pines, gifts) on the page's paper.
+  - Snow lies *on* things (client: "the snow should follow the shapes"):
+    the Winter Edit band's and meal-plans card's caps rise above the edge,
+    round over the corners and overhang the sides (`SnowCap` `.hug`); an
+    icon badge's snow is a lifted copy of its own circle or rounded square
+    (`FrostBadge`). The hero and footer keep the plain cap.
 
 ## 2026-12-01 — Home page polish: softer snow, frosted icons, even achievements
 
