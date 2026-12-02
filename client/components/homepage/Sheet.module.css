@@ -1,12 +1,14 @@
 /*
  * A coloured sheet a section sits on (client, 2026-12-02: "more coloured
- * sections… differentiate from the background", "make the components
- * pop", then "less gradients… darker colours"). Each paper is one flat,
- * deep festive colour; white cards, pastel labels and round pictures lift
- * off it instead of floating on the page's cream.
+ * sections… differentiate from the background", then "tone the colours
+ * down… change the solid ones into translucent; leave the banners alone").
+ * Each paper is a translucent gradient of one festive hue with a hairline
+ * of the same hue: the section reads as its own place, the page's faint
+ * line-icon paper shows through it, and the photographed banners stay the
+ * only solid colour.
  *
- * A dark sheet re-points the section heading's inks (SectionHead reads
- * --hp-head-*) to cream — checked at 4.5:1 and above on each colour.
+ * Words on a sheet keep the page's pine-deep ink (9.8:1 and above on each
+ * wash) and a darker muted brown.
  *
  * The sheet re-points --hp-gutter at its own padding, so a swipe row
  * inside bleeds to the sheet's edge; on a phone the sheet itself goes
@@ -21,32 +23,44 @@
   overflow: hidden;
   padding: clamp(26px, 2.8vw, 40px) var(--sheet-x) clamp(24px, 2.6vw, 36px);
   border-radius: 24px;
-  box-shadow: var(--hp-shadow);
 }
 
-/* The colours stand alone too (the app panel wears one without the sheet's
-   box), so each carries the cream heading inks itself. */
+/* The colours stand alone too (the app panel wears one without the
+   sheet's box). Mid-tone hues, not the banners' deep ones: a deep navy
+   washed over warm paper reads grey, a winter blue reads as sky. */
+.night {
+  --sheet-hue: #3a78c2;
+  --sheet-from: 22%;
+  --sheet-to: 5%;
+}
+
+.cranberry {
+  --sheet-hue: #b3405a;
+  --sheet-from: 18%;
+  --sheet-to: 4%;
+}
+
+.cinnamon {
+  --sheet-hue: #b5773f;
+  --sheet-from: 22%;
+  --sheet-to: 5%;
+}
+
 .night,
 .cranberry,
 .cinnamon {
-  --hp-head-ink: var(--hp-on-pine);
-  --hp-head-muted: #e9dfcf;
-  --hp-head-underline: var(--hk-gold-bright, #e5c879);
-}
-
-/* Winter night: the mood tiles' sky. */
-.night {
-  background: #1c3553;
-}
-
-/* Cranberry: a festive shelf under the white product cards. */
-.cranberry {
-  background: #651c2d;
-}
-
-/* Cinnamon: warm brown under the round recipient pictures. */
-.cinnamon {
-  background: #5a3418;
+  /* The muted ink one step darker: 5.9:1 on every wash (the page's own
+     muted is 4.4:1 there). */
+  --hp-muted: #574f42;
+  /* A translucent gradient of the one hue (client: "maybe add a
+     translucent gradient"): strongest behind the heading, thinning out
+     towards the foot so the paper shows through. */
+  background: linear-gradient(
+    165deg,
+    color-mix(in srgb, var(--sheet-hue) var(--sheet-from), transparent) 0%,
+    color-mix(in srgb, var(--sheet-hue) var(--sheet-to), transparent) 100%
+  );
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--sheet-hue) 22%, transparent);
 }
 
 @media (max-width: 560px) {

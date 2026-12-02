@@ -37,9 +37,9 @@ export function AppSoon() {
               Homemade food, handmade gifts and every order&rsquo;s progress, on iPhone and Android.
               Until it lands, the whole site works in your phone&rsquo;s browser.
             </p>
-            <NotifyForm topic="app" cta="Join the waitlist" tone="dark" className={styles.notify} />
+            <NotifyForm topic="app" cta="Join the waitlist" className={styles.notify} />
           </div>
-          <StoreBadges variant="outline" className={styles.badges} />
+          <StoreBadges variant="solid" className={styles.badges} />
         </div>
       </div>
     </section>

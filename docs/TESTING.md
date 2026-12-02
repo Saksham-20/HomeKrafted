@@ -1699,9 +1699,10 @@ The client's "Winter Edit" design. Check it at desktop width and on a phone.
   promo cards and **The Salt Magic** are photo banners; text must never sit
   over the busy part of a picture. Hovering an occasion card must not turn
   its name gold.
-  Second pass: **What are you in the mood for?** sits on a dark-blue
-  panel, **Bestsellers this week** on a deep-red one, **Shop gifts by
-  recipient** shows six round pictures on a brown panel (each opens
+  Second pass: **What are you in the mood for?** sits on a pale,
+  see-through blue panel, **Bestsellers this week** on a pale rose one,
+  **Shop gifts by recipient** shows six round pictures on a pale sand
+  panel (each opens
   `/gifts` for that person); pine branches hang at the panels' top
   corners. Three dark winter banners follow the recipients — **Secret
   Santa, sorted.** (opens `/gifts` filtered to ₹0–500), **Year-end gifts

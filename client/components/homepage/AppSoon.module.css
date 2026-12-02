@@ -6,8 +6,8 @@
   gap: clamp(18px, 2.6vw, 36px);
   padding: clamp(22px, 2.8vw, 36px) clamp(22px, 3vw, 44px);
   border-radius: 20px;
-  /* Its paper is the night sheet (Sheet.module.css): cream words. */
-  box-shadow: var(--hp-shadow);
+  /* Its paper and hairline are the night sheet's translucent wash
+     (Sheet.module.css). */
 }
 
 /* The app's tile: the icon the app ships with, at the platforms' rounded
@@ -58,7 +58,7 @@
   font-size: clamp(24px, 2.3vw, 32px);
   line-height: 1.12;
   letter-spacing: -0.016em;
-  color: var(--hp-head-ink, var(--hp-ink));
+  color: var(--hp-ink);
 }
 
 .body {
@@ -66,7 +66,7 @@
   max-width: 52ch;
   font-size: 15.5px;
   line-height: 1.55;
-  color: var(--hp-head-muted, var(--hp-muted));
+  color: var(--hp-muted);
 }
 
 .badges {

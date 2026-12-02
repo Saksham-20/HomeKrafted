@@ -24,11 +24,12 @@ section. Copy, section order and data unchanged.
   `docs/IMAGE-LICENSES.md`.
 - **Second pass, same day** (client's reference image; "more coloured
   sections", "less gradients, more banners, darker colours"):
-  - Sections sit on flat deep sheets (`Sheet.module.css`): mood tiles on
-    winter night, bestsellers on cranberry, the recipient row on cinnamon,
-    the app panel on night; headings turn cream there (`--hp-head-*`). The
-    trust strip is a raised white card; the Occasions and mission washes
-    are gone.
+  - Sections sit on translucent sheets (`Sheet.module.css`; client: "not
+    every section should be solid… translucent", "a translucent gradient"):
+    one hue fading from ~20% to ~5% over the paper, which shows through —
+    mood tiles and the app panel on winter blue, bestsellers on cranberry,
+    the recipient row on cinnamon. The trust strip is a raised white card;
+    the Occasions and mission washes are gone.
   - Banners are dark: both promo cards (spruce food, plum gifts), a new
     winter trio — Secret Santa under ₹500, corporate quote, hampers — and
     Home Services joins The Salt Magic as a photo banner. Cream type,
