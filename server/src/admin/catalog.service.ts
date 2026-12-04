@@ -11,6 +11,7 @@ import { AdminAuditLogService } from './audit-log.service';
 import { ModerationNotificationsService } from './moderation-notifications.service';
 import { ModerateProductDto } from './dto/moderate-product.dto';
 import { ListAdminCatalogQueryDto } from './dto/list-admin-catalog.query.dto';
+import { ListAdminReviewsQueryDto } from './dto/list-admin-reviews.query.dto';
 import { moderationDecision, REFUSING_ACTIONS, type ModeratableKind } from '../catalog/moderation';
 import { MealPlanDayMenusService } from '../meals/day-menus.service';
 import { SellerListingsService } from '../seller/listings.service';
@@ -889,14 +890,30 @@ export class AdminCatalogService {
   }
 
   /** One page, newest first (M37) — this pulled every review ever written, with a name-resolution pass over all of them, on each visit to the moderation screen. */
-  async listReviews(page = 1, pageSize = 50) {
-    const [reviews, total] = await Promise.all([
+  async listReviews(query: ListAdminReviewsQueryDto = {}) {
+    const page = query.page ?? 1;
+    const pageSize = query.pageSize ?? 50;
+    const q = query.q?.trim();
+    const contains = { contains: q, mode: 'insensitive' as const };
+    const where: Prisma.ReviewWhereInput = {
+      ...(query.status === 'flagged' ? { flagged: true } : {}),
+      ...(query.status === 'hidden' ? { hidden: true } : {}),
+      ...(query.rating ? { rating: query.rating } : {}),
+      ...(q ? { OR: [{ userName: contains }, { title: contains }, { body: contains }] } : {}),
+    };
+    // The badges count the whole table, never the filter or the page —
+    // derived from the loaded rows they read zero on any other view.
+    const [reviews, total, flagged, hidden] = await Promise.all([
       this.prisma.review.findMany({
-        orderBy: { createdAt: 'desc' },
+        where,
+        // `id` breaks ties between reviews written in the same millisecond.
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
         skip: (page - 1) * pageSize,
         take: pageSize,
       }),
-      this.prisma.review.count(),
+      this.prisma.review.count({ where }),
+      this.prisma.review.count({ where: { flagged: true } }),
+      this.prisma.review.count({ where: { hidden: true } }),
     ]);
     const targetNames = await this.resolveTargetNames(reviews);
     return {
@@ -904,6 +921,7 @@ export class AdminCatalogService {
       page,
       pageSize,
       total,
+      summary: { flagged, hidden },
     };
   }
 

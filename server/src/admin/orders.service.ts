@@ -194,7 +194,7 @@ const LIVE_SNACK_STATUSES: SnackOrderStatus[] = ['received', 'accepted', 'out_fo
  * lower case is the normal case, and a case-sensitive search that returns
  * nothing reads as "this order does not exist".
  */
-function marketplaceSearchWhere(q?: string, live?: boolean): Prisma.OrderWhereInput {
+function marketplaceSearchWhere(q?: string, live?: boolean, status?: OrderStatus): Prisma.OrderWhereInput {
   const contains = { contains: q, mode: 'insensitive' as const };
   return {
     ...(q
@@ -206,7 +206,8 @@ function marketplaceSearchWhere(q?: string, live?: boolean): Prisma.OrderWhereIn
           ],
         }
       : {}),
-    ...(live ? { status: { in: LIVE_MARKETPLACE_STATUSES } } : {}),
+    // One named status is narrower than "live" and wins over it.
+    ...(status ? { status } : live ? { status: { in: LIVE_MARKETPLACE_STATUSES } } : {}),
   };
 }
 
@@ -265,15 +266,18 @@ export class AdminOrdersService {
     const pageSize = query.pageSize ?? DEFAULT_ORDER_PAGE_SIZE;
     const q = query.q?.trim() || undefined;
     const live = query.live || undefined;
+    const status = query.status;
     const depth = page * pageSize;
 
-    const wants = (kind: AdminOrderType) => !type || type === kind;
+    // `status` is a marketplace order status; snack and laundry rows have
+    // their own vocabularies, so naming one leaves them out.
+    const wants = (kind: AdminOrderType) => (!type || type === kind) && (!status || kind === 'marketplace');
 
     const [marketplace, laundry, snack, total] = await Promise.all([
-      wants('marketplace') ? this.listMarketplace(q, depth, undefined, undefined, live) : Promise.resolve([]),
+      wants('marketplace') ? this.listMarketplace(q, depth, undefined, undefined, live, status) : Promise.resolve([]),
       wants('laundry') ? this.listLaundry(q, depth, undefined, undefined, live) : Promise.resolve([]),
       wants('snack') ? this.listSnack(q, depth, undefined, undefined, live) : Promise.resolve([]),
-      this.countUnified(type, q, live),
+      this.countUnified(type, q, live, status),
     ]);
 
     const merged = [...marketplace, ...laundry, ...snack].sort(
@@ -312,11 +316,16 @@ export class AdminOrdersService {
    * from a page — cannot distinguish "the last page" from "as deep as we
    * looked".
    */
-  private async countUnified(type: AdminOrderType | undefined, q?: string, live?: boolean): Promise<number> {
-    const wants = (kind: AdminOrderType) => !type || type === kind;
+  private async countUnified(
+    type: AdminOrderType | undefined,
+    q?: string,
+    live?: boolean,
+    status?: OrderStatus,
+  ): Promise<number> {
+    const wants = (kind: AdminOrderType) => (!type || type === kind) && (!status || kind === 'marketplace');
     const [marketplace, laundry, snack] = await Promise.all([
       wants('marketplace')
-        ? this.prisma.order.count({ where: marketplaceSearchWhere(q, live) })
+        ? this.prisma.order.count({ where: marketplaceSearchWhere(q, live, status) })
         : Promise.resolve(0),
       wants('laundry')
         ? this.prisma.laundryBooking.count({ where: laundrySearchWhere(q, live) })
@@ -670,10 +679,11 @@ export class AdminOrdersService {
     since?: Date,
     onlyId?: string,
     live?: boolean,
+    status?: OrderStatus,
   ): Promise<AdminOrderSummary[]> {
     const orders = await this.prisma.order.findMany({
       where: {
-        ...marketplaceSearchWhere(q, live),
+        ...marketplaceSearchWhere(q, live, status),
         ...(since ? { placedAt: { gte: since } } : {}),
         ...(onlyId ? { id: onlyId } : {}),
       },

@@ -1,5 +1,5 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
-import { InterestSignup, InterestTopic } from '@prisma/client';
+import { InterestSignup, InterestTopic, Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateInterestSignupDto } from './dto/create-interest-signup.dto';
 
@@ -50,10 +50,16 @@ export class InterestService {
   }
 
   /** Newest first, optionally one topic — the admin waitlist screen. */
-  async list(topic?: InterestTopic) {
+  async list(topic?: InterestTopic, q?: string) {
+    const term = q?.trim();
+    const contains = { contains: term, mode: 'insensitive' as const };
+    const where: Prisma.InterestSignupWhereInput = {
+      ...(topic ? { topic } : {}),
+      ...(term ? { OR: [{ name: contains }, { email: contains }, { phone: contains }, { city: contains }] } : {}),
+    };
     const [rows, counts] = await Promise.all([
       this.prisma.interestSignup.findMany({
-        where: topic ? { topic } : undefined,
+        where,
         orderBy: { createdAt: 'desc' },
         take: ADMIN_LIST_LIMIT,
       }),

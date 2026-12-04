@@ -1,4 +1,5 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { WalletService } from '../wallet/wallet.service';
 import { IdempotencyService } from '../common/idempotency/idempotency.service';
@@ -57,8 +58,17 @@ export class AdminWalletService {
     const page = query.page ?? 1;
     const pageSize = query.pageSize ?? DEFAULT_WALLET_PAGE_SIZE;
 
-    const [wallets, totals, walletCount] = await Promise.all([
+    // The search narrows the rows and `total`; the headline figures
+    // (liability, wallet count) stay platform-wide.
+    const q = query.q?.trim();
+    const contains = { contains: q, mode: 'insensitive' as const };
+    const where: Prisma.WalletWhereInput = q
+      ? { user: { OR: [{ name: contains }, { email: contains }, { phone: contains }] } }
+      : {};
+
+    const [wallets, totals, walletCount, total] = await Promise.all([
       this.prisma.wallet.findMany({
+        where,
         include: { user: { select: { id: true, name: true } }, _count: { select: { transactions: true } } },
         // `id` breaks the tie: every wallet starts at zero, so without it
         // the first page of a fresh platform is in no particular order and
@@ -69,6 +79,7 @@ export class AdminWalletService {
       }),
       this.prisma.wallet.aggregate({ _sum: { balance: true, lifetimeSaved: true } }),
       this.prisma.wallet.count(),
+      q ? this.prisma.wallet.count({ where }) : null,
     ]);
 
     const balances = wallets.map((w) => ({
@@ -88,7 +99,7 @@ export class AdminWalletService {
       balances,
       page,
       pageSize,
-      total: walletCount,
+      total: total ?? walletCount,
     };
   }
 

@@ -8,6 +8,9 @@ import { EmptyState } from "@/components/feedback/EmptyState";
 import { LoadingRows } from "@/components/portal/LoadingRows";
 import { Notice } from "@/components/portal/Notice";
 import { Pager } from "@/components/portal/Pager";
+import { Toolbar } from "@/components/portal/Toolbar";
+import { useDebouncedSearch } from "@/components/portal/useDebouncedSearch";
+import { SearchField } from "@/components/ui/SearchField";
 import { StatCard } from "./StatCard";
 import { AdminPageHeader } from "./AdminPageHeader";
 import { useAuth } from "@/lib/auth/AuthContext";
@@ -28,13 +31,14 @@ export function WalletOverviewClient() {
   const [page, setPage] = useState(1);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [reloadToken, setReloadToken] = useState(0);
+  const { query, setQuery, debouncedQuery } = useDebouncedSearch(() => setPage(1));
 
   useEffect(() => {
     if (!ready || role !== "admin") return;
     let cancelled = false;
     (async () => {
       try {
-        const snap = await getWalletOverview(page);
+        const snap = await getWalletOverview(page, debouncedQuery);
         if (cancelled) return;
         setOverview(snap);
         setLoadError(null);
@@ -48,7 +52,7 @@ export function WalletOverviewClient() {
     return () => {
       cancelled = true;
     };
-  }, [ready, role, page, reloadToken]);
+  }, [ready, role, page, debouncedQuery, reloadToken]);
 
   if (loadError) {
     return (
@@ -104,8 +108,26 @@ export function WalletOverviewClient() {
       </div>
 
       <h2 className={styles.sectionTitle}>Balances</h2>
+      {/* Narrows the rows only — the figures above stay platform-wide. */}
+      <Toolbar
+        search={
+          <SearchField
+            placeholder="Search by name, email or phone…"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            aria-label="Search wallets"
+          />
+        }
+      />
       {overview.balances.length === 0 ? (
-        <EmptyState title="No wallets yet." body="A wallet is created the first time an account tops up or is credited." />
+        debouncedQuery ? (
+          <EmptyState
+            title="No wallets match that search."
+            body="Search reads the account holder's name, email and phone. Clear it to see every balance."
+          />
+        ) : (
+          <EmptyState title="No wallets yet." body="A wallet is created the first time an account tops up or is credited." />
+        )
       ) : (
         <div className={styles.list}>
           {overview.balances.map((b) => (

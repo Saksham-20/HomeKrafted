@@ -63,6 +63,7 @@ export function CatalogClient() {
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState("");
   const [vendorFilter, setVendorFilter] = useState<string>("all");
+  const [kindFilter, setKindFilter] = useState<"all" | "food" | "craft">("all");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("pending");
   const [actionError, setActionError] = useState<string | null>(null);
   const [total, setTotal] = useState(0);
@@ -101,6 +102,7 @@ export function CatalogClient() {
           getAllProductsAdmin({
             status: statusFilter === "all" ? undefined : statusFilter,
             vendorId: vendorFilter === "all" ? undefined : vendorFilter,
+            kind: kindFilter === "all" ? undefined : kindFilter,
             q: debouncedQuery || undefined,
             page,
           }),
@@ -127,7 +129,7 @@ export function CatalogClient() {
     return () => {
       cancelled = true;
     };
-  }, [ready, role, statusFilter, vendorFilter, debouncedQuery, page, reloadToken]);
+  }, [ready, role, statusFilter, vendorFilter, kindFilter, debouncedQuery, page, reloadToken]);
 
   async function handleAction(productId: string, action: ProductModerationAction, reason?: string) {
     setActionError(null);
@@ -147,7 +149,12 @@ export function CatalogClient() {
   }
 
   const lastPage = pageSize > 0 ? Math.max(1, Math.ceil(total / pageSize)) : 1;
-  const filtered = statusFilter !== "all" || vendorFilter !== "all" || Boolean(debouncedQuery);
+  const filtered =
+    statusFilter !== "all" || vendorFilter !== "all" || kindFilter !== "all" || Boolean(debouncedQuery);
+  // "Every listing has been looked at" is only true of the whole queue,
+  // not of one vendor's or one kind's slice of it.
+  const queueClear =
+    statusFilter === "pending" && vendorFilter === "all" && kindFilter === "all" && !debouncedQuery;
 
   return (
     <div>
@@ -215,6 +222,19 @@ export function CatalogClient() {
           </Select>
         </div>
         <SegmentedFilter
+          label="Filter by kind"
+          value={kindFilter}
+          onChange={(next) => {
+            setKindFilter(next);
+            setPage(1);
+          }}
+          options={[
+            { value: "all", label: "All" },
+            { value: "craft", label: "Handmade" },
+            { value: "food", label: "Food" },
+          ]}
+        />
+        <SegmentedFilter
           label="Filter by status"
           value={statusFilter}
           onChange={(next) => {
@@ -234,11 +254,11 @@ export function CatalogClient() {
         <LoadingRows rows={5} />
       ) : !loadError && products.length === 0 ? (
         <EmptyState
-          title={statusFilter === "pending" ? "Nothing waiting for review." : "No products match these filters."}
+          title={queueClear ? "Nothing waiting for review." : "No products match these filters."}
           body={
-            statusFilter === "pending"
+            queueClear
               ? "Every listing has been looked at. New ones land here the moment a HomeKrafter saves one."
-              : "Try another status or vendor, or clear the search."
+              : "Try another status, kind or vendor, or clear the search."
           }
         />
       ) : (

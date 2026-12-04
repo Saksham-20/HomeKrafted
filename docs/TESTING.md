@@ -228,7 +228,12 @@ bottom: **Today · Orders · Products · Earnings · More**. Check:
   keyboard) and comes back after;
 - on About you or a product form, the Save bar sits above the bottom bar,
   not behind it;
-- the dashboard's four numbers show two to a row.
+- the dashboard's four numbers show two to a row, and so do Sales & trends;
+- **Products** rows: the photo sits beside the full name (up to two lines)
+  and the "category · units available" line; price and the stock/paused
+  badges under them; edit, duplicate and delete on their own line. Swipe
+  the status filters (All, Live, Waiting for approval…) — a soft shadow at
+  the edge says there are more.
 
 ### Renaming a kitchen
 
@@ -1081,6 +1086,17 @@ link and refunding an order each ask inline, with a sentence saying what
 the button does. Report a badge that disagrees with its queue, a pill
 count that disagrees with the rows, or a Save button that stays lit after
 saving.
+
+**Search and filters on every queue (2026-12-04).** Payouts, Support,
+Wallet, Corporate & bulk, Waitlists and HomeKrafters each have a search
+box now (email and phone work, not only names). Orders has a status
+dropdown (one status, or Live); picking a status switches the module to
+Marketplace. Catalog has Handmade / Food. Reviews has a star rating, and
+Flagged / Hidden now find a review on any page, not only the 50 on
+screen. Corporate has Corporate only / Bulk only. Try: search, then
+change a filter — the counts in the header and the stat cards must not
+change, only the list. A search that matches nothing says so and keeps
+the filters.
 
 - **Dashboard** — the top card is the needs-attention queue (M37): one
   row per thing waiting on an admin (applications, listings to approve,

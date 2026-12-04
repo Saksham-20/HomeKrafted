@@ -9,6 +9,8 @@ import { LoadingRows } from "@/components/portal/LoadingRows";
 import { Notice } from "@/components/portal/Notice";
 import { Pager } from "@/components/portal/Pager";
 import { SegmentedFilter } from "@/components/portal/SegmentedFilter";
+import { useDebouncedSearch } from "@/components/portal/useDebouncedSearch";
+import { SearchField } from "@/components/ui/SearchField";
 import { Toolbar } from "@/components/portal/Toolbar";
 import { AdminPageHeader } from "./AdminPageHeader";
 import { SellerRow } from "./SellerRow";
@@ -115,6 +117,7 @@ export function SellersClient() {
   const [page, setPage] = useState(1);
   const [reloadToken, setReloadToken] = useState(0);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const { query, setQuery, debouncedQuery } = useDebouncedSearch(() => setPage(1));
 
   /** Re-reads both lists after a mutation. */
   function refetch() {
@@ -130,6 +133,7 @@ export function SellersClient() {
           getAllSellers({
             specialty: typeFilter === "all" ? undefined : typeFilter,
             onboarding: onboardingFilter === "all" ? undefined : onboardingFilter,
+            q: debouncedQuery || undefined,
             page,
           }),
           getPendingSellerApplications(),
@@ -150,7 +154,7 @@ export function SellersClient() {
     return () => {
       cancelled = true;
     };
-  }, [ready, role, typeFilter, onboardingFilter, page, reloadToken]);
+  }, [ready, role, typeFilter, onboardingFilter, debouncedQuery, page, reloadToken]);
 
   /**
    * The banner the outcome of every queue action lands in.
@@ -360,7 +364,18 @@ export function SellersClient() {
         )}
       </div>
 
-      <Toolbar>
+      <Toolbar
+        search={
+          tab === "sellers" ? (
+            <SearchField
+              placeholder="Search name, shop, email or phone…"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              aria-label="Search HomeKrafters"
+            />
+          ) : undefined
+        }
+      >
         <SegmentedFilter
           label="View"
           value={tab}
@@ -413,8 +428,8 @@ export function SellersClient() {
       {tab === "sellers" ? (
         sellers.length === 0 ? (
           <EmptyState
-            title="No HomeKrafters match this filter."
-            body="Try another onboarding state or specialty — the list is not empty, this slice of it is."
+            title="No HomeKrafters match these filters."
+            body="Try another onboarding state or specialty, or clear the search — the list is not empty, this slice of it is."
           />
         ) : (
           <>

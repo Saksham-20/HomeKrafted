@@ -35,6 +35,41 @@ Audited at 390px (impeccable adapt + apple-design), then fixed:
   delivery line, with no visual change.
 - `e2e/tests/portal-nav.spec.ts`: the seller case asserts the dock, the
   account case the section list and the way back.
+- **Page-by-page phone sweep** (390px, every seller, account and shop
+  route; overflow, squeezed text, sub-44px targets under touch). Products
+  rows were the one real break (seen on an iPhone: the name squeezed to a
+  letter, the stock line one word per line) — now photo + name/facts, then
+  price + status, then actions, with 44px action buttons on touch. Also:
+  Analytics numbers two-up; scroll shadows on the status filters and the
+  form section strip; 4-across characters on the shop page; touch hit
+  areas for back links, photo remove, colour swatches, the "+ N more"
+  toggle, combobox token "×", the size-row bin, browse filter pills and
+  the product pincode check; "Question 1 of 4" and size labels in Hanken
+  instead of mono caps.
+
+## 2026-12-04 — Admin panel: a search and the missing filters on every queue
+
+- **Search box** on Payouts (HomeKrafter, shop, email, phone, bank
+  reference), Support (subject, order reference, customer), Wallet (name,
+  email, phone), Corporate & bulk (company, contact, email, phone,
+  occasion), Waitlists (name, email, phone, city) and HomeKrafters (name,
+  shop, and now email or phone). Users, Orders and Catalog already had one.
+- **New filters:** Orders — one named status (Pending payment … Returned)
+  next to Live; picking one switches the module to Marketplace, since
+  snack orders have their own status words. Catalog — Handmade / Food.
+  Reviews — a star rating, and Flagged / Hidden now filter **in SQL**
+  (they used to narrow the loaded page of 50, so a flagged review on
+  page 3 was invisible) with whole-table counts. Corporate — Corporate
+  only / Bulk only.
+- Every filter runs on the server; the queue-wide counts above each list
+  (waiting, pending, liability) never move with the filter or the search.
+  One shared `useDebouncedSearch` hook (`components/portal/`) — a settled
+  term restarts at page one in the same render.
+- Server: `q` on `GET /admin/payouts`, `/admin/support/tickets`,
+  `/admin/wallet`, `/admin/corporate-inquiries`, `/admin/interest-signups`;
+  `status`/`rating`/`q` + `summary` on `/admin/catalog/reviews`; `status`
+  on `/admin/orders`; `type` on corporate; email/phone on `/admin/sellers`.
+  No migration. Spec: `server/test/e2e/admin-filters.e2e-spec.ts`.
 
 
 ## 2026-12-02 — Home page: festive colour, photographed banners, a new Occasions band

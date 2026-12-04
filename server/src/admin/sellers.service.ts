@@ -264,7 +264,13 @@ export class AdminSellersService {
     if (query.specialty) where.specialties = { has: query.specialty };
     if (query.q) {
       const contains = { contains: query.q, mode: 'insensitive' as const };
-      where.OR = [{ displayName: contains }, { vendor: { name: contains } }];
+      where.OR = [
+        { displayName: contains },
+        { vendor: { name: contains } },
+        // The two things a HomeKrafter quotes when they call (2026-12-04).
+        { user: { email: contains } },
+        { user: { phone: contains } },
+      ];
     }
     // "Has this kitchen actually arrived?" — expressed as a filter on the
     // account, since the evidence is a password they chose themselves

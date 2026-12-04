@@ -85,7 +85,22 @@ export class AdminPayoutsService {
   async list(status: PayoutStatus | undefined, query: ListAdminPayoutsQueryDto = {}) {
     const page = query.page ?? 1;
     const pageSize = query.pageSize ?? DEFAULT_PAYOUT_PAGE_SIZE;
-    const where = status ? { status } : undefined;
+    const q = query.q?.trim();
+    const contains = { contains: q, mode: 'insensitive' as const };
+    const where: Prisma.PayoutWhereInput = {
+      ...(status ? { status } : {}),
+      ...(q
+        ? {
+            OR: [
+              { seller: { displayName: contains } },
+              { seller: { vendor: { name: contains } } },
+              { seller: { user: { email: contains } } },
+              { seller: { user: { phone: contains } } },
+              { reference: contains },
+            ],
+          }
+        : {}),
+    };
 
     const [rows, total, pendingAgg, paidAgg] = await Promise.all([
       this.prisma.payout.findMany({

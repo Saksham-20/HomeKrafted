@@ -119,6 +119,17 @@
     overflow-x: auto;
     padding-bottom: 4px;
     -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    /* Scroll shadows on the page ground — see SegmentedFilter. */
+    background:
+      linear-gradient(to right, var(--hk-bg) 30%, rgb(255 255 255 / 0)) left center / 2.5em 100% no-repeat local,
+      linear-gradient(to left, var(--hk-bg) 30%, rgb(255 255 255 / 0)) right center / 2.5em 100% no-repeat local,
+      linear-gradient(to right, rgb(29 43 35 / 0.14), rgb(255 255 255 / 0)) left center / 1em 100% no-repeat scroll,
+      linear-gradient(to left, rgb(29 43 35 / 0.14), rgb(255 255 255 / 0)) right center / 1em 100% no-repeat scroll;
+  }
+
+  .nav::-webkit-scrollbar {
+    display: none;
   }
 
   .navTitle {

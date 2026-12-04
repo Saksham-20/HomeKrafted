@@ -44,4 +44,10 @@ export class ListInterestSignupsQueryDto {
   @IsOptional()
   @IsIn(INTEREST_TOPICS)
   topic?: InterestTopic;
+
+  /** Matches name, email, phone or city — in SQL, because the list is capped (2026-12-04). */
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  q?: string;
 }

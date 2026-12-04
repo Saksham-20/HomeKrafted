@@ -171,7 +171,7 @@ export class AdminCatalogController {
 
   @Get('reviews')
   listReviews(@Query() query: ListAdminReviewsQueryDto) {
-    return this.catalogService.listReviews(query.page ?? 1, query.pageSize ?? 50);
+    return this.catalogService.listReviews(query);
   }
 
   @Patch('reviews/:id/moderate')

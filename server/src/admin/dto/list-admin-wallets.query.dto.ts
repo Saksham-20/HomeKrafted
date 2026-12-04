@@ -10,6 +10,12 @@ import { IsInt, IsOptional, IsString, Max, MaxLength, Min } from 'class-validato
  * turn a valid request into a 400.
  */
 export class ListAdminWalletsQueryDto {
+  /** Balance list only: matches the account holder's name, email or phone (2026-12-04). Finding one person's wallet used to mean paging by balance. */
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  q?: string;
+
   /** Balance-list paging. */
   @IsOptional()
   @IsInt()

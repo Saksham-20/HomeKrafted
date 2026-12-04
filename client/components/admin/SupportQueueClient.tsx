@@ -10,6 +10,8 @@ import { Notice } from "@/components/portal/Notice";
 import { Pager } from "@/components/portal/Pager";
 import { SegmentedFilter } from "@/components/portal/SegmentedFilter";
 import { Toolbar } from "@/components/portal/Toolbar";
+import { useDebouncedSearch } from "@/components/portal/useDebouncedSearch";
+import { SearchField } from "@/components/ui/SearchField";
 import { StatCard } from "./StatCard";
 import { AdminPageHeader } from "./AdminPageHeader";
 import { StatusPill } from "./StatusPill";
@@ -64,11 +66,12 @@ export function SupportQueueClient() {
   // the page in hand — and re-deriving them was how "Resolved" used to
   // make the header claim nobody was waiting.
   const [reloadToken, setReloadToken] = useState(0);
+  const { query, setQuery, debouncedQuery } = useDebouncedSearch(() => setPage(1));
 
   useEffect(() => {
     if (!ready || role !== "admin") return;
     let cancelled = false;
-    getAdminSupportTickets(filter === "all" ? undefined : filter, page)
+    getAdminSupportTickets(filter === "all" ? undefined : filter, page, debouncedQuery)
       .then((data) => {
         if (!cancelled) {
           setQueue(data);
@@ -83,7 +86,7 @@ export function SupportQueueClient() {
     return () => {
       cancelled = true;
     };
-  }, [ready, role, filter, page, reloadToken]);
+  }, [ready, role, filter, page, debouncedQuery, reloadToken]);
 
   function applyUpdate(updated: AdminSupportTicket) {
     // Patch the row so the open conversation updates immediately, then
@@ -154,7 +157,16 @@ export function SupportQueueClient() {
         <StatCard label="In progress" value={String(queue.summary.inProgress)} />
       </div>
 
-      <Toolbar>
+      <Toolbar
+        search={
+          <SearchField
+            placeholder="Search subject, order or customer…"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            aria-label="Search tickets"
+          />
+        }
+      >
         <SegmentedFilter
           label="Filter by status"
           value={filter}
@@ -175,7 +187,14 @@ export function SupportQueueClient() {
       <div className={styles.layout}>
         <div className={styles.list}>
           {visible.length === 0 ? (
-            <EmptyState title="No tickets here." body="Try another status. A ticket lands here the moment a customer writes in from /support." />
+            <EmptyState
+              title={debouncedQuery ? "No tickets match that search." : "No tickets here."}
+              body={
+                debouncedQuery
+                  ? "Search reads the subject, the order reference, and the customer's name, email and phone. Try another status, or clear the search."
+                  : "Try another status. A ticket lands here the moment a customer writes in from /support."
+              }
+            />
           ) : (
             visible.map((ticket) => (
               <button

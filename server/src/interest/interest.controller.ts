@@ -36,6 +36,6 @@ export class AdminInterestController {
 
   @Get()
   list(@Query() query: ListInterestSignupsQueryDto) {
-    return this.interest.list(query.topic);
+    return this.interest.list(query.topic, query.q);
   }
 }

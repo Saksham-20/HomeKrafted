@@ -7,6 +7,8 @@ import { LoadingRows } from "@/components/portal/LoadingRows";
 import { Notice } from "@/components/portal/Notice";
 import { SegmentedFilter } from "@/components/portal/SegmentedFilter";
 import { Toolbar } from "@/components/portal/Toolbar";
+import { useDebouncedSearch } from "@/components/portal/useDebouncedSearch";
+import { SearchField } from "@/components/ui/SearchField";
 import { AdminPageHeader } from "./AdminPageHeader";
 import { StatusPill } from "./StatusPill";
 import {
@@ -39,10 +41,11 @@ export function InterestSignupsClient() {
   const [data, setData] = useState<InterestSignupList | undefined>(undefined);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | undefined>(undefined);
+  const { query, setQuery, debouncedQuery } = useDebouncedSearch();
 
   useEffect(() => {
     let cancelled = false;
-    getInterestSignups(filter === "all" ? undefined : filter)
+    getInterestSignups(filter === "all" ? undefined : filter, debouncedQuery)
       .then((res) => {
         if (!cancelled) setData(res);
       })
@@ -55,7 +58,7 @@ export function InterestSignupsClient() {
     return () => {
       cancelled = true;
     };
-  }, [filter]);
+  }, [filter, debouncedQuery]);
 
   const total = data ? Object.values(data.counts).reduce((sum, n) => sum + (n ?? 0), 0) : undefined;
 
@@ -70,7 +73,16 @@ export function InterestSignupsClient() {
         }
       />
 
-      <Toolbar>
+      <Toolbar
+        search={
+          <SearchField
+            placeholder="Search name, email, phone or city…"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            aria-label="Search waitlists"
+          />
+        }
+      >
         <SegmentedFilter
           label="Filter by list"
           value={filter}
@@ -88,10 +100,17 @@ export function InterestSignupsClient() {
       {loading ? (
         <LoadingRows rows={5} />
       ) : error ? null : !data || data.items.length === 0 ? (
-        <EmptyState
-          title={filter === "all" ? "Nobody yet." : `Nobody on ${INTEREST_TOPIC_LABEL[filter]} yet.`}
-          body="A row lands here when somebody presses Notify me on the home page, /salt-magic, /home-services or the app section, or sends the form on /franchise."
-        />
+        debouncedQuery ? (
+          <EmptyState
+            title="Nobody matches that search."
+            body="Search reads the name, email, phone and city. Try another list, or clear the search."
+          />
+        ) : (
+          <EmptyState
+            title={filter === "all" ? "Nobody yet." : `Nobody on ${INTEREST_TOPIC_LABEL[filter]} yet.`}
+            body="A row lands here when somebody presses Notify me on the home page, /salt-magic, /home-services or the app section, or sends the form on /franchise."
+          />
+        )
       ) : (
         <div className={styles.list}>
           {data.items.map((row) => (

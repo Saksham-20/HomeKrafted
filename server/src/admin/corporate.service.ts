@@ -1,5 +1,5 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
-import { CorporateInquiryStatus } from '@prisma/client';
+import { CorporateInquiryStatus, Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { EmailProviderService } from '../notifications/providers/email.provider';
 import { ConfigService } from '@nestjs/config';
@@ -41,7 +41,23 @@ export class AdminCorporateService {
 
     const page = query.page ?? 1;
     const pageSize = query.pageSize ?? DEFAULT_INQUIRY_PAGE_SIZE;
-    const where = status ? { status: status as CorporateInquiryStatus } : undefined;
+    const q = query.q?.trim();
+    const contains = { contains: q, mode: 'insensitive' as const };
+    const where: Prisma.CorporateInquiryWhereInput = {
+      ...(status ? { status: status as CorporateInquiryStatus } : {}),
+      ...(query.type ? { orderType: query.type } : {}),
+      ...(q
+        ? {
+            OR: [
+              { companyName: contains },
+              { contactName: contains },
+              { email: contains },
+              { phone: contains },
+              { occasion: contains },
+            ],
+          }
+        : {}),
+    };
 
     // The summary counts the whole queue, not the page or the filter —
     // the same failure the payouts and support queues had. Narrowed to a
