@@ -48,14 +48,19 @@
   line-height: 1.5;
 }
 
-.sectionLabel {
-  display: block;
-  font-family: var(--hk-font-mono);
-  font-size: 11px;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--hk-gold-text-sm);
+/* Was 11px mono caps; mono is for recorded facts, not wayfinding (DESIGN.md). */
+.sectionTitle {
+  font-family: var(--hk-font-display);
+  font-weight: 600;
+  font-size: 18px;
+  line-height: 1.2;
+  color: var(--hk-ink);
   margin-bottom: var(--hk-s3);
+}
+
+/* Phones only — see the component. */
+.jumpLink {
+  display: none;
 }
 
 .stepsCard {
@@ -105,6 +110,7 @@
 /* ---- Form ---- */
 
 .formCard {
+  scroll-margin-top: var(--hk-s4);
   display: flex;
   flex-direction: column;
   gap: var(--hk-s4);
@@ -179,10 +185,8 @@
 }
 
 .confirmationBadge {
-  font-family: var(--hk-font-mono);
-  font-size: 11px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-size: 13px;
+  font-weight: 600;
   color: var(--hk-success);
   background: var(--hk-success-tint);
   border-radius: var(--hk-r-pill);
@@ -209,10 +213,69 @@
   }
 }
 
+@media (max-width: 780px) {
+  .jumpLink {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--hk-s2);
+    align-self: stretch;
+    min-height: 48px;
+    margin-top: var(--hk-s2);
+    padding: 0 var(--hk-s5);
+    border-radius: var(--hk-r-control);
+    background: var(--hk-pine);
+    color: #fff;
+    font-size: 16px;
+    font-weight: 600;
+    -webkit-tap-highlight-color: transparent;
+    transition: transform 100ms ease-out;
+  }
+
+  .jumpLink:active {
+    transform: scale(0.98);
+  }
+}
+
 @media (max-width: 560px) {
-  .benefits,
+  /* Four stacked cards were ~440px of scroll before the steps. A swipe rail
+     keeps all four, one card tall; the next card's edge says there is more. */
+  .benefits {
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    grid-auto-columns: 78%;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x mandatory;
+    scroll-padding-inline: var(--hk-s5);
+    margin-inline: calc(var(--hk-s5) * -1);
+    padding-inline: var(--hk-s5);
+    scrollbar-width: none;
+  }
+
+  .benefits::-webkit-scrollbar {
+    display: none;
+  }
+
+  .benefitCard {
+    scroll-snap-align: start;
+  }
+
+  /* The number beside its step, not above it. */
   .steps {
     grid-template-columns: 1fr;
+    gap: var(--hk-s4);
+  }
+
+  .step {
+    display: grid;
+    grid-template-columns: 26px 1fr;
+    column-gap: var(--hk-s3);
+    align-items: start;
+  }
+
+  .stepTitle {
+    margin-top: 2px;
   }
 
   .formGrid {
@@ -221,6 +284,21 @@
 
   .submitButton {
     align-self: stretch;
+  }
+}
+
+@media (max-width: 420px) {
+  .benefits {
+    scroll-padding-inline: var(--hk-s4);
+    margin-inline: calc(var(--hk-s4) * -1);
+    padding-inline: var(--hk-s4);
+  }
+}
+
+/* Thumb-sized chips where the pointer is a thumb (36px elsewhere). */
+@media (pointer: coarse) {
+  .chipRow > button {
+    min-height: 44px;
   }
 }
 
@@ -242,14 +320,24 @@
 /* Progressive-disclosure trigger for the optional delivery distance. */
 .disclosureTrigger {
   align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  /* The underline is text decoration, not a border, so the target can be
+     44px tall without the line drifting away from the words. */
+  min-height: 44px;
+  margin-block: -8px;
   font-family: var(--hk-font-body);
-  font-size: 13px;
-  font-weight: 500;
+  font-size: 14px;
+  font-weight: 600;
   color: var(--hk-pine);
+  text-align: left;
+  text-decoration: underline;
+  text-decoration-color: var(--hk-border-2);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
   background: none;
   border: none;
-  border-bottom: 1px solid var(--hk-border-2);
-  padding: 0 0 2px;
+  padding: 0;
   cursor: pointer;
 }
 
@@ -260,7 +348,7 @@
 .fieldHelp {
   display: block;
   margin-top: 6px;
-  font-size: 12px;
+  font-size: 13px;
   color: var(--hk-muted);
 }
 
@@ -276,10 +364,8 @@
 }
 
 .specialtyGroupLabel {
-  font-family: var(--hk-font-mono);
-  font-size: 10.5px;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
+  font-size: 13px;
+  font-weight: 600;
   color: var(--hk-muted-2);
 }
 
@@ -289,7 +375,7 @@
   `UserDetailClient` and `ReviewForm` use for the identical job.
 */
 .fieldError {
-  font-size: 12.5px;
+  font-size: 13px;
   line-height: 1.45;
   color: var(--hk-terracotta);
 }

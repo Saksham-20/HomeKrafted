@@ -133,12 +133,63 @@ export function MobileDrawer({
           </button>
         </div>
 
-        {/* The header's search pill is one of the things `.hideOnMobile`
-            hides below ~1190px, so without this the drawer's whole width
-            range has no way to search at all. */}
+        {/* Below ~1190px inner pages carry a search row under the header,
+            but `/` and `/search` do not — this is the field there. */}
         <div className={styles.searchWrap}>
           <SearchForm variant="block" placeholder="Search homemade…" onSubmitted={onClose} />
         </div>
+
+        {/* Yours, at the top (2026-12-04): Account, Wishlist and Wallet sat
+            under seventeen catalogue rows, about a screen and a half of
+            scrolling down on a phone. */}
+        <div className={styles.accountRow}>
+          {/* The overview, not Profile: on a phone it is the list of every
+              account section (2026-12-04). */}
+          <Link href="/account" className={styles.accountTile} onClick={onClose}>
+            <User size={20} strokeWidth={1.7} aria-hidden="true" />
+            <span className={styles.accountLabel}>Account</span>
+          </Link>
+          <Link href="/account/wishlist" className={styles.accountTile} onClick={onClose}>
+            <Heart size={20} strokeWidth={1.7} aria-hidden="true" />
+            <span className={styles.accountLabel}>Wishlist</span>
+            {wishlistCount > 0 && <span className={styles.accountMeta}>{wishlistCount}</span>}
+          </Link>
+          <Link href="/wallet" className={styles.accountTile} onClick={onClose}>
+            <Wallet size={20} strokeWidth={1.7} aria-hidden="true" />
+            <span className={styles.accountLabel}>Wallet</span>
+            <span className={styles.accountMeta}>
+              {walletBalance === undefined ? "…" : formatCurrency(walletBalance)}
+            </span>
+          </Link>
+        </div>
+
+        {(onSwitchToSelling || showAdminSwitch) && (
+          <div className={styles.utilList}>
+            {onSwitchToSelling && (
+              <button
+                type="button"
+                className={styles.utilItem}
+                onClick={() => {
+                  onClose();
+                  onSwitchToSelling();
+                }}
+              >
+                <span className={styles.utilIcon}>
+                  <Store size={19} strokeWidth={1.7} />
+                </span>
+                <span className={styles.utilLabel}>Switch to selling</span>
+              </button>
+            )}
+            {showAdminSwitch && (
+              <Link href="/admin" className={styles.utilItem} onClick={onClose}>
+                <span className={styles.utilIcon}>
+                  <ShieldCheck size={19} strokeWidth={1.7} />
+                </span>
+                <span className={styles.utilLabel}>Switch to admin panel</span>
+              </Link>
+            )}
+          </div>
+        )}
 
         <nav className={styles.navList} aria-label="Primary">
           {navItems.map((item) => (
@@ -185,56 +236,6 @@ export function MobileDrawer({
             ))}
           </nav>
         )}
-
-        <div className={styles.divider} />
-
-        <div className={styles.utilList}>
-          {onSwitchToSelling && (
-            <button
-              type="button"
-              className={styles.utilItem}
-              onClick={() => {
-                onClose();
-                onSwitchToSelling();
-              }}
-            >
-              <span className={styles.utilIcon}>
-                <Store size={19} strokeWidth={1.7} />
-              </span>
-              <span className={styles.utilLabel}>Switch to selling</span>
-            </button>
-          )}
-          {showAdminSwitch && (
-            <Link href="/admin" className={styles.utilItem} onClick={onClose}>
-              <span className={styles.utilIcon}>
-                <ShieldCheck size={19} strokeWidth={1.7} />
-              </span>
-              <span className={styles.utilLabel}>Switch to admin panel</span>
-            </Link>
-          )}
-          <Link href="/wallet" className={styles.utilItem} onClick={onClose}>
-            <span className={styles.utilIcon}>
-              <Wallet size={19} strokeWidth={1.7} />
-            </span>
-            <span className={styles.utilLabel}>Wallet</span>
-            <span className={styles.utilMeta}>
-              {walletBalance === undefined ? "…" : formatCurrency(walletBalance)}
-            </span>
-          </Link>
-          <Link href="/account/wishlist" className={styles.utilItem} onClick={onClose}>
-            <span className={styles.utilIcon}>
-              <Heart size={19} strokeWidth={1.7} />
-            </span>
-            <span className={styles.utilLabel}>Wishlist</span>
-            {wishlistCount > 0 && <span className={styles.utilMeta}>{wishlistCount}</span>}
-          </Link>
-          <Link href="/account/profile" className={styles.utilItem} onClick={onClose}>
-            <span className={styles.utilIcon}>
-              <User size={19} strokeWidth={1.7} />
-            </span>
-            <span className={styles.utilLabel}>Account</span>
-          </Link>
-        </div>
       </div>
     </>
   );

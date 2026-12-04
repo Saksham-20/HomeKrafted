@@ -275,6 +275,8 @@ The homepage is more cut-paper than soft-card. Parcel prints use 4px corners, in
 
 ### Navigation
 
+**Phones (2026-12-04):** inner shopper pages carry the search field as a row under the logo row; touch controls are 44px with an `:active` press scale (0.94–0.98), and hover tints apply only under `(hover: hover)`. The HomeKrafter portal uses a bottom dock — a translucent white material (`blur(20px) saturate(180%)`, solid under reduced transparency) with five icon-over-label tabs, the active one pine on a pine-tint capsule — and "More" rises as a bottom sheet (20px top corners, stage shadow, scrim) along the path it leaves by. The account section on a phone is master–detail: the overview lists every section (an inset white list, 54px rows, pine icons, chevrons) and each page opens with "‹ Account" in pine Hanken 600. The home bar tucks away on scroll down and slides back on scroll up.
+
 *(Describes the previous landing header; `/` now uses the sticky paper bar above.)* The landing header is fixed and Hanken Grotesk. Over the hero it is transparent with warm-white controls and turmeric hover states. After the hero brand leaves, it becomes a 96%-white blurred bar with warm border and a light structural shadow. Desktop navigation is visible; at 900px and below it yields to a 44px hamburger while the logo remains visible.
 
 ### Signature Homepage Components

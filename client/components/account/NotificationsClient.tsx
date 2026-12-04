@@ -14,6 +14,7 @@ import {
 } from "@/lib/api";
 import { formatDate } from "@/lib/format";
 import type { Notification, NotificationCategory, NotificationChannel, NotificationPreference } from "@/lib/types";
+import { AccountBackLink } from "./AccountBackLink";
 import styles from "./NotificationsClient.module.css";
 
 const CATEGORY_LABEL: Record<NotificationCategory, string> = {
@@ -201,7 +202,7 @@ export function NotificationsClient() {
   return (
     <div className={styles.wrap}>
       <div className={styles.header}>
-        <span className={styles.eyebrow}>Account</span>
+        <AccountBackLink />
         <h1 className={styles.title}>Notifications</h1>
         <p className={styles.subtitle}>Choose how we reach you, and catch up on updates below.</p>
       </div>

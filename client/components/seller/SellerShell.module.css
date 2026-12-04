@@ -175,9 +175,11 @@
   min-height: 44px;
 }
 
-.navItem:hover {
-  background: var(--hk-surface-3);
-  color: var(--hk-ink);
+@media (hover: hover) {
+  .navItem:hover {
+    background: var(--hk-surface-3);
+    color: var(--hk-ink);
+  }
 }
 
 .navItemActive {
@@ -190,94 +192,291 @@
   min-width: 0;
 }
 
+/* ---- Phones (≤780px): bottom dock + "More" sheet (2026-12-04) ----
+ *
+ * The sidebar used to fold into a horizontal strip here: ten items and
+ * four group labels in a 1,100px row, of which a 390px screen showed about
+ * two, above every page's title. The dock puts the four screens opened most
+ * under the thumb; the sheet holds the rest, grouped as on desktop, plus the
+ * topbar's "Switch to shopping" and "Sign out", which a phone had no room
+ * for (the first was simply hidden below 560px). */
+
+.dock,
+.sheet,
+.sheetScrim {
+  display: none;
+}
+
 @media (max-width: 780px) {
+  .shell {
+    /* What sits under the page: read by `.body` below and by the portal
+       kit's `SaveBar`, which would otherwise stick behind the dock. */
+    --hk-dock-height: calc(64px + env(safe-area-inset-bottom, 0px));
+  }
+
+  /* While somebody is typing, the keyboard owns the bottom of the screen —
+     Android resizes the viewport and a fixed dock would ride above the
+     keys. Text entry only: tapping a checkbox focuses it too. */
+  .shell:has(
+      .content
+        :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]), textarea):focus
+    ) {
+    --hk-dock-height: 0px;
+  }
+
+  .shell:has(
+      .content
+        :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]), textarea):focus
+    )
+    .dock {
+    display: none;
+  }
+
   .body {
     flex-direction: column;
-    gap: var(--hk-s4);
-    /* Base `.body` sets `align-items: flex-start` for the desktop row
-       layout (sidebar/content shouldn't stretch to match each other's
-       height there — the sidebar is `position: sticky`). In the mobile
-       stacked (column) layout that same `flex-start` becomes a
-       cross-axis (width) rule instead: without overriding it, `.content`
-       shrink-to-fits its own children's natural width instead of filling
-       the row, so any content wider than ~328px (e.g. M10b's 2-column
-       stat grids, longer pickup/order row text) silently overflows past
-       the viewport and gets clipped by `body{overflow-x:hidden}`
-       (globals.css) rather than wrapping — found via live QA at 360px on
-       `PartnerDashboardClient`. `stretch` makes both `.sidebar` (which
-       already sets its own explicit `width: 100%` below, so this is a
-       no-op there) and `.content` fill the full row width instead. */
+    /* Without this the column's `flex-start` sizes `.content` to its
+       children and a wide stat grid overflows the viewport (measured at
+       360px on `PartnerDashboardClient`). */
     align-items: stretch;
+    gap: var(--hk-s4);
+    padding-block: var(--hk-s5) calc(var(--hk-s7) + var(--hk-dock-height));
   }
 
   .sidebar {
-    /* `relative`, not `static`: it un-sticks the strip just the same, and
-       it makes the strip the containing block for the `.hk-sr-only` labels
-       inside it. Static, those absolutely-positioned spans escaped the
-       strip's `overflow-x: auto` and widened the whole page — /admin pages
-       measured 1106px wide at 390 (2026-11-22). `top` reset: the desktop
-       sticky offset would otherwise shift the strip down onto the title. */
-    position: relative;
-    top: auto;
-    width: 100%;
-    flex-direction: row;
-    overflow-x: auto;
-    padding: var(--hk-s2);
-
-    /* The edge fades, momentum scrolling and scrollbar suppression that
-       used to be written out here now live in one place — the
-       `.hk-strip-fade` utility in `styles/globals.css`, applied to this
-       element in `SellerShell.tsx`. It moved in M29 because the account
-       and admin shells have the identical strip and never got the M28 fix;
-       the reasoning (including why there is no `scroll-snap`) went with it.
-
-       Not a wrap: ten items wrapped is three stacked rows of chrome above
-       the content on the screen with the least room for it. */
-  }
-
-  .navItem {
-    flex-shrink: 0;
-  }
-
-  /* On the strip the groups run left to right with everything on one
-     line, and a stacked heading above four items would put three rows of
-     chrome on the screen with the least room (the note above). The
-     heading rides *in* the strip instead, as a quiet divider that still
-     says what follows. */
-  .navGroup {
-    flex-direction: row;
-    align-items: center;
-    gap: 2px;
-    /* A group is a flex item of the scrolling row, and flex items shrink
-       by default — so each group was squeezed to the row's share and its
-       items painted over the next group's label (measured at 390px,
-       2026-09-04). The strip scrolls; nothing in it may shrink. */
-    flex: 0 0 auto;
-  }
-
-  .navGroup + .navGroup {
-    margin-top: 0;
-    margin-left: var(--hk-s2);
-    padding-left: var(--hk-s2);
-    border-left: 1px solid var(--hk-border);
-  }
-
-  .navGroupLabel {
-    padding: 0 6px 0 0;
-    white-space: nowrap;
-    flex-shrink: 0;
-  }
-}
-
-@media (max-width: 560px) {
-  .viewSiteLink {
     display: none;
   }
-}
 
-@media (max-width: 420px) {
+  /* Both live in the sheet on a phone. */
+  .viewSiteLink,
+  .signOutButton {
+    display: none !important;
+  }
+
+  .topbarRow {
+    flex-wrap: nowrap;
+    padding-block: var(--hk-s2h);
+  }
+
+  .topbarActions {
+    min-width: 0;
+  }
+
   .sellerName {
-    display: none;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .dock {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 50;
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    padding: 6px max(6px, env(safe-area-inset-right, 0px)) max(6px, env(safe-area-inset-bottom, 0px))
+      max(6px, env(safe-area-inset-left, 0px));
+    /* A translucent layer the page scrolls under, not an opaque strip. */
+    background: rgb(255 255 255 / 0.86);
+    -webkit-backdrop-filter: blur(20px) saturate(180%);
+    backdrop-filter: blur(20px) saturate(180%);
+    border-top: 1px solid var(--hk-border);
+  }
+
+  .dockItem {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    min-height: 52px;
+    padding: 0;
+    border: 0;
+    border-radius: var(--hk-r-md);
+    background: none;
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.2;
+    color: var(--hk-muted-2);
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    /* Feedback on the press itself, not on release. */
+    transition:
+      transform 100ms ease-out,
+      color var(--hk-dur) var(--hk-ease);
+  }
+
+  .dockItem:active {
+    transform: scale(0.94);
+  }
+
+  .dockItem:focus-visible {
+    outline: 2px solid var(--hk-pine);
+    outline-offset: -2px;
+  }
+
+  .dockIcon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 52px;
+    height: 28px;
+    border-radius: var(--hk-r-pill);
+    transition: background-color var(--hk-dur) var(--hk-ease);
+  }
+
+  .dockItemActive {
+    color: var(--hk-pine);
+  }
+
+  .dockItemActive .dockIcon {
+    background: var(--hk-pine-tint);
+  }
+
+  .sheetScrim {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    background: rgb(27 51 39 / 0.45);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity var(--hk-dur) var(--hk-ease);
+  }
+
+  .sheet {
+    display: flex;
+    flex-direction: column;
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 61;
+    max-height: 86vh;
+    max-height: 86dvh;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 0 var(--hk-s3) max(var(--hk-s4), env(safe-area-inset-bottom, 0px));
+    background: var(--hk-surface);
+    border-radius: var(--hk-r-xl) var(--hk-r-xl) 0 0;
+    box-shadow: var(--hk-shadow-stage);
+    /* It rises from the dock and goes back the way it came. `visibility`
+       waits for the slide out so the closed sheet leaves the tab order
+       (the MobileDrawer recipe). */
+    transform: translateY(100%);
+    visibility: hidden;
+    transition:
+      transform 0.38s cubic-bezier(0.2, 0.8, 0.2, 1),
+      visibility 0s linear 0.38s;
+  }
+
+  .sheetScrim.sheetOpen {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  .sheet.sheetOpen {
+    transform: none;
+    visibility: visible;
+    transition:
+      transform 0.38s cubic-bezier(0.2, 0.8, 0.2, 1),
+      visibility 0s;
+  }
+
+  .sheetHeader {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--hk-s3);
+    margin-inline: calc(var(--hk-s3) * -1);
+    padding: var(--hk-s4) var(--hk-s4) var(--hk-s3);
+    background: var(--hk-surface);
+    border-bottom: 1px solid var(--hk-divider);
+  }
+
+  .sheetHeading {
+    min-width: 0;
+  }
+
+  .sheetTitle {
+    font: var(--hk-h3);
+    color: var(--hk-ink);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .sheetSub {
+    margin-top: 2px;
+    font-size: 13px;
+    color: var(--hk-muted-2);
+  }
+
+  .sheetClose {
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    border: 1px solid var(--hk-border-2);
+    border-radius: var(--hk-r-md);
+    background: var(--hk-surface);
+    color: var(--hk-ink-2);
+    cursor: pointer;
+  }
+
+  .sheetNav {
+    display: flex;
+    flex-direction: column;
+    padding-top: var(--hk-s3);
+  }
+
+  .sheetNav .navItem {
+    font-size: 15px;
+  }
+
+  .sheetActions {
+    display: flex;
+    flex-direction: column;
+    margin-top: var(--hk-s3);
+    padding-top: var(--hk-s2);
+    border-top: 1px solid var(--hk-divider);
+  }
+
+  .sheetAction {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 48px;
+    padding: 0 12px;
+    border: 0;
+    border-radius: var(--hk-r-md);
+    background: none;
+    font-family: inherit;
+    font-size: 15px;
+    font-weight: 500;
+    color: var(--hk-ink-2);
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .sheetAction svg {
+    color: var(--hk-pine);
+  }
+
+  .navItem:active,
+  .sheetAction:active {
+    background: var(--hk-surface-3);
+  }
+}
+
+@media (max-width: 780px) and (prefers-reduced-transparency: reduce) {
+  .dock {
+    background: var(--hk-surface);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
   }
 }
 

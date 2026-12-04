@@ -8,6 +8,7 @@ import { Card } from "@/components/ui/Card";
 import { Chip } from "@/components/ui/Chip";
 import { getOrderHistory, type OrderHistoryEntry } from "@/lib/api";
 import { formatCurrency, formatDate } from "@/lib/format";
+import { AccountBackLink } from "./AccountBackLink";
 import styles from "./OrdersListClient.module.css";
 
 type Filter = "all" | "order" | "laundry";
@@ -80,7 +81,7 @@ export function OrdersListClient() {
   return (
     <div className={styles.wrap}>
       <div className={styles.header}>
-        <span className={styles.eyebrow}>Account</span>
+        <AccountBackLink />
         <h1 className={styles.title}>Orders</h1>
         <p className={styles.subtitle}>
           {hasLaundry

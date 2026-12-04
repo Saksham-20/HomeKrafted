@@ -10,6 +10,7 @@ import { getLoyaltyAccount, getReferralCode, getReferrals } from "@/lib/api";
 import { formatCurrency, formatDate } from "@/lib/format";
 import type { LoyaltyAccount, Referral } from "@/lib/types";
 import type { HowItWorksStep, LoyaltyTierInfo } from "@/lib/data";
+import { AccountBackLink } from "./AccountBackLink";
 import styles from "./ReferralsClient.module.css";
 
 export interface ReferralsClientProps {
@@ -160,7 +161,7 @@ export function ReferralsClient({ tiers, howItWorks, rewardAmount }: ReferralsCl
   return (
     <div className={styles.wrap}>
       <div className={styles.header}>
-        <span className={styles.eyebrow}>Account</span>
+        <AccountBackLink />
         <h1 className={styles.title}>Referrals &amp; loyalty</h1>
         <p className={styles.subtitle}>
           Invite friends, earn wallet credit, and climb the loyalty tiers.

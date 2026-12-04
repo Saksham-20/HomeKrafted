@@ -16,6 +16,7 @@ import {
   apiErrorMessage,
 } from "@/lib/api";
 import type { Address } from "@/lib/types";
+import { AccountBackLink } from "./AccountBackLink";
 import styles from "./AddressBookClient.module.css";
 
 const EMPTY_FORM: AddressInput = {
@@ -210,7 +211,7 @@ export function AddressBookClient() {
   return (
     <div className={styles.wrap}>
       <div className={styles.header}>
-        <span className={styles.eyebrow}>Account</span>
+        <AccountBackLink />
         <h1 className={styles.title}>Address book</h1>
         <p className={styles.subtitle}>Manage where your orders ship to.</p>
       </div>

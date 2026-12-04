@@ -1,5 +1,42 @@
 # Changelog
 
+## 2026-12-04 — Mobile web: HomeKrafter portal dock, /sell on a phone, header and drawer
+
+Audited at 390px (impeccable adapt + apple-design), then fixed:
+
+- **HomeKrafter portal:** a bottom dock on phones (Today · Orders ·
+  Products · Earnings · More) replaces the ten-item strip, which showed
+  about two items and hid "Switch to shopping" below 560px. **More** is a
+  bottom sheet (focus-trapped, Escape/scrim close, closes on navigation)
+  with the remaining pages, Switch to shopping and Sign out. The dock is
+  translucent, clears the home indicator, hides while typing; `SaveBar`
+  rides above it via `--hk-dock-height`. Dashboard numbers are two-up;
+  "+ Add an item" and the availability toggles are 44px targets.
+- **/sell:** a "Start your application" jump button on phones; benefits
+  as a swipe rail and steps as numbered rows (the form starts ~300px
+  sooner); mono caps labels → Hanken sentence case per `DESIGN.md`; the
+  two disclosure buttons and the specialty chips are 44px on touch; name,
+  email, mobile and business name carry `autocomplete`.
+- **Header:** inner pages below 1190px show the search field as its own
+  row (it was only inside the drawer); search keyboards say "Search";
+  icon controls are 44px on touch with press feedback.
+- **Drawer:** Account · Wishlist · Wallet tiles sit under the search
+  instead of after 17 rows; hover tints only where there is hover;
+  `overscroll-behavior: contain`; safe-area padding; the "More ways to
+  order" heading is Hanken, not mono caps.
+- **Account section:** no strip on phones — the overview lists every
+  section the tiles don't ("More in your account") and each page opens
+  with a shared "‹ Account" back link (`AccountBackLink`), replacing the
+  mono "ACCOUNT" eyebrow; Profile's Sign out lost its grey UA box.
+- **Home page on phones:** the sticky bar tucks on scroll down and returns
+  on scroll up (it was ~96px of every screen); the winter trio is a swipe
+  rail and the achievements stay two-up (`/about` too) — 1,150px shorter;
+  touch hit areas on the product-card heart and "+", Pause snow and the
+  delivery line, with no visual change.
+- `e2e/tests/portal-nav.spec.ts`: the seller case asserts the dock, the
+  account case the section list and the way back.
+
+
 ## 2026-12-02 — Home page: festive colour, photographed banners, a new Occasions band
 
 The client's brief: less whitespace, more colour, a festive feel, beautiful

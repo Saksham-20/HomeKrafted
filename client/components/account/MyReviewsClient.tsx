@@ -8,6 +8,7 @@ import { ReviewCard } from "@/components/review/ReviewCard";
 import { ReviewForm } from "@/components/review/ReviewForm";
 import { getMyReviews, getPendingReviews, type PendingReview } from "@/lib/api";
 import type { Review } from "@/lib/types";
+import { AccountBackLink } from "./AccountBackLink";
 import styles from "./MyReviewsClient.module.css";
 
 /**
@@ -68,7 +69,7 @@ export function MyReviewsClient() {
   return (
     <div className={styles.wrap}>
       <div className={styles.header}>
-        <span className={styles.eyebrow}>Account</span>
+        <AccountBackLink />
         <h1 className={styles.title}>Reviews</h1>
         <p className={styles.subtitle}>
           Rate what you&apos;ve received, and see everything you&apos;ve written.

@@ -13,6 +13,7 @@ import { SOLD_OUT_COPY, addToCartErrorMessage } from "@/lib/cart/add-error";
 import { purchasableSku } from "@/lib/cart/purchasable-sku";
 import { formatCurrency } from "@/lib/format";
 import type { Product } from "@/lib/types";
+import { AccountBackLink } from "./AccountBackLink";
 import styles from "./WishlistPageClient.module.css";
 
 export interface WishlistPageClientProps {
@@ -104,7 +105,7 @@ export function WishlistPageClient({ products, vendorNameById }: WishlistPageCli
   return (
     <div className={styles.wrap}>
       <div className={styles.header}>
-        <span className={styles.eyebrow}>Account</span>
+        <AccountBackLink />
         <h1 className={styles.title}>Wishlist</h1>
         <p className={styles.subtitle}>
           {items.length} saved item{items.length === 1 ? "" : "s"}

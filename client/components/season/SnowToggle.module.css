@@ -1,4 +1,6 @@
 .toggle {
+  /* Anchors the touch hit area below. */
+  position: relative;
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -60,5 +62,14 @@
 @media (prefers-reduced-motion: reduce) {
   .toggle {
     display: none;
+  }
+}
+
+/* 32px as drawn; 44px under a thumb, without moving anything. */
+@media (pointer: coarse) {
+  .toggle::after {
+    content: "";
+    position: absolute;
+    inset: -6px -2px;
   }
 }

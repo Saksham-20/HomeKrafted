@@ -7,6 +7,7 @@ import { MakerPortrait } from "@/components/vendor/MakerPortrait";
 import { apiErrorMessage, getFollowedVendors, unfollowVendor } from "@/lib/api";
 import type { Vendor } from "@/lib/types";
 import { kitchenLoading } from "@/lib/kitchen-copy";
+import { AccountBackLink } from "./AccountBackLink";
 import styles from "./FollowingClient.module.css";
 
 /**
@@ -58,7 +59,7 @@ export function FollowingClient() {
   return (
     <div className={styles.wrap}>
       <div className={styles.header}>
-        <span className={styles.eyebrow}>Account</span>
+        <AccountBackLink />
         <h1 className={styles.title}>Following</h1>
         <p className={styles.subtitle}>
           {vendors === undefined

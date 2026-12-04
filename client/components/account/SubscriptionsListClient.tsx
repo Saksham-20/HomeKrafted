@@ -16,6 +16,7 @@ import {
 } from "@/lib/api";
 import { formatCurrency, formatDate } from "@/lib/format";
 import type { MealDeliveryStatus, MealSubscription } from "@/lib/types";
+import { AccountBackLink } from "./AccountBackLink";
 import styles from "./SubscriptionsListClient.module.css";
 
 const DAY_LABELS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -196,6 +197,7 @@ export function SubscriptionsListClient() {
     return (
       <div className={styles.wrap}>
         <header className={styles.header}>
+          <AccountBackLink />
           <h1 className={styles.title}>Meal plans</h1>
         </header>
         <div className={styles.empty} role="alert">
@@ -223,6 +225,7 @@ export function SubscriptionsListClient() {
   return (
     <div className={styles.wrap}>
       <header className={styles.header}>
+        <AccountBackLink />
         <h1 className={styles.title}>Meal plans</h1>
         <p className={styles.subtitle}>
           Your prepaid meal cycles. Skip a day and the meal is owed back to you — the plan just

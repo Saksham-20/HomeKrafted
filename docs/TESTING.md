@@ -215,9 +215,20 @@ exactly this.) Open **Account → Orders**:
 The portal nav is four groups now — **Overview** (Today, Sales & trends,
 Orders), **What you sell** (Products, Snacks menu, Meal plans), **Your
 shop** (Shop page, About you, Reviews) and **Money** (Earnings
-& payouts). The URLs did not change, so old bookmarks still work; check
-the strip is still scrollable on a phone and that the group dividers
-read as dividers, not as items.
+& payouts). The URLs did not change, so old bookmarks still work.
+
+**On a phone (2026-12-04)** the sidebar is replaced by a bar along the
+bottom: **Today · Orders · Products · Earnings · More**. Check:
+- the tab for the page you are on is lit; on a page the bar lacks (About
+  you, Reviews, Shop page…) **More** is lit instead;
+- **More** opens a sheet from the bottom with the other pages, **Switch to
+  shopping** and **Sign out** — all visible without scrolling. Tapping
+  outside it, the ✕, or Escape closes it;
+- the bar disappears while you type in a box (so it never sits on the
+  keyboard) and comes back after;
+- on About you or a product form, the Save bar sits above the bottom bar,
+  not behind it;
+- the dashboard's four numbers show two to a row.
 
 ### Renaming a kitchen
 
@@ -718,6 +729,12 @@ Sign in as **Ananya**.
   refuse cleanly, not crash
 
 ### 4. Shopper — account
+- **On a phone (2026-12-04)** there is no row of tabs across the top any
+  more. **Account** (overview) shows the four tiles and, under them, **More
+  in your account** — Meal plans, Reviews, Following, Referrals,
+  Notifications. Every account page starts with **‹ Account**, which goes
+  back to that list. The menu drawer's **Account** tile opens the overview.
+  Check **Sign out** on Profile is plain red text, not a grey box
 - Profile — edit name, phone
 - Addresses — add, edit, set default, delete
 - Notifications
@@ -954,6 +971,15 @@ can see another HomeKrafter's orders, listings, or payouts, **stop and
 report it immediately** — that's the most serious kind of bug on this list.
 
 ### 7b. Becoming a HomeKrafter
+- **The home page on a phone (2026-12-04):** the top bar slides away while
+  you scroll down and comes back as soon as you scroll up; the three
+  winter banners (Secret Santa, the team, hampers) are a sideways swipe;
+  the achievement cards are two to a row. The heart and **+** on product
+  cards, **Pause snow** and **Delivering to…** should be easy to hit with
+  a thumb
+- **On a phone (2026-12-04):** a **Start your application** button under
+  the heading jumps to the form; the four benefits are a sideways swipe;
+  name, email and mobile offer your phone's autofill
 - Open **/sell** and fill in the application. It asks which **area** your
   kitchen is in and **what you'll offer**. Delivery distance is now
   **optional** — behind "Set a delivery distance"

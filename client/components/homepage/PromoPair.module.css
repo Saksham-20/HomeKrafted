@@ -228,6 +228,28 @@
 
   .trio .card {
     grid-template-columns: 1fr;
+    scroll-snap-align: start;
+  }
+
+  /* The trio swipes on a phone (2026-12-04): stacked, three banners were
+     ~1,100px of one chapter; side by side the next one's edge shows. The
+     section is the container, so its own padding is the rail's inset. */
+  .trio {
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    grid-auto-columns: 84%;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x mandatory;
+    scroll-padding-inline: var(--hp-gutter, var(--hk-s5));
+    /* Room for the cards' shadow, which the scroller would clip. */
+    padding-block: 4px 18px;
+    margin-block: -4px -18px;
+    scrollbar-width: none;
+  }
+
+  .trio::-webkit-scrollbar {
+    display: none;
   }
 }
 

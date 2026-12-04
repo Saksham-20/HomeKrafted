@@ -27,6 +27,11 @@
 }
 
 .addLink {
+  display: inline-flex;
+  align-items: center;
+  /* A 22px line of text was the whole target; this is the thumb's 44. */
+  min-height: 44px;
+  margin-block: -11px;
   font-size: 0.875rem;
   font-weight: 500;
   color: var(--hk-pine);
@@ -128,6 +133,8 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
+  /* The label is the target, so it gets the thumb's height. */
+  min-height: 44px;
   cursor: pointer;
   user-select: none;
 }

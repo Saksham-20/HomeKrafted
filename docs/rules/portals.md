@@ -65,6 +65,20 @@ critical: a tablist may only contain tabs), and forty-one places said
   went, Save is `isDirty`-enabled and the baseline reset from the response.
 - **Nav `aria-label`s stay `"HomeKrafter"` and `"Admin"`** —
   `e2e/tests/portal-nav.spec.ts` finds the strips by them.
+- **The HomeKrafter portal has a bottom dock on phones (≤780px,
+  2026-12-04), not the strip.** `SellerShell`'s `DOCK` (Today, Orders,
+  Products, Earnings) plus **More**, a bottom sheet with every other page
+  and the topbar's Switch to shopping / Sign out. The shell publishes
+  `--hk-dock-height`; anything sticky to the bottom of a seller screen
+  offsets by it (`SaveBar` does), and the dock hides — and the variable
+  drops to 0 — while a text field has focus. A fifth dock tab does not
+  fit 360px; promote a page by swapping one out. Admin keeps the strip.
+- **The account section has no strip on phones either (2026-12-04).** The
+  overview (`AccountOverviewClient`) lists every section its tiles do not
+  (`LISTED_SECTIONS`, from `ACCOUNT_NAV_ITEMS`), and every account page
+  opens with `AccountBackLink` ("‹ Account"), which replaced the mono
+  "ACCOUNT" eyebrow. A new account page adds its nav item and the back
+  link; the phone list picks it up by itself.
 - **User-facing labels changed with it:** Listings → **Products**, Menu →
   **Snacks menu**, Profile → **About you** (was "About your kitchen" until 2026-09-15 — the screen is for every maker), Storefront → **Shop
   page**, Payouts → **Earnings & payouts**. Routes and code names are

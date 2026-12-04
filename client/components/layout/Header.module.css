@@ -70,6 +70,22 @@
   box-shadow: 0 8px 22px -16px rgb(74 52 24 / 0.4);
 }
 
+/* Phones: tucked while scrolling down (HeaderClient), back on the way up
+   or as soon as anything in it has focus. Same path out and in. */
+@media (max-width: 900px) {
+  .landing {
+    transition:
+      transform 0.32s cubic-bezier(0.2, 0.8, 0.2, 1),
+      border-color 0.3s ease,
+      box-shadow 0.3s ease;
+  }
+
+  .landing[data-tucked="true"]:not(:focus-within) {
+    transform: translateY(-100%);
+    box-shadow: none;
+  }
+}
+
 @media (prefers-reduced-transparency: reduce) {
   .landing {
     background: #f8f1e6;
@@ -735,6 +751,44 @@
 
   .row {
     gap: var(--hk-s4);
+  }
+}
+
+/* The search row under the main row, ≤1190px only (see HeaderClient). */
+.mobileSearch {
+  display: none;
+}
+
+@media (max-width: 1190px) {
+  .mobileSearch {
+    display: block;
+    padding-bottom: 10px;
+  }
+
+  .mobileSearchPill {
+    width: 100%;
+    min-height: 44px;
+  }
+}
+
+/* Thumb-sized header controls on touch screens. 38px suits a mouse and
+   the desktop row's rhythm; a thumb needs 44. */
+@media (max-width: 1190px) and (pointer: coarse) {
+  .utilityIcon {
+    width: 44px;
+    height: 44px;
+  }
+
+  .walletChip {
+    min-height: 44px;
+    min-width: 44px;
+    justify-content: center;
+  }
+
+  .utilityIcon:active,
+  .walletChip:active,
+  .hamburger:active {
+    transform: scale(0.94);
   }
 }
 
