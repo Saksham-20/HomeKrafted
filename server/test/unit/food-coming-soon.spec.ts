@@ -16,7 +16,7 @@ function cartServiceWith(kind: 'food' | 'craft', foodOrdersOpen: boolean) {
   // always come back empty (no conflict).
   const tx = {
     $queryRaw: jest.fn().mockResolvedValue(undefined),
-    cartItem: { findFirst: jest.fn().mockResolvedValue(null), create: created },
+    cartItem: { findFirst: jest.fn().mockResolvedValue(null), findMany: jest.fn().mockResolvedValue([]), create: created },
   };
   const prisma = {
     cart: { findUnique: jest.fn().mockResolvedValue({ id: 'c1', userId: 'u1' }), update: jest.fn() },
@@ -27,6 +27,7 @@ function cartServiceWith(kind: 'food' | 'craft', foodOrdersOpen: boolean) {
         vendorId: 'v1',
         moderationStatus: 'active',
         weightOptions: [{ sku: 's1', stock: 10 }],
+        vendor: { name: 'Maker', onBreakUntil: null },
       }),
     },
     $transaction: jest.fn().mockImplementation((fn: (t: unknown) => unknown) => fn(tx)),

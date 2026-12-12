@@ -63,6 +63,7 @@ jest.mock("@/query/account", () => ({
     fetchNextPage: jest.fn(),
     refetch: mockRefetchLedger,
   }),
+  usePublicSettings: () => ({ data: { giftWrapFee: 40 } }),
   usePaymentsConfig: () => ({ data: { cardPaymentsEnabled: mockState.cardsEnabled } }),
 }));
 

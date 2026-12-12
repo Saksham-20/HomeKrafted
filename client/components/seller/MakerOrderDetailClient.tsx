@@ -146,6 +146,13 @@ export function MakerOrderDetailClient({ orderId }: MakerOrderDetailClientProps)
                     Qty {item.quantity}
                     {item.giftWrap ? " · gift wrapped" : ""}
                   </div>
+                  {/* G4: hand work, so it sits on the line it belongs to, word for word. */}
+                  {item.personalisation && (
+                    <div className={styles.giftMessage}>
+                      <span className={styles.giftMessageLabel}>Personalise — put this on it</span>
+                      <p className={styles.giftMessageText}>“{item.personalisation}”</p>
+                    </div>
+                  )}
                 </div>
                 <span className={styles.itemPrice}>{formatCurrency(item.price * item.quantity)}</span>
               </div>

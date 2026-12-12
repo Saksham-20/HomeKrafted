@@ -113,7 +113,7 @@ import { CompletePayment } from "@/orders/CompletePayment";
 import { confirmPayment } from "@/payments/confirm-payment";
 import { PaymentsUnavailableError, openRazorpay } from "@/payments/razorpay";
 import { reportError } from "@/platform/reporter";
-import { useAddresses, usePaymentsConfig, useWalletBalance } from "@/query/account";
+import { useAddresses, usePaymentsConfig, usePublicSettings, useWalletBalance } from "@/query/account";
 import { useRefreshAfterPayment } from "@/query/orders";
 import { colors, space } from "@/theme";
 import { useDockPadding } from "@/components/dock";
@@ -130,6 +130,7 @@ export default function CheckoutScreen() {
   const addresses = useAddresses(Boolean(user));
   const wallet = useWalletBalance(Boolean(user));
   const payments = usePaymentsConfig();
+  const settings = usePublicSettings();
   // What an order we just created does to the Orders tab. Its list is cached
   // for 15s and nothing else here invalidates it: a buyer who has already
   // opened that tab, then checks out and goes back to it, would otherwise see
@@ -288,7 +289,14 @@ export default function CheckoutScreen() {
   // A campus order is free to deliver whatever the cart's rule says — the
   // server charges 0 for it (`server/src/common/delivery/isb-campus.ts`).
   const shippingFee = isCampus ? 0 : cart.shippingFee;
-  const total = cart.total - cart.shippingFee + shippingFee;
+  // Gift wrap (2026-12-13): ₹ per item, the maker's money, priced by the
+  // server into each line it wraps; a line already wrapped in the basket is
+  // in `cart.total` already. 0 or unread = not offered here.
+  const giftWrapFee = settings.data?.giftWrapFee ?? 0;
+  const wrapCharge = giftWrap
+    ? giftWrapFee * cart.items.filter((item) => !item.giftWrap).reduce((sum, item) => sum + item.quantity, 0)
+    : 0;
+  const total = cart.total - cart.shippingFee + shippingFee + wrapCharge;
   const balance = wallet.data?.balance ?? 0;
   const walletSufficient = balance >= total;
   // `false` only once the server has actually said so — still loading must
@@ -486,7 +494,7 @@ export default function CheckoutScreen() {
         idempotencyKey,
         deliveryMode: isCampus ? "isb-campus" : undefined,
         campusPhone: isCampus ? campusPhone.trim() || undefined : undefined,
-        giftWrap: giftWrap || undefined,
+        giftWrap: (giftWrap && giftWrapFee > 0) || undefined,
       });
 
       let outcome: { order: Order; confirmed: boolean };
@@ -897,12 +905,14 @@ export default function CheckoutScreen() {
               />
             </>
           ) : null}
-          <Checkbox
-            label="Gift wrap this order"
-            hint="Every item in the parcel is wrapped."
-            value={giftWrap}
-            onChange={setGiftWrap}
-          />
+          {giftWrapFee > 0 ? (
+            <Checkbox
+              label="Gift wrap this order"
+              hint={`Every item is wrapped — ${formatCurrency(giftWrapFee)} per item.`}
+              value={giftWrap}
+              onChange={setGiftWrap}
+            />
+          ) : null}
           <Checkbox
             label="Include a handwritten message card"
             hint="The maker writes it out by hand."
@@ -964,6 +974,7 @@ export default function CheckoutScreen() {
           label="Delivery"
           value={shippingFee === 0 ? "Free" : formatCurrency(shippingFee)}
         />
+        {wrapCharge > 0 ? <SummaryLine label="Gift wrap" value={formatCurrency(wrapCharge)} /> : null}
         {/* No "Free over ₹X" hint — see the cart screen: the threshold is a
             server setting the app has no read of. */}
         <SummaryLine label="Total" value={formatCurrency(total)} strong />

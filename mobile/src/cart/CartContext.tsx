@@ -88,7 +88,8 @@ export interface CartValue {
   /** The last read failed. Distinct from "the cart is empty" — see `Notice`, never the empty state. */
   loadFailed: boolean;
   /** Resolves when the server has the line; **rejects when it refuses**. */
-  addItem: (productId: ID, sku: string, quantity?: number) => Promise<void>;
+  /** `personalisation` (G4): the words for a personalisable listing — its own line. */
+  addItem: (productId: ID, sku: string, quantity?: number, personalisation?: string) => Promise<void>;
   updateQty: (itemId: ID, quantity: number) => Promise<void>;
   removeItem: (itemId: ID) => Promise<void>;
   assignAddress: (itemId: ID, addressId: ID | undefined) => Promise<void>;
@@ -168,8 +169,8 @@ export function CartProvider({ children }: { children: ReactNode }) {
       cashbackEstimate: cart.cashbackEstimate,
       ready,
       loadFailed,
-      addItem: (productId, sku, quantity = 1) =>
-        run(() => addCartItem(productId, sku, quantity)),
+      addItem: (productId, sku, quantity = 1, personalisation) =>
+        run(() => addCartItem(productId, sku, quantity, personalisation)),
       updateQty: (itemId, quantity) => run(() => updateCartItemQty(itemId, quantity)),
       removeItem: (itemId) => run(() => removeCartItem(itemId)),
       assignAddress: (itemId, addressId) => run(() => assignCartItemAddress(itemId, addressId)),

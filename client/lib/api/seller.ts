@@ -847,6 +847,22 @@ export async function setSellerDiscount(
   return http.put<Vendor>("/seller/discount", input);
 }
 
+/**
+ * `PUT /seller/break` (2026-12-13) — "taking a break". `backOn` is the
+ * `YYYY-MM-DD` the shop opens again (exclusive, from midnight IST); omit it
+ * to end the break now.
+ */
+export async function setSellerBreak(vendorId: string, backOn?: string): Promise<Vendor | undefined> {
+  const until = backOn ? `${backOn}T00:00:00+05:30` : undefined;
+  if (isMockMode()) {
+    const vendor = getVendorByIdData(vendorId);
+    if (!vendor) return undefined;
+    vendor.backOn = until ? new Date(until).toISOString() : undefined;
+    return vendor;
+  }
+  return http.put<Vendor>("/seller/break", until ? { until } : {});
+}
+
 export async function updateSellerStorefront(
   vendorId: string,
   input: SellerStorefrontInput,

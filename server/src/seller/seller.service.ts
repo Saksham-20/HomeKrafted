@@ -17,6 +17,9 @@ import { countedOrderWhere, revenueOrderSql } from '../common/orders/order-money
 import { mapVendor } from '../catalog/mappers/vendor.mapper';
 import { UpdateStorefrontDto } from './dto/update-storefront.dto';
 import { SetDiscountDto } from './dto/set-discount.dto';
+import { SetBreakDto } from './dto/set-break.dto';
+
+const MAX_BREAK_DAYS = 90;
 import { MIN_VENDOR_DISCOUNT_PCT } from '../catalog/vendor-discount';
 import { SellerListingsService } from './listings.service';
 import { SellerPayoutsService } from './payouts.service';
@@ -239,6 +242,31 @@ export class SellerService {
       },
     });
 
+    return mapVendor(updated, undefined, { preciseLocation: true });
+  }
+
+  /**
+   * Start, move or end a break (`common/shop-break.ts`). Open orders are not
+   * touched — they were placed before it, and are still the maker's to send.
+   * Capped at 90 days: past that it is not a break, it is closing the shop,
+   * which is an admin's conversation.
+   */
+  async setBreak(vendorId: string, dto: SetBreakDto) {
+    const vendor = await this.prisma.vendor.findUnique({ where: { id: vendorId } });
+    if (!vendor) throw new NotFoundException('Vendor not found');
+
+    const until = dto.until ? new Date(dto.until) : null;
+    if (until) {
+      const now = Date.now();
+      if (until.getTime() <= now) {
+        throw new BadRequestException('Pick the day you are back — it has to be in the future.');
+      }
+      if (until.getTime() > now + MAX_BREAK_DAYS * 24 * 60 * 60 * 1000) {
+        throw new BadRequestException(`A break can be up to ${MAX_BREAK_DAYS} days. For longer, talk to us.`);
+      }
+    }
+
+    const updated = await this.prisma.vendor.update({ where: { id: vendorId }, data: { onBreakUntil: until } });
     return mapVendor(updated, undefined, { preciseLocation: true });
   }
 

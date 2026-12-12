@@ -10,6 +10,12 @@ export interface PublicSettings extends DeliveryRule {
    * not offered** — the default, and what an older server's silence means.
    */
   expressDeliveryFee: number;
+  /**
+   * Gift wrap, ₹ per item (2026-12-13), the maker's money. **0 = not
+   * offered.** An older server says nothing; that reads as 0, so no page
+   * promises wrap the server would not charge for.
+   */
+  giftWrapFee: number;
 }
 
 /** Mock mode offers express so it can be tried; the server default is off. */
@@ -26,6 +32,7 @@ export async function getPublicSettings(): Promise<PublicSettings> {
       foodOrdersOpen: mockFoodOrdersOpen(process.env.NEXT_PUBLIC_FOOD_ORDERS_OPEN),
       ...DEFAULT_DELIVERY_RULE,
       expressDeliveryFee: MOCK_EXPRESS_FEE,
+      giftWrapFee: 40,
     };
   }
   const settings = await http.get<Partial<PublicSettings>>("/settings/public", { auth: false });
@@ -38,5 +45,6 @@ export async function getPublicSettings(): Promise<PublicSettings> {
         ? settings.freeDeliveryThreshold
         : DEFAULT_DELIVERY_RULE.freeDeliveryThreshold,
     expressDeliveryFee: typeof settings.expressDeliveryFee === "number" ? settings.expressDeliveryFee : 0,
+    giftWrapFee: typeof settings.giftWrapFee === "number" ? settings.giftWrapFee : 0,
   };
 }

@@ -6,6 +6,7 @@ import { RequireAdminScope } from '../common/decorators/admin-scope.decorator';
 import { RequestUser } from '../common/types/jwt-payload.type';
 import { PublicUser } from '../auth/auth.service';
 import { UsersService } from './users.service';
+import { AccountDeletionService } from './account-deletion.service';
 import { UpdateProfileDto } from './dto/update-profile.dto';
 import { CreateAddressDto } from './dto/create-address.dto';
 import { UpdateAddressDto } from './dto/update-address.dto';
@@ -26,7 +27,10 @@ import { UpdateAddressDto } from './dto/update-address.dto';
  */
 @Controller('users')
 export class UsersController {
-  constructor(private readonly usersService: UsersService) {}
+  constructor(
+    private readonly usersService: UsersService,
+    private readonly accountDeletion: AccountDeletionService,
+  ) {}
 
   @Get('me')
   getMe(@CurrentUser() user: RequestUser): Promise<PublicUser> {
@@ -36,6 +40,17 @@ export class UsersController {
   @Patch('me')
   updateMe(@CurrentUser() user: RequestUser, @Body() dto: UpdateProfileDto): Promise<PublicUser> {
     return this.usersService.updateProfile(user.userId, dto);
+  }
+
+  /**
+   * The shopper deletes their own account (2026-12-13). `204` once done;
+   * `409 ACCOUNT_DELETION_BLOCKED` with a sentence while an order, a meal
+   * plan or wallet money is outstanding. See `AccountDeletionService`.
+   */
+  @Delete('me')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  async deleteMe(@CurrentUser() user: RequestUser): Promise<void> {
+    await this.accountDeletion.deleteOwnAccount(user.userId);
   }
 
   @Get('me/addresses')

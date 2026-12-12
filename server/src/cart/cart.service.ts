@@ -14,6 +14,7 @@ import { AddHamperItemDto } from './dto/add-hamper-item.dto';
 import { assertSameMaker, otherMakerConflict } from './one-maker-cart';
 import { AdminSettingsService } from '../admin/settings.service';
 import { foodComingSoon } from '../common/food-orders';
+import { isOnBreak, shopOnBreak } from '../common/shop-break';
 
 /**
  * Owner-scoped (auth): `Cart` is 1:1 per user (`userId @unique`), so
@@ -46,7 +47,7 @@ export class CartService {
       this.settings.get(),
       this.settings.getCommissionRate(),
     ]);
-    const lines = await resolveCartLines(this.prisma, rawItems, rate);
+    const lines = await resolveCartLines(this.prisma, rawItems, rate, { giftWrapFee: settings.giftWrapFee });
 
     const subtotal = lines.reduce((sum, l) => sum + l.lineTotal, 0);
     const shippingFee = computeShipping(subtotal, settings);
@@ -68,7 +69,7 @@ export class CartService {
     const cart = await this.getOrCreateCart(userId);
     const product = await this.prisma.product.findUnique({
       where: { id: dto.productId },
-      include: { weightOptions: true },
+      include: { weightOptions: true, vendor: { select: { name: true, onBreakUntil: true } } },
     });
     if (!product) throw new NotFoundException('Product not found');
     // M22. This check did not exist before — `addItem` resolved a product
@@ -85,8 +86,24 @@ export class CartService {
     if (product.kind === 'food' && !(await this.settings.get()).foodOrdersOpen) {
       throw foodComingSoon();
     }
+    if (isOnBreak(product.vendor, new Date())) {
+      throw shopOnBreak(product.vendor.name, product.vendor.onBreakUntil!);
+    }
     const weight = product.weightOptions.find((w) => w.sku === dto.sku);
     if (!weight) throw new NotFoundException('Weight option not found for this product');
+
+    // G4 — personalisation only where the maker takes it, within their limit.
+    // Blank is "none", so a personalisable listing can still be bought plain.
+    const personalisation = dto.personalisation?.trim() || null;
+    if (personalisation) {
+      if (!product.isPersonalisable) {
+        throw new BadRequestException("This product can't be personalised.");
+      }
+      const limit = product.personalisationMaxChars ?? 200;
+      if (personalisation.length > limit) {
+        throw new BadRequestException(`Keep the personalisation to ${limit} characters.`);
+      }
+    }
 
     const quantityToAdd = dto.quantity ?? 1;
 
@@ -108,20 +125,26 @@ export class CartService {
       await tx.$queryRaw`SELECT id FROM "Cart" WHERE id = ${cart.id} FOR UPDATE`;
       await assertSameMaker(tx, cart.id, product.vendorId);
 
-      const existing = await tx.cartItem.findFirst({
+      // One line per product, size and personalisation: "Asha" and "Meera"
+      // on the same mug are two things to make. Stock is shared across them.
+      const sameSku = await tx.cartItem.findMany({
         where: { cartId: cart.id, productId: dto.productId, sku: dto.sku },
       });
+      const existing = sameSku.find((line) => (line.personalisation ?? null) === personalisation);
+      const inBasket = sameSku.reduce((sum, line) => sum + line.quantity, 0);
 
-      const newQuantity = (existing?.quantity ?? 0) + quantityToAdd;
-      if (newQuantity > weight.stock) {
+      if (inBasket + quantityToAdd > weight.stock) {
         throw new BadRequestException(`Only ${weight.stock} in stock for ${dto.sku}`);
       }
 
       if (existing) {
-        await tx.cartItem.update({ where: { id: existing.id }, data: { quantity: newQuantity } });
+        await tx.cartItem.update({
+          where: { id: existing.id },
+          data: { quantity: existing.quantity + quantityToAdd },
+        });
       } else {
         await tx.cartItem.create({
-          data: { cartId: cart.id, productId: dto.productId, sku: dto.sku, quantity: quantityToAdd },
+          data: { cartId: cart.id, productId: dto.productId, sku: dto.sku, quantity: quantityToAdd, personalisation },
         });
       }
     });

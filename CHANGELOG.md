@@ -1,5 +1,36 @@
 # Changelog
 
+## 2026-12-13 (night) — Personalisation, ₹40 gift wrap, shop breaks, account deletion
+
+Owner's picks after the marketplace research. **Carries a production
+migration** (`20261213120000_personalisation_breaks_deletion`, additive,
+nullable) — backup and go-ahead in the turn it ships.
+
+- **Buyer personalisation (G4, Etsy's lead handmade feature).** Product page
+  (web + app) asks the maker's prompt with their limit and fee; the words ride
+  on `CartItem`/`OrderItem`, priced in `resolveCartLine` (fee after discount,
+  marked up — D11). Two names are two lines. Shown on the basket, checkout,
+  the buyer's order and the maker's order ("put this on it"). Return-to-cart
+  keeps the words.
+- **Gift wrap ₹40 per item, the maker's money.** `PlatformSettings.giftWrapFee`
+  (public; 0 = not offered). Added to each wrapped line's price and
+  `sellerAmount` — payouts pay it with no new code. Web and app checkouts show a
+  Gift wrap row and total; the product chip says "+₹40 each".
+- **Shop break (Etsy's vacation mode).** `PUT /seller/break`, a "Take a break"
+  section on Shop page, `409 SHOP_ON_BREAK` on add-to-cart and order, "Back on …"
+  on cards and the product page (web + app). Up to 90 days.
+- **Shopper account deletion** (App Store / Play). `DELETE /users/me`; web
+  Profile and app Profile. Refused with a sentence while an order is unfinished,
+  a meal plan runs, the wallet holds money, or for HomeKrafter/team accounts.
+  Scrubs the person, keeps orders/wallet/reviews; the guard refuses the account.
+- **Checks:** server tsc + unit 1,546 (new: line-extras, cart-personalisation-break,
+  account-deletion, shop-break); migration diffed against the schema on a scratch
+  DB — no difference. Client tsc, lint, lib jest 1,937, `next build`. App tsc,
+  lint, jest 729, iOS + Android export, bundle check. **Not run:** server e2e, a
+  browser pass of the new screens, a device.
+- **To do at deploy:** `seller-whats-new.ts` entries for personalisation and
+  breaks; the mock `createOrder` does not add the wrap fee.
+
 ## 2026-12-13 (latest) — From other marketplaces: a first-week checklist, signed gift cards
 
 Researched Etsy, Meesho, Amazon Karigar and iTokri for what smooths buying and

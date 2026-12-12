@@ -116,6 +116,13 @@ export interface PlatformSettings {
    */
   expressDeliveryFee: number;
   /**
+   * Gift wrap, ₹ per item (2026-12-13, owner: charge ₹40). Added to the
+   * line price and to `sellerAmount` — the maker wraps it, so it is their
+   * money, with no commission on it (`common/pricing/resolve-cart-line.ts`).
+   * **0 = gift wrap is not offered.**
+   */
+  giftWrapFee: number;
+  /**
    * The number the rider app's Help and SOS screens call for support (R4).
    * E.164; **blank = not set**, which hides the call button rather than
    * dialling a placeholder (`RiderSettingsService.getSupportPhone`).
@@ -149,7 +156,7 @@ export interface PlatformSettings {
  * until it is named here, which is the direction that fails safe when
  * someone adds one and forgets this file.
  */
-export const PUBLIC_SETTING_KEYS = ['foodOrdersOpen', 'deliveryFee', 'freeDeliveryThreshold', 'expressDeliveryFee'] as const satisfies readonly (keyof PlatformSettings)[];
+export const PUBLIC_SETTING_KEYS = ['foodOrdersOpen', 'deliveryFee', 'freeDeliveryThreshold', 'expressDeliveryFee', 'giftWrapFee'] as const satisfies readonly (keyof PlatformSettings)[];
 
 export type PublicPlatformSettings = Pick<
   PlatformSettings,
@@ -168,6 +175,7 @@ export const DEFAULT_SETTINGS: PlatformSettings = {
   deliveryFee: 0,
   freeDeliveryThreshold: 999,
   expressDeliveryFee: 0,
+  giftWrapFee: 40,
   'rider.supportPhone': '',
   'rider.emergencyPhone': '',
   'rider.companyUpiId': '',
@@ -271,6 +279,7 @@ export class AdminSettingsService {
       deliveryFee: numberOr(byKey.get('deliveryFee'), DEFAULT_SETTINGS.deliveryFee),
       freeDeliveryThreshold: numberOr(byKey.get('freeDeliveryThreshold'), DEFAULT_SETTINGS.freeDeliveryThreshold),
       expressDeliveryFee: numberOr(byKey.get('expressDeliveryFee'), DEFAULT_SETTINGS.expressDeliveryFee),
+      giftWrapFee: numberOr(byKey.get('giftWrapFee'), DEFAULT_SETTINGS.giftWrapFee),
       'rider.supportPhone': (byKey.get('rider.supportPhone') ?? '').trim(),
       'rider.emergencyPhone': (byKey.get('rider.emergencyPhone') ?? '').trim(),
       'rider.companyUpiId': (byKey.get('rider.companyUpiId') ?? '').trim(),
@@ -311,8 +320,8 @@ export class AdminSettingsService {
    * keeps holding when the next one is added.
    */
   async getPublic(): Promise<PublicPlatformSettings> {
-    const { foodOrdersOpen, deliveryFee, freeDeliveryThreshold, expressDeliveryFee } = await this.get();
-    return { foodOrdersOpen, deliveryFee, freeDeliveryThreshold, expressDeliveryFee };
+    const { foodOrdersOpen, deliveryFee, freeDeliveryThreshold, expressDeliveryFee, giftWrapFee } = await this.get();
+    return { foodOrdersOpen, deliveryFee, freeDeliveryThreshold, expressDeliveryFee, giftWrapFee };
   }
 
   async update(adminUserId: string, patch: Partial<PlatformSettings>): Promise<PlatformSettings> {
@@ -345,6 +354,11 @@ export class AdminSettingsService {
     if (patch.expressDeliveryFee !== undefined) {
       if (!Number.isFinite(patch.expressDeliveryFee) || patch.expressDeliveryFee < 0 || patch.expressDeliveryFee > 1000) {
         throw new BadRequestException('Express delivery fee must be between ₹0 and ₹1,000 (0 turns express off)');
+      }
+    }
+    if (patch.giftWrapFee !== undefined) {
+      if (!Number.isFinite(patch.giftWrapFee) || patch.giftWrapFee < 0 || patch.giftWrapFee > 1000) {
+        throw new BadRequestException('Gift wrap must be between ₹0 and ₹1,000 per item (0 turns it off)');
       }
     }
     if (patch.freeDeliveryThreshold !== undefined) {

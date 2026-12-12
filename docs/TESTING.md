@@ -1552,6 +1552,32 @@ could not face the form.
 > error, because no request was ever made. If you tested this before and
 > concluded the form was broken, it was.
 
+### Personalisation, gift wrap, shop breaks, deleting an account (2026-12-13)
+
+Needs migration `20261213120000` on the server.
+
+- **Personalisation.** As a HomeKrafter, tick "Can be personalised" on a gift
+  listing, write a prompt ("Name to engrave"), a limit and a fee. As a shopper,
+  that product page shows the prompt, a character count and "Adds ₹X per
+  item". Type a name, add to cart: the line says *Personalised: "Asha"* and
+  costs more by the fee (plus our commission on it). Add the same product with
+  another name — it is a second line. The maker's order screen shows the words
+  in a box, "put this on it". Leave the box blank — the product is bought plain
+  at its normal price.
+- **Gift wrap ₹40.** Product page chip reads "Gift wrap (+₹40 each)". At
+  checkout tick "Gift wrap this order (+₹40 per item)": a **Gift wrap** row
+  appears and the total rises by ₹40 × items. The placed order's total matches;
+  the HomeKrafter's earnings for it include the ₹40s. Set Gift wrap to 0 in
+  admin settings — the option disappears on both pages.
+- **Taking a break.** HomeKrafter → Shop page → **Take a break**, pick a day.
+  Their product cards say "Back on …", the product page says they are on a
+  break, and adding to cart is refused with a sentence. **I'm back — open my
+  shop** undoes it at once.
+- **Deleting an account** (shopper only; web Profile, app Account → Profile).
+  With an unfinished order or wallet money it refuses and says why. Otherwise
+  "Yes, delete my account" signs out; signing in with the old email fails;
+  the order history in admin shows "Deleted account".
+
 ### "Getting your shop ready" for new HomeKrafters (2026-12-13)
 
 - Sign in as a HomeKrafter with fewer than 3 products on sale. Under the greeting

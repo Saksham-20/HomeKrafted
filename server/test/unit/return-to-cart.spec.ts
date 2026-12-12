@@ -246,7 +246,7 @@ describe('OrdersService#returnToCart — the transaction', () => {
     const result = await service.returnToCart('u1', 'ord-1');
 
     expect(tx.cartItem.create).toHaveBeenCalledWith({
-      data: { cartId: 'c1', productId: 'p1', sku: 'sku-1', quantity: 2, giftWrap: true, addressId: 'addr-1' },
+      data: { cartId: 'c1', productId: 'p1', sku: 'sku-1', quantity: 2, personalisation: null, giftWrap: true, addressId: 'addr-1' },
     });
     expect(result).toEqual({
       orderId: 'ord-1',

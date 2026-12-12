@@ -24,7 +24,8 @@ export const PRODUCT_INCLUDE = {
    * the shape of a payload the M36 rounding rule exists to keep out of.
    * Two integers cannot leak an address.
    */
-  vendor: { select: { discountPct: true, discountEndsAt: true } },
+  // `onBreakUntil` (2026-12-13): a card says "Back on …" instead of selling.
+  vendor: { select: { discountPct: true, discountEndsAt: true, onBreakUntil: true } },
 } satisfies Prisma.ProductInclude;
 
 export type ProductWithRelations = Prisma.ProductGetPayload<{ include: typeof PRODUCT_INCLUDE }>;
@@ -162,6 +163,26 @@ export function mapProduct(product: ProductWithRelations, rate: CommissionRate) 
      */
     fulfilment: product.fulfilment ?? undefined,
     isPersonalisable: product.isPersonalisable,
+    /**
+     * G4 (2026-12-13): what the maker asks for, their limit, and the fee as
+     * the buyer pays it — marked up like the price, so the product page and
+     * the basket (`resolveCartLine`) agree. Sent only on a listing that
+     * takes it; the maker's own view (`mapProductForMaker`, `NO_MARKUP`)
+     * gets their unmarked fee through the same line.
+     */
+    ...(product.isPersonalisable
+      ? {
+          personalisationPrompt: product.personalisationPrompt ?? undefined,
+          personalisationMaxChars: product.personalisationMaxChars ?? undefined,
+          ...(product.personalisationFee !== null && Number(product.personalisationFee) > 0
+            ? { personalisationFee: markUp(Number(product.personalisationFee), rate).buyerPrice }
+            : {}),
+        }
+      : {}),
+    // The day the maker's shop is back (exclusive), only while it is ahead.
+    ...(product.vendor.onBreakUntil && product.vendor.onBreakUntil.getTime() > Date.now()
+      ? { vendorBackOn: product.vendor.onBreakUntil.toISOString() }
+      : {}),
     // Round-trips with the seller's edit form. Without it the "also list
     // this on my snacks menu" checkbox reads as unticked on a listing that
     // is already on the menu, and saving would quietly take it off.

@@ -29,6 +29,7 @@ export function CartLineRow({ info, onQtyChange, onRemove }: CartLineRowProps) {
       <div className={styles.body}>
         <span className={styles.name}>{info.name}</span>
         {info.weightLabel && <span className={styles.meta}>{info.weightLabel}</span>}
+        {info.personalisation && <span className={styles.meta}>{`Personalised: “${info.personalisation}”`}</span>}
         <span className={styles.unitPrice}>
           {formatCurrency(info.unitPrice)} each
           {/* M46 — what it was, and why it is less. Without the second

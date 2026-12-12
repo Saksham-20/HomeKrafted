@@ -1,0 +1,50 @@
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--hk-s3);
+}
+
+.title {
+  margin: 0;
+  font-family: var(--hk-font-display);
+  font-size: 18px;
+  color: var(--hk-ink);
+}
+
+.copy {
+  margin: 0;
+  font-size: 15px;
+  color: var(--hk-ink-2);
+}
+
+.link {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--hk-s2);
+  padding: 0;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--hk-terracotta-text);
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.confirm {
+  display: flex;
+  flex-direction: column;
+  gap: var(--hk-s3);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--hk-s3);
+}
+
+.error {
+  margin: 0;
+  font-size: 14px;
+  color: var(--hk-terracotta-text);
+}

@@ -108,6 +108,8 @@ export interface CartLineInfo {
   gstPct?: number;
   /** On a scheduled-delivery shelf (cakes, flowers, combos) — see `ServerCartLine.scheduledDelivery`. */
   scheduledDelivery?: boolean;
+  /** G4: what the buyer asked the maker to put on it. */
+  personalisation?: string;
 }
 
 export interface CartContextValue {
@@ -139,7 +141,8 @@ export interface CartContextValue {
    * rejection (`lib/cart/add-error.ts`) and must not flip to "added"
    * before it resolves. Mock mode resolves synchronously.
    */
-  addItem: (productId: ID, sku: string, quantity?: number) => Promise<void>;
+  /** `personalisation` (G4): the name, date or words for a personalisable listing; its own basket line. */
+  addItem: (productId: ID, sku: string, quantity?: number, personalisation?: string) => Promise<void>;
   updateQty: (itemId: ID, quantity: number) => Promise<void>;
   removeItem: (itemId: ID) => Promise<void>;
   assignAddress: (itemId: ID, addressId: ID | undefined) => Promise<void>;
@@ -315,7 +318,8 @@ export function CartProvider({ children }: { children: ReactNode }) {
   }, [mock, items, hampers]);
 
   const addItem = useCallback(
-    async (productId: ID, sku: string, quantity = 1): Promise<void> => {
+    async (productId: ID, sku: string, quantity = 1, personalisation?: string): Promise<void> => {
+      const words = personalisation?.trim() || undefined;
       if (mock) {
         /*
          * One basket, one maker — enforced here too, not only on the
@@ -331,6 +335,11 @@ export function CartProvider({ children }: { children: ReactNode }) {
         if (adding?.kind === "food" && !mockFoodOrdersOpen(process.env.NEXT_PUBLIC_FOOD_ORDERS_OPEN)) {
           throw new ApiError(409, FOOD_COMING_SOON, FOOD_COMING_SOON_MESSAGE);
         }
+        // A maker on a break — the server's code (`common/shop-break.ts`).
+        if (adding?.vendorBackOn && new Date(adding.vendorBackOn).getTime() > Date.now()) {
+          const maker = makers[adding.vendorId] ?? "This maker";
+          throw new ApiError(409, "SHOP_ON_BREAK", `${maker} is taking a break. You can order from them when they are back.`);
+        }
         const current = itemsRef.current;
         const heldBy = current
           .map((item) => catalog.find((p) => p.id === item.productId))
@@ -343,18 +352,20 @@ export function CartProvider({ children }: { children: ReactNode }) {
             `Your basket already has things from ${maker}. Finish that order first, or empty your basket to start one with this.`,
           );
         }
-        const existing = current.find((item) => item.productId === productId && item.sku === sku);
+        const existing = current.find(
+          (item) => item.productId === productId && item.sku === sku && item.personalisation === words,
+        );
         const next: CartItem[] = existing
           ? current.map((item) =>
               item.id === existing.id ? { ...item, quantity: item.quantity + quantity } : item,
             )
-          : [...current, { id: genId("ci"), productId, sku, quantity }];
+          : [...current, { id: genId("ci"), productId, sku, quantity, personalisation: words }];
         // Before `setItems`, so the next `addItem` in this tick sees this one.
         itemsRef.current = next;
         setItems(next);
         return;
       }
-      const cart = await addCartItem(productId, sku, quantity);
+      const cart = await addCartItem(productId, sku, quantity, words);
       applyServerCart(cart.items);
     },
     [mock, applyServerCart, catalog, makers],
@@ -477,6 +488,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
           unitGst: line?.unitGst,
           gstPct: line?.gstPct,
           scheduledDelivery: line?.scheduledDelivery,
+          personalisation: line?.personalisation,
         };
       }
 
@@ -508,16 +520,19 @@ export function CartProvider({ children }: { children: ReactNode }) {
       const product = catalog.find((p) => p.id === item.productId);
       const weight =
         product?.weightOptions.find((w) => w.sku === item.sku) ?? product?.weightOptions[0];
+      // Mock mode prices personalisation as the server does: the fee per item, only with words.
+      const mockUnitPrice = (weight?.price ?? 0) + (item.personalisation ? (product?.personalisationFee ?? 0) : 0);
       return {
         name: product?.name ?? "Product",
         imageLabel: product?.images[0]?.placeholder ?? product?.name ?? "product",
         imageRatio: product?.images[0]?.ratio ?? "1/1",
         imageSrc: product?.images[0]?.src,
         weightLabel: weight?.label,
-        unitPrice: weight?.price ?? 0,
+        unitPrice: mockUnitPrice,
         quantity: item.quantity,
-        lineTotal: (weight?.price ?? 0) * item.quantity,
+        lineTotal: mockUnitPrice * item.quantity,
         isHamper: false,
+        personalisation: item.personalisation,
         maxQuantity: weight?.stock,
         kind: product?.kind,
         dietary: product?.dietary,

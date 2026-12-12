@@ -89,9 +89,10 @@ export class JwtAuthGuard implements CanActivate {
     // swallowed and relabelled "Invalid or expired access token".
     const account = await this.prisma.user.findUnique({
       where: { id: payload.sub },
-      select: { suspended: true, mustChangePassword: true },
+      select: { suspended: true, mustChangePassword: true, deletedAt: true },
     });
-    if (!account) {
+    // A deleted account (`AccountDeletionService`) reads as no account at all.
+    if (!account || account.deletedAt) {
       // A token signed for a user who no longer exists. Same answer as a
       // bad signature — the account is gone, the session goes with it.
       throw new UnauthorizedException('Invalid or expired access token');

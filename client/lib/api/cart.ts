@@ -23,8 +23,19 @@ export async function getServerCart(): Promise<ServerCart> {
  * 400 over stock) **rejects**; `CartContext` is the one caller and it
  * hands the rejection to the screen that pressed the button.
  */
-export async function addCartItem(productId: ID, sku: string, quantity = 1): Promise<ServerCart> {
-  return http.post<ServerCart>("/cart/items", { productId, sku, quantity });
+export async function addCartItem(
+  productId: ID,
+  sku: string,
+  quantity = 1,
+  personalisation?: string,
+): Promise<ServerCart> {
+  return http.post<ServerCart>("/cart/items", {
+    productId,
+    sku,
+    quantity,
+    // G4: only sent when there is something to put on it.
+    ...(personalisation?.trim() ? { personalisation: personalisation.trim() } : {}),
+  });
 }
 
 export interface AddHamperCartItemInput {

@@ -84,6 +84,7 @@ describe('get', () => {
       'expressDeliveryFee',
       'foodOrdersOpen',
       'freeDeliveryThreshold',
+      'giftWrapFee',
       'menuLockTime',
       'rider.companyUpiId',
       'rider.emergencyPhone',
@@ -249,6 +250,7 @@ describe('foodOrdersOpen (food "coming soon", 2026-09-15)', () => {
       deliveryFee: 0,
       freeDeliveryThreshold: 999,
       expressDeliveryFee: 0,
+      giftWrapFee: 40,
     });
   });
 });

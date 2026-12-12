@@ -73,6 +73,14 @@ export class UpdateSettingsDto {
   @Max(1000)
   expressDeliveryFee?: number;
 
+  /** Gift wrap, ₹ per item; the maker's money. 0 = gift wrap not offered. */
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(0)
+  @Max(1000)
+  giftWrapFee?: number;
+
   /** Off = homemade food is "coming soon": browsable, not buyable (`common/food-orders.ts`). */
   @IsOptional()
   @BooleanField()

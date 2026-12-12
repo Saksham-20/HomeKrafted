@@ -18,6 +18,7 @@
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 
 import { getAddresses } from "@shared/api/site";
+import { getPublicSettings } from "@shared/api/settings";
 import { getPaymentsConfig, getTransactions, getWallet } from "@shared/api/wallet";
 
 export function useAddresses(enabled = true) {
@@ -49,6 +50,19 @@ export function usePaymentsConfig() {
     queryFn: getPaymentsConfig,
     // Deployment configuration, not per-visit data. It changes when
     // somebody sets a server env var and restarts.
+    staleTime: 5 * 60_000,
+  });
+}
+
+/**
+ * `GET /settings/public` — the delivery rule and the gift wrap price
+ * (2026-12-13). It throws on failure, so a screen that cannot read it shows
+ * no price rather than a guessed one.
+ */
+export function usePublicSettings() {
+  return useQuery({
+    queryKey: ["settings", "public"],
+    queryFn: getPublicSettings,
     staleTime: 5 * 60_000,
   });
 }

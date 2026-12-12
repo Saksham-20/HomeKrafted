@@ -36,7 +36,7 @@ export async function restockOrderLines(
 
 export type OrderLineForCart = Pick<
   OrderItem,
-  'productId' | 'sku' | 'hamperId' | 'name' | 'quantity' | 'giftWrap' | 'addressId'
+  'productId' | 'sku' | 'hamperId' | 'name' | 'quantity' | 'giftWrap' | 'addressId' | 'personalisation'
 >;
 
 export interface CartRestoreResult {
@@ -180,8 +180,9 @@ export async function restoreOrderLinesToCart(
       throw err;
     }
 
+    // Same product, size and personalisation — the cart's own line identity (G4).
     const existing = await db.cartItem.findFirst({
-      where: { cartId, productId: product.id, sku: item.sku },
+      where: { cartId, productId: product.id, sku: item.sku, personalisation: item.personalisation ?? null },
     });
     const wanted = (existing?.quantity ?? 0) + item.quantity;
     if (wanted > weight.stock) {
@@ -203,6 +204,8 @@ export async function restoreOrderLinesToCart(
           productId: product.id,
           sku: item.sku,
           quantity: item.quantity,
+          // The words are part of what was bought, so they come back on any restore.
+          personalisation: item.personalisation ?? null,
           ...(faithful ? { giftWrap: item.giftWrap, addressId: lineAddress(item) } : {}),
         },
       });

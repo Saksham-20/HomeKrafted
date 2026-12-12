@@ -2,6 +2,7 @@
 
 import { useFoodOrdersOpen } from "@/components/food/useFoodOrdersOpen";
 import { FOOD_BUTTON_LABEL } from "@/lib/food-launch";
+import { formatDate } from "@/lib/format";
 import { useState } from "react";
 import { ProductCard } from "@/components/ui/ProductCard";
 import { useCart } from "@/lib/cart/CartContext";
@@ -85,7 +86,14 @@ export function ProductGridCard({ product, makerName, href, priority, factLine, 
       }}
       added={added}
       soldOut={sku === null}
-      unavailableLabel={foodClosed ? FOOD_BUTTON_LABEL : undefined}
+      unavailableLabel={
+        foodClosed
+          ? FOOD_BUTTON_LABEL
+          : // The maker is on a break (2026-12-13); the server sends the day only while it is ahead.
+            product.vendorBackOn
+            ? `Back on ${formatDate(product.vendorBackOn, { day: "numeric", month: "short" })}`
+            : undefined
+      }
       addError={addError ?? wishlistError}
       onAdd={handleAdd}
     />

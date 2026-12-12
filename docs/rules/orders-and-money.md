@@ -207,6 +207,25 @@ to undo by accident:
   `workingDays` means open every day, and no `prepTimeMins` means the
   90-minute default, never zero.
 
+## Gift wrap, personalisation and shop breaks (2026-12-13)
+
+- **Gift wrap is the maker's money, per unit, never commissioned.**
+  `PlatformSettings.giftWrapFee` (default ₹40; **0 = not offered**, the page
+  hides the option and the client never sends it). `resolveCartLine` adds it
+  to `unitPrice` **and** `unitSellerAmount` *after* the markup, so a payout
+  (which sums `sellerAmount`) pays it with no new code. Checkout's "Gift wrap
+  this order" sets `giftWrap` on every line before the lines are resolved;
+  a line already wrapped in the cart is already in its price. The checkout
+  page adds `fee × unwrapped units` to the total it shows — the same sum.
+- **Personalisation (G4) is priced like the goods.** The maker's
+  `personalisationFee` joins their base **after** the storefront discount and
+  is marked up with it (D11). Only non-blank text on an `isPersonalisable`
+  listing is priced; anything else is dropped, not charged.
+- **A shop on a break takes no orders** — `common/shop-break.ts`, checked in
+  `CartService.addItem` and `OrdersService.create` (`409 SHOP_ON_BREAK`).
+  Open orders are untouched. `onBreakUntil` is exclusive and nothing
+  expires it.
+
 ## A HomeKrafter's own sale (M46) — whose money it is
 
 `Vendor.discountPct` + `Vendor.discountEndsAt`, set through

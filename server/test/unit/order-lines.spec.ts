@@ -75,7 +75,7 @@ describe('restoreOrderLinesToCart — plain mode (reorder)', () => {
     const result = await restoreOrderLinesToCart(d as never, 'c1', [line()], { foodOrdersOpen: true });
 
     expect(d.cartItem.create).toHaveBeenCalledWith({
-      data: { cartId: 'c1', productId: 'p1', sku: 'sku-1', quantity: 2 },
+      data: { cartId: 'c1', productId: 'p1', sku: 'sku-1', quantity: 2, personalisation: null },
     });
     expect(d.address.findMany).not.toHaveBeenCalled();
     expect(result.added).toEqual([{ name: 'Soy candle', quantity: 2 }]);
@@ -106,7 +106,7 @@ describe('restoreOrderLinesToCart — faithful mode (return to cart)', () => {
       select: { id: true },
     });
     expect(d.cartItem.create).toHaveBeenCalledWith({
-      data: { cartId: 'c1', productId: 'p1', sku: 'sku-1', quantity: 2, giftWrap: true, addressId: 'addr-1' },
+      data: { cartId: 'c1', productId: 'p1', sku: 'sku-1', quantity: 2, personalisation: null, giftWrap: true, addressId: 'addr-1' },
     });
   });
 

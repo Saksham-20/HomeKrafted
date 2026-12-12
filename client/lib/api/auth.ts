@@ -6,7 +6,7 @@
  * fallback) — this module only ever makes the actual HTTP calls.
  */
 
-import { http } from "./http";
+import { http, isMockMode } from "./http";
 import type { SessionUser } from "@/lib/auth/session";
 
 export interface AuthTokens {
@@ -268,6 +268,17 @@ export interface UpdateMeInput {
    * one control `/account/profile` was rebuilt around.
    */
   avatarSrc?: string;
+}
+
+/**
+ * `DELETE /users/me` (2026-12-13) — the shopper deletes their account. Rejects
+ * with `409 ACCOUNT_DELETION_BLOCKED` and a sentence while an order, a meal
+ * plan or wallet money is outstanding; the caller shows it as-is. The caller
+ * signs out on success — the server has already ended every session.
+ */
+export async function deleteMyAccount(): Promise<void> {
+  if (isMockMode()) return;
+  await http.delete<void>("/users/me");
 }
 
 /** `PATCH /users/me` — Profile screen's save action. */

@@ -616,3 +616,11 @@
     min-height: 44px;
   }
 }
+
+/* G4 personalisation — the label and the character count on one line. */
+.personaliseHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--hk-s3);
+}

@@ -138,9 +138,9 @@ export default function ProductScreen() {
 
       <PurchasePanel
         product={product}
-        onAdd={async (sku, quantity) => {
+        onAdd={async (sku, quantity, personalisation) => {
           try {
-            await cart.addItem(product.id, sku, quantity);
+            await cart.addItem(product.id, sku, quantity, personalisation);
           } catch (cause) {
             // Re-thrown as the buyer-facing sentence. The panel shows it
             // where "Added ✓" would have gone; the server's own wording

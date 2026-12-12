@@ -7,6 +7,7 @@ import { SellerListingsService } from './listings.service';
 import { SellerPayoutsService } from './payouts.service';
 import { UpdateStorefrontDto } from './dto/update-storefront.dto';
 import { SetDiscountDto } from './dto/set-discount.dto';
+import { SetBreakDto } from './dto/set-break.dto';
 import { UpdateSellerSpecialtiesDto } from './dto/update-specialties.dto';
 
 /**
@@ -78,6 +79,17 @@ export class SellerController {
   async setDiscount(@CurrentUser() user: RequestUser, @Body() dto: SetDiscountDto) {
     const seller = await this.sellerService.resolveHomeKrafter(user);
     return this.sellerService.setDiscount(seller.vendorId, dto);
+  }
+
+  /**
+   * "Taking a break" (2026-12-13) — the caller's shop takes no orders until
+   * `until`; `{}` ends it now. `PUT` for the discount's reason: the body is
+   * the whole state.
+   */
+  @Put('break')
+  async setBreak(@CurrentUser() user: RequestUser, @Body() dto: SetBreakDto) {
+    const seller = await this.sellerService.resolveHomeKrafter(user);
+    return this.sellerService.setBreak(seller.vendorId, dto);
   }
 
   /**

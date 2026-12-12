@@ -30,6 +30,7 @@ import {
   deliveryModeFromWire,
   isCampusDelivery,
 } from '../common/delivery/isb-campus';
+import { isOnBreak, shopOnBreak } from '../common/shop-break';
 import { planDelivery } from '../common/delivery/slots';
 
 const ORDER_INCLUDE = { items: true, shipments: true } satisfies Prisma.OrderInclude;
@@ -150,8 +151,14 @@ export class OrdersService {
     const cart = await this.prisma.cart.findUnique({ where: { userId } });
     if (!cart) throw new BadRequestException('Cart is empty');
 
-    const rawItems: RawCartItem[] = await this.prisma.cartItem.findMany({ where: { cartId: cart.id } });
-    if (rawItems.length === 0) throw new BadRequestException('Cart is empty');
+    const cartItems: RawCartItem[] = await this.prisma.cartItem.findMany({ where: { cartId: cart.id } });
+    if (cartItems.length === 0) throw new BadRequestException('Cart is empty');
+    // "Gift wrap this order" wraps every line, so it is priced on every line
+    // (`resolveCartLine`); a line already wrapped in the cart stays wrapped.
+    const rawItems: RawCartItem[] = cartItems.map((item) => ({
+      ...item,
+      giftWrap: item.giftWrap || dto.giftWrap === true,
+    }));
 
     /**
      * Two different questions, and they used to be one.
@@ -210,11 +217,27 @@ export class OrdersService {
     // `subtotal`/`total` summed from those lines can never straddle an
     // admin's settings change mid-request.
     const rate = await this.settings.getCommissionRate();
-    const resolvedLines = await resolveCartLines(this.prisma, rawItems, rate);
+    const platformSettings = await this.settings.get();
+    const resolvedLines = await resolveCartLines(this.prisma, rawItems, rate, {
+      giftWrapFee: platformSettings.giftWrapFee,
+    });
+
+    // A shop that is taking a break takes no orders, even from a basket
+    // filled before the break began (`common/shop-break.ts`).
+    const productIds = [...new Set(rawItems.map((item) => item.productId).filter((id): id is string => !!id))];
+    if (productIds.length > 0) {
+      const now = new Date();
+      const makers = await this.prisma.product.findMany({
+        where: { id: { in: productIds } },
+        select: { vendor: { select: { name: true, onBreakUntil: true } } },
+      });
+      const away = makers.find(({ vendor }) => isOnBreak(vendor, now));
+      if (away) throw shopOnBreak(away.vendor.name, away.vendor.onBreakUntil!);
+    }
 
     // A basket filled before food was switched to "coming soon" must not
     // check out through the back door (`common/food-orders.ts`).
-    if (resolvedLines.some((line) => line.kind === 'food') && !(await this.settings.get()).foodOrdersOpen) {
+    if (resolvedLines.some((line) => line.kind === 'food') && !platformSettings.foodOrdersOpen) {
       throw foodComingSoon();
     }
 
@@ -270,7 +293,7 @@ export class OrdersService {
     // Zero for a campus order whatever the platform charges — "no
     // delivery cost" is the offer, not a side effect of `deliveryFee`
     // happening to be 0 today (`common/delivery/isb-campus.ts`).
-    const platform = await this.settings.get();
+    const platform = platformSettings;
     // Date, slot and express (2026-11-29). Validated before the
     // transaction opens, like stock: a refused slot costs no lock.
     const deliveryPlan = planDelivery({
@@ -357,7 +380,10 @@ export class OrdersService {
                 commissionPct: resolved.commissionPct,
                 gstPct: resolved.gstPct,
                 addressId: addressIdByItemId.get(item.id)!,
-                giftWrap: item.giftWrap || dto.giftWrap === true,
+                giftWrap: resolved.giftWrap,
+                personalisation: resolved.personalisation,
+                giftWrapFee: resolved.unitGiftWrapFee > 0 ? resolved.unitGiftWrapFee : undefined,
+                personalisationFee: resolved.unitPersonalisationFee > 0 ? resolved.unitPersonalisationFee : undefined,
               };
             }),
           },

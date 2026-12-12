@@ -644,6 +644,10 @@ model User {
   /// all).
   avatarSrc            String?
   authProviders        AuthProvider[]
+  /// The shopper deleted their account (2026-12-13). The row stays because
+  /// orders and wallet entries point at it; name, email, phone, password and
+  /// sign-in links were scrubbed at the same moment. Never signs in again.
+  deletedAt            DateTime?
   createdAt            DateTime       @default(now())
   role                 UserRole       @default(consumer)
   /// M47 — which parts of the admin panel this admin may reach.
@@ -1455,6 +1459,11 @@ model Vendor {
   /// applying the moment the date passes rather than the next time some
   /// job happens to run.
   discountEndsAt DateTime?
+  /// "Taking a break" (2026-12-13, Etsy's vacation mode). While it is in the
+  /// future nothing from this shop can be added to a basket or ordered, and
+  /// listings say when it is back. Exclusive, like `discountEndsAt`; nothing
+  /// expires it — every read compares it with `now`.
+  onBreakUntil   DateTime?
 
   products            Product[]
   seller              Seller?
@@ -2445,6 +2454,10 @@ model CartItem {
   hamper    Hamper?  @relation(fields: [hamperId], references: [id])
   quantity  Int      @default(1)
   giftWrap  Boolean  @default(false)
+  /// What the buyer asked the maker to put on it (G4, 2026-12-13) — only on
+  /// a personalisable listing. Two lines of one product with different
+  /// text are two lines.
+  personalisation String?
   addressId String?
   address   Address? @relation(fields: [addressId], references: [id])
 
@@ -2670,6 +2683,14 @@ model OrderItem {
   addressId        String
   address          Address  @relation(fields: [addressId], references: [id])
   giftWrap         Boolean  @default(false)
+  /// The buyer's personalisation text (G4, 2026-12-13), copied from the cart.
+  personalisation  String?
+  /// Per unit, already inside `price`; snapshotted so a receipt can say what
+  /// part of the price they were. Gift wrap is the maker's money, no
+  /// commission, and inside `sellerAmount` too; the personalisation fee is
+  /// the buyer-facing (marked-up) figure.
+  giftWrapFee        Decimal? @db.Decimal(10, 2)
+  personalisationFee Decimal? @db.Decimal(10, 2)
 
   @@index([orderId])
   /// The hottest missing index in the schema. A HomeKrafter's orders are

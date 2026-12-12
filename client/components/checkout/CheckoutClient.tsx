@@ -408,7 +408,18 @@ export function CheckoutClient() {
   // known before the settings are — there is no rule left to read
   // (`server/src/common/delivery/isb-campus.ts`).
   const shippingKnown = isCampus || publicSettings !== undefined;
-  const shipping = isCampus ? 0 : publicSettings ? computeShipping(subtotal, publicSettings) : 0;
+  /**
+   * Gift wrap (2026-12-13, owner: ₹40): per item, the maker's money, priced
+   * by the server into each line it wraps. A line already wrapped in the
+   * basket is in `subtotal` already, so only the rest are added here — the
+   * same sum the server does, so the button's total is the one charged.
+   */
+  const giftWrapFee = publicSettings?.giftWrapFee ?? 0;
+  const wrapCharge = giftWrap
+    ? giftWrapFee * items.filter((item) => !item.giftWrap).reduce((sum, item) => sum + item.quantity, 0)
+    : 0;
+  const goodsTotal = subtotal + wrapCharge;
+  const shipping = isCampus ? 0 : publicSettings ? computeShipping(goodsTotal, publicSettings) : 0;
   const freeOver = freeDeliveryHint(publicSettings, shipping);
   // Scheduled delivery (2026-11-29): any line on a cakes/flowers/combos
   // shelf. Never on campus — we carry those on our own round.
@@ -417,7 +428,7 @@ export function CheckoutClient() {
   const express = scheduled && wantsExpress && expressFee > 0 && expressAvailable;
   // Charged by the server inside `shippingFee`; never waived by the free-delivery threshold.
   const expressCharge = express ? expressFee : 0;
-  const total = subtotal + shipping + expressCharge;
+  const total = goodsTotal + shipping + expressCharge;
   // Unknown counts as not sufficient — the safe direction, since the
   // server is the authority and would refuse anyway. What changes is what
   // the screen *says*: "we could not read it", never a made-up ₹0.
@@ -654,7 +665,8 @@ export function CheckoutClient() {
         campusPhone: isCampus ? campusPhone.trim() || undefined : undefined,
         express: express || undefined,
         expressFee: express ? expressFee : undefined,
-        giftWrap: giftWrap || undefined,
+        // 0 means wrap is not offered, so a tick carried from the product page is not sent.
+        giftWrap: (giftWrap && giftWrapFee > 0) || undefined,
       });
     } catch (err) {
       setFormError(apiErrorMessage(err, "We couldn't place this order. Nothing was charged — please try again."));
@@ -922,6 +934,13 @@ export function CheckoutClient() {
       }
     />
   );
+  /** Gift wrap in both bills — its own row, so the items still read at their own price. */
+  const wrapRow = wrapCharge > 0 && (
+    <div className={styles.billRow}>
+      <dt>Gift wrap</dt>
+      <dd>{formatCurrency(wrapCharge)}</dd>
+    </div>
+  );
   /** The express line in both bills — its own row so the delivery fee still reads as the platform's. */
   const expressRow = express && (
     <div className={styles.billRow}>
@@ -991,6 +1010,9 @@ export function CheckoutClient() {
                 {info.weightLabel ? `${info.weightLabel} · ` : ""}Qty {info.quantity} ×{" "}
                 {formatCurrency(info.unitPrice)}
               </span>
+              {info.personalisation && (
+                <span className={styles.itemMeta}>{`Personalised: “${info.personalisation}”`}</span>
+              )}
             </div>
             <span className={styles.itemPrice}>{formatCurrency(info.lineTotal)}</span>
           </li>
@@ -1154,16 +1176,18 @@ export function CheckoutClient() {
 
   const giftExtras = (
     <div className={styles.giftExtras}>
-      {/* No price on this line: nothing charges for wrapping (2026-09-15). */}
-      <label className={styles.checkRow}>
-        <input
-          type="checkbox"
-          className={styles.checkbox}
-          checked={giftWrap}
-          onChange={(event) => setGiftWrap(event.target.checked)}
-        />
-        Gift wrap this order
-      </label>
+      {/* Priced per item from the settings; hidden while wrap is off (fee 0). */}
+      {giftWrapFee > 0 && (
+        <label className={styles.checkRow}>
+          <input
+            type="checkbox"
+            className={styles.checkbox}
+            checked={giftWrap}
+            onChange={(event) => setGiftWrap(event.target.checked)}
+          />
+          {`Gift wrap this order (+${formatCurrency(giftWrapFee)} per item)`}
+        </label>
+      )}
       <label className={styles.checkRow}>
         <input
           type="checkbox"
@@ -1328,6 +1352,7 @@ export function CheckoutClient() {
                 </dt>
                 <dd>{!shippingKnown ? "…" : shipping === 0 ? "Free" : formatCurrency(shipping)}</dd>
               </div>
+              {wrapRow}
               {expressRow}
               {gstTotal > 0 && (
                 <div className={styles.billRow}>
@@ -1378,7 +1403,8 @@ export function CheckoutClient() {
           <dt>Delivery</dt>
           <dd>{!shippingKnown ? "…" : shipping === 0 ? "Free" : formatCurrency(shipping)}</dd>
         </div>
-        {expressRow}
+        {wrapRow}
+              {expressRow}
         {gstTotal > 0 && (
           <div className={styles.billRow}>
             <dt>GST (platform fee)</dt>
@@ -1566,6 +1592,9 @@ export function CheckoutClient() {
                                   {info.weightLabel ? `${info.weightLabel} · ` : ""}Qty {info.quantity} ×{" "}
                                   {formatCurrency(info.unitPrice)}
                                 </span>
+                                {info.personalisation && (
+                                  <span className={styles.itemMeta}>{`Personalised: “${info.personalisation}”`}</span>
+                                )}
                                 {addressList.length > 1 && (
                                   <select
                                     className={styles.reassignSelect}

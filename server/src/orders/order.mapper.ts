@@ -30,6 +30,10 @@ export function mapOrder(order: OrderWithRelations) {
       price: Number(i.price),
       addressId: i.addressId,
       giftWrap: i.giftWrap,
+      // G4 + gift wrap (2026-12-13): what to put on it, and what part of `price` the extras were.
+      ...(i.personalisation ? { personalisation: i.personalisation } : {}),
+      ...(i.giftWrapFee !== null ? { giftWrapFee: Number(i.giftWrapFee) } : {}),
+      ...(i.personalisationFee !== null ? { personalisationFee: Number(i.personalisationFee) } : {}),
     })),
     shippingAddressIds: order.shippingAddressIds,
     shipments: order.shipments.map((s) => ({

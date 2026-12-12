@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { LogOut } from "lucide-react";
 import { Card } from "@/components/ui/Card";
+import { DeleteAccount } from "./DeleteAccount";
 import { Button } from "@/components/ui/Button";
 import { ImageUpload } from "@/components/ui/ImageUpload";
 import { CharacterPicker } from "@/components/ui/CharacterPicker";
@@ -266,6 +267,8 @@ function ProfileDetails({
       </Card>
 
       <ConnectedAccounts socialConfig={socialConfig} />
+
+      <DeleteAccount />
 
       <button type="button" className={styles.signOutButton} onClick={onSignOut}>
         <LogOut size={16} strokeWidth={1.7} /> Sign out

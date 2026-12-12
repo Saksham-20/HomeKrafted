@@ -28,6 +28,7 @@ import { useAuth } from "@/auth/AuthContext";
 import { AvatarPicker } from "@/components/AvatarPicker";
 import { Button } from "@/components/Button";
 import { Card } from "@/components/Card";
+import { DeleteAccountCard } from "@/components/DeleteAccountCard";
 import { EmptyState } from "@/components/EmptyState";
 import { Eyebrow } from "@/components/Eyebrow";
 import { Field } from "@/components/Field";
@@ -206,6 +207,8 @@ export default function ProfileScreen() {
           <Text variant="body">{user.referralCode}</Text>
         </View>
       </Card>
+
+      <DeleteAccountCard />
     </ScrollView>
   );
 }

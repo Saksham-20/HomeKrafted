@@ -96,6 +96,10 @@ export function mapVendor(
           },
         }
       : {}),
+    // "Taking a break" (2026-12-13): the day it is back, only while it is ahead.
+    ...(vendor.onBreakUntil && vendor.onBreakUntil.getTime() > Date.now()
+      ? { backOn: vendor.onBreakUntil.toISOString() }
+      : {}),
   };
 }
 

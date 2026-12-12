@@ -716,6 +716,16 @@ nothing before laundry was withdrawn.
   checkout" and checkout had no control for it. It is set order-level at
   checkout, not per line — a per-line control would be a cart feature, and
   no endpoint writes `CartItem.giftWrap`.
+- **2026-12-13 — the extras columns.** `CartItem.personalisation` and
+  `OrderItem.personalisation` (G4: the buyer's words, only on an
+  `isPersonalisable` listing; a cart line's identity is product + size +
+  personalisation). `OrderItem.giftWrapFee` / `personalisationFee` are per-unit
+  snapshots of what part of `price` the extras were — gift wrap is the maker's
+  money (also inside `sellerAmount`, no commission), the personalisation fee is
+  the marked-up figure. `Vendor.onBreakUntil` (exclusive) pauses a shop's new
+  orders. `User.deletedAt` marks a shopper who deleted their account; the row
+  stays for the orders that point at it. Migration
+  `20261213120000_personalisation_breaks_deletion`, all nullable.
 
 ### Notes for M20 — the gifts vertical
 

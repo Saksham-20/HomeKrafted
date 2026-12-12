@@ -7,7 +7,7 @@ import { Check, Gift, Heart, PenLine, Send, Sparkles, Truck, AlertCircle } from 
 import { Chip } from "@/components/ui/Chip";
 import { QuantityStepper } from "@/components/ui/QuantityStepper";
 import { Button } from "@/components/ui/Button";
-import { formatCurrency } from "@/lib/format";
+import { formatCurrency, formatDate } from "@/lib/format";
 import { useCart } from "@/lib/cart/CartContext";
 import { addToCartErrorMessage, isOtherMakerError, SOLD_OUT_COPY } from "@/lib/cart/add-error";
 import { purchasableSku } from "@/lib/cart/purchasable-sku";
@@ -106,6 +106,9 @@ export function ProductPurchasePanel({ product, crossSells = [] }: ProductPurcha
     () => purchasableSku(product) ?? product.defaultWeightSku,
   );
   const [quantity, setQuantity] = useState(1);
+  /** G4 (2026-12-13): the words for a personalisable listing; blank buys it plain. */
+  const [words, setWords] = useState("");
+  const personaliseId = useId();
   const [added, setAdded] = useState(false);
   const [adding, setAdding] = useState(false);
   /**
@@ -264,14 +267,30 @@ export function ProductPurchasePanel({ product, crossSells = [] }: ProductPurcha
         : undefined;
   /** Food is browsable but not buyable while it is coming soon (`lib/food-launch.ts`). */
   const foodClosed = product.kind === "food" && foodOrdersOpen === false;
+  /**
+   * The maker is taking a break (2026-12-13). The server sends the date only
+   * while it is ahead, so presence is the test — reading the clock here would
+   * render differently on the server and in the browser (React #418).
+   */
+  const backOn = product.vendorBackOn;
+  const onBreak = Boolean(backOn);
+  const backOnLabel = backOn ? formatDate(backOn, { day: "numeric", month: "short" }) : "";
+  const personaliseLimit = product.personalisationMaxChars ?? 200;
+  /** Per item, the maker's money (`PlatformSettings.giftWrapFee`); 0 = not offered, unknown = no price yet. */
+  const giftWrapFee = deliveryRule?.giftWrapFee;
+  const giftOptions = GIFT_OPTIONS.filter((option) => option.key !== "wrap" || giftWrapFee !== 0).map((option) =>
+    option.key === "wrap" && giftWrapFee
+      ? { ...option, label: `Gift wrap (+${formatCurrency(giftWrapFee)} each)` }
+      : option,
+  );
 
   async function handleAdd() {
-    if (soldOut || foodClosed || adding) return;
+    if (soldOut || foodClosed || onBreak || adding) return;
     setAdding(true);
     setAddError(null);
     setOtherMaker(null);
     try {
-      await addItem(product.id, selectedSku, quantity);
+      await addItem(product.id, selectedSku, quantity, words);
       // Written on add, not on every toggle: the hand-off is about *this
       // order*, and somebody who plays with the chips and leaves should not
       // find checkout pre-ticked next time they visit.
@@ -300,7 +319,7 @@ export function ProductPurchasePanel({ product, crossSells = [] }: ProductPurcha
     setOtherMaker(null);
     try {
       await clear();
-      await addItem(product.id, selectedSku, quantity);
+      await addItem(product.id, selectedSku, quantity, words);
       writeGiftIntent(gift);
       setAdded(true);
     } catch (err) {
@@ -367,23 +386,59 @@ export function ProductPurchasePanel({ product, crossSells = [] }: ProductPurcha
 
       {foodClosed && <FoodComingSoonBanner />}
 
+      {onBreak && (
+        <p className={styles.soldOutNote} role="status">
+          {`This maker is taking a break and is back on ${backOnLabel}. You can order then.`}
+        </p>
+      )}
+
+      {/* G4: the maker's question, their limit, their fee — said before the button, not after. */}
+      {product.isPersonalisable && !onBreak && (
+        <div className={styles.giftMessage}>
+          <div className={styles.personaliseHead}>
+            <label className={styles.giftMessageLabel} htmlFor={personaliseId}>
+              {product.personalisationPrompt ?? "Personalise it"}
+            </label>
+            <span className={styles.giftMessageMeta}>{`${words.length}/${personaliseLimit}`}</span>
+          </div>
+          <input
+            id={personaliseId}
+            className={styles.giftMessageInput}
+            maxLength={personaliseLimit}
+            value={words}
+            onChange={(event) => {
+              setWords(event.target.value);
+              setAdded(false);
+            }}
+            placeholder="Leave blank to buy it as it is"
+          />
+          <p className={styles.giftMessageMeta}>
+            {product.personalisationFee
+              ? `Adds ${formatCurrency(product.personalisationFee)} per item. The maker puts it on exactly as you type it.`
+              : "The maker puts it on exactly as you type it."}
+          </p>
+        </div>
+      )}
+
       <div className={styles.buyRow} ref={buyRowRef}>
         <QuantityStepper
           value={quantity}
           onChange={setQuantity}
           max={soldOut ? 1 : stock}
-          disabled={soldOut || foodClosed}
+          disabled={soldOut || foodClosed || onBreak}
           aria-label="Quantity"
         />
         <Button
           variant="primary"
           className={styles.addToCart}
           onClick={handleAdd}
-          disabled={soldOut || foodClosed || adding}
+          disabled={soldOut || foodClosed || onBreak || adding}
         >
           {soldOut
             ? "Sold out"
-            : foodClosed
+            : onBreak
+              ? `Back on ${backOnLabel}`
+              : foodClosed
               ? FOOD_BUTTON_LABEL
               : added
                 ? (
@@ -655,7 +710,7 @@ export function ProductPurchasePanel({ product, crossSells = [] }: ProductPurcha
           wrap, or sending it straight to someone else&rsquo;s address.
         </p>
         <div className={styles.giftChips}>
-          {GIFT_OPTIONS.map((option) => {
+          {giftOptions.map((option) => {
             const on = gift[option.key];
             return (
               <button
@@ -761,12 +816,14 @@ export function ProductPurchasePanel({ product, crossSells = [] }: ProductPurcha
           variant="primary"
           size="sm"
           onClick={handleAdd}
-          disabled={soldOut || foodClosed || adding}
+          disabled={soldOut || foodClosed || onBreak || adding}
           tabIndex={buyRowVisible ? -1 : 0}
         >
           {soldOut
             ? "Sold out"
-            : foodClosed
+            : onBreak
+              ? `Back on ${backOnLabel}`
+              : foodClosed
               ? FOOD_BUTTON_LABEL
               : added
                 ? (

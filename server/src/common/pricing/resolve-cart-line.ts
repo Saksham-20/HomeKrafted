@@ -33,7 +33,18 @@ export interface RawCartItem {
   hamperId: string | null;
   quantity: number;
   giftWrap: boolean;
+  /** The buyer's personalisation text (G4); priced only on a personalisable listing. */
+  personalisation?: string | null;
   addressId: string | null;
+}
+
+/**
+ * What a basket's extras cost, read once from `PlatformSettings` by the
+ * caller. `giftWrapFee` is ₹ per wrapped unit, the maker's money — added to
+ * `unitPrice` and `unitSellerAmount` after the markup, never commissioned.
+ */
+export interface LineExtras {
+  giftWrapFee: number;
 }
 
 export interface ResolvedLine {
@@ -43,6 +54,12 @@ export interface ResolvedLine {
   hamperId?: string;
   quantity: number;
   giftWrap: boolean;
+  /** Kept only when it was priced — on a personalisable listing, non-blank. */
+  personalisation?: string;
+  /** Per unit, inside `unitPrice`: gift wrap (maker's, no commission). */
+  unitGiftWrapFee: number;
+  /** Per unit, inside `unitPrice`: the personalisation fee as the buyer pays it (marked up, D11). */
+  unitPersonalisationFee: number;
   addressId?: string;
   name: string;
   imagePlaceholder: string;
@@ -162,6 +179,7 @@ export async function resolveCartLines(
   db: Db,
   items: RawCartItem[],
   rate: CommissionRate,
+  extras: LineExtras,
 ): Promise<ResolvedLine[]> {
   if (items.length === 0) return [];
 
@@ -181,12 +199,13 @@ export async function resolveCartLines(
   const hamperById = new Map(hampers.map((h) => [h.id, h]));
   const now = new Date();
 
-  return items.map((item) => resolveLine(item, rate, now, productById, hamperById));
+  return items.map((item) => resolveLine(item, rate, extras, now, productById, hamperById));
 }
 
 function resolveLine(
   item: RawCartItem,
   rate: CommissionRate,
+  extras: LineExtras,
   now: Date,
   productById: Map<string, LoadedProduct>,
   hamperById: Map<string, LoadedHamper>,
@@ -209,20 +228,24 @@ function resolveLine(
     // still a maker's goods sold through us, so it takes the fee on the
     // same terms as a product line rather than being a way round it.
     const hamperSplit = markUp(hamperBase, rate);
+    const hamperWrap = item.giftWrap ? extras.giftWrapFee : 0;
+    const hamperUnitPrice = round2(hamperSplit.buyerPrice + hamperWrap);
 
     return {
       id: item.id,
       hamperId: item.hamperId,
       quantity: item.quantity,
       giftWrap: item.giftWrap,
+      unitGiftWrapFee: hamperWrap,
+      unitPersonalisationFee: 0,
       addressId: item.addressId ?? undefined,
       name: `${hamper.box.name} Gift Hamper`,
       imagePlaceholder: 'Assembled gift hamper',
       imageSrc: '/images/site/hero-hamper.jpg',
       imageRatio: '1/1',
-      unitPrice: hamperSplit.buyerPrice,
-      lineTotal: round2(hamperSplit.buyerPrice * item.quantity),
-      unitSellerAmount: hamperSplit.base,
+      unitPrice: hamperUnitPrice,
+      lineTotal: round2(hamperUnitPrice * item.quantity),
+      unitSellerAmount: round2(hamperSplit.base + hamperWrap),
       unitCommission: hamperSplit.commission,
       unitGst: hamperSplit.gst,
       commissionPct: hamperSplit.pct,
@@ -267,8 +290,18 @@ function resolveLine(
    * fee is charged on what they are actually receiving.
    */
   const discountedBase = applyDiscount(listUnitPrice, discountPct);
-  const split = markUp(discountedBase, rate);
-  const unitPrice = split.buyerPrice;
+  /**
+   * G4 (2026-12-13). The maker's personalisation fee joins their base
+   * *after* the storefront discount — a sale is on the goods, not on the
+   * engraving — and is marked up with it, as D11 decided. Only text on a
+   * listing that takes it is priced; anything else is dropped.
+   */
+  const personalisation =
+    product.isPersonalisable && item.personalisation?.trim() ? item.personalisation.trim() : undefined;
+  const personalisationBase = personalisation ? Number(product.personalisationFee ?? 0) : 0;
+  const split = markUp(discountedBase + personalisationBase, rate);
+  const wrap = item.giftWrap ? extras.giftWrapFee : 0;
+  const unitPrice = round2(split.buyerPrice + wrap);
 
   return {
     id: item.id,
@@ -276,6 +309,9 @@ function resolveLine(
     sku: weight?.sku,
     quantity: item.quantity,
     giftWrap: item.giftWrap,
+    ...(personalisation ? { personalisation } : {}),
+    unitGiftWrapFee: wrap,
+    unitPersonalisationFee: personalisationBase > 0 ? markUp(personalisationBase, rate).buyerPrice : 0,
     addressId: item.addressId ?? undefined,
     name: product.name,
     imagePlaceholder: product.images[0]?.placeholder ?? product.name,
@@ -284,7 +320,7 @@ function resolveLine(
     weightLabel: weight?.label,
     unitPrice,
     lineTotal: round2(unitPrice * item.quantity),
-    unitSellerAmount: split.base,
+    unitSellerAmount: round2(split.base + wrap),
     unitCommission: split.commission,
     unitGst: split.gst,
     commissionPct: split.pct,
@@ -292,7 +328,9 @@ function resolveLine(
     // Struck through beside `unitPrice`, so it has to be in the same
     // (buyer-facing) terms — a base "was" price next to a marked-up "now"
     // price would advertise a discount nobody is giving.
-    ...(discountPct > 0 ? { listUnitPrice: markUp(listUnitPrice, rate).buyerPrice, discountPct } : {}),
+    ...(discountPct > 0
+      ? { listUnitPrice: round2(markUp(listUnitPrice + personalisationBase, rate).buyerPrice + wrap), discountPct }
+      : {}),
     isHamper: false,
     maxQuantity: weight?.stock,
     kind: product.kind === 'food' ? 'food' : 'craft',

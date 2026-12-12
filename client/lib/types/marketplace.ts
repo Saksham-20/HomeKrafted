@@ -55,6 +55,8 @@ export interface Vendor {
    * pays, and commission is computed on what was actually charged.
    */
   discount?: { pct: number; endsAt?: ISODateString };
+  /** "Taking a break" (2026-12-13): the day the shop is back, present only while it is ahead. */
+  backOn?: ISODateString;
 }
 
 // ---------------------------------------------------------------------------
@@ -573,6 +575,12 @@ export interface Product {
   isPersonalisable?: boolean;
   /** What the maker asks the buyer for, e.g. "Name to engrave" (G1/D11). Present only while `isPersonalisable`. */
   personalisationPrompt?: string;
+  /** The maker's character limit; absent = 200, the server's ceiling (G4). */
+  personalisationMaxChars?: number;
+  /** ₹ added per item when the buyer personalises it, as they pay it (marked up); absent = free (G4). */
+  personalisationFee?: number;
+  /** The maker is taking a break and back on this day (2026-12-13); nothing can be added until then. */
+  vendorBackOn?: ISODateString;
   /**
    * On the WhatsApp snacks menu (M20). Absent reads as `false`.
    *
@@ -706,6 +714,8 @@ export interface CartItem {
   giftWrap?: boolean;
   /** Which saved address this line ships to — multi-address checkout. */
   addressId?: ID;
+  /** G4 (2026-12-13): the buyer's personalisation text. */
+  personalisation?: string;
 }
 
 export interface Cart {
@@ -756,6 +766,11 @@ export interface ServerCartLine extends CartItem {
    * a time slot and maybe express. Absent on an older server = no.
    */
   scheduledDelivery?: boolean;
+  /** G4 (2026-12-13): the buyer's personalisation text, when the listing took it. */
+  personalisation?: string;
+  /** Per unit, inside `unitPrice` (2026-12-13). */
+  unitGiftWrapFee?: number;
+  unitPersonalisationFee?: number;
   /**
    * The commission markup split behind `unitPrice`, per unit (2026-09-17)
    * — see `server/src/common/pricing/resolve-cart-line.ts`. `unitGst` is 0
@@ -878,6 +893,11 @@ export interface OrderItem {
   /** Which shipping address this line went to (multi-address checkout). */
   addressId: ID;
   giftWrap: boolean;
+  /** G4 (2026-12-13): what the buyer asked the maker to put on it. */
+  personalisation?: string;
+  /** Per unit, already inside `price` — shown so a receipt can say what part of the price it was. */
+  giftWrapFee?: number;
+  personalisationFee?: number;
 }
 
 /** One row per distinct shipping address on an order — its own delivery date. */

@@ -240,6 +240,7 @@ export function OrderDetailClient({ id }: OrderDetailClientProps) {
                 <span>
                   {item.name} × {item.quantity}
                   {item.giftWrap ? " · gift wrapped" : ""}
+                  {item.personalisation ? ` · personalised “${item.personalisation}”` : ""}
                 </span>
                 <span>{formatCurrency(item.price * item.quantity)}</span>
               </div>

@@ -102,6 +102,7 @@ jest.mock("@/query/account", () => ({
     refetch: jest.fn(),
   }),
   useWalletBalance: () => ({ data: { balance: mockState.balance }, refetch: jest.fn() }),
+  usePublicSettings: () => ({ data: { giftWrapFee: 40 } }),
   usePaymentsConfig: () => ({ data: { cardPaymentsEnabled: mockState.cardsEnabled } }),
 }));
 
@@ -722,6 +723,10 @@ describe("a gift basket checks out the way the web's does", () => {
     const tree = await mount();
     const [wrap] = pressablesLabelled(tree, "Gift wrap this order");
     await act(async () => wrap.props.onPress());
+
+    // ₹40 a wrapped item, two items on the line — its own row in the summary.
+    expect(textOf(tree)).toContain("Gift wrap");
+    expect(textOf(tree)).toContain("₹80");
 
     await pressPlaceOrder(tree);
 

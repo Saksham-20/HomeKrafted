@@ -51,7 +51,7 @@
 import { useState } from "react";
 import { StyleSheet, View } from "react-native";
 
-import { formatCurrency } from "@shared/format";
+import { formatCurrency, formatDate } from "@shared/format";
 import { preOrderLabel } from "@shared/pre-order";
 import { purchasableSku } from "@shared/cart/purchasable-sku";
 import {
@@ -75,7 +75,7 @@ import { colors, space } from "@/theme";
 export interface PurchasePanelProps {
   product: Product;
   /** Supplied in A4. Absent means no add control — never a dead one. */
-  onAdd?: (sku: string, quantity: number) => Promise<void>;
+  onAdd?: (sku: string, quantity: number, personalisation?: string) => Promise<void>;
 }
 
 export function PurchasePanel({ product, onAdd }: PurchasePanelProps) {
@@ -87,6 +87,8 @@ export function PurchasePanel({ product, onAdd }: PurchasePanelProps) {
     () => purchasableSku(product) ?? product.defaultWeightSku,
   );
   const [quantity, setQuantity] = useState(1);
+  /** G4 (2026-12-13): the words for a personalisable listing; blank buys it plain. */
+  const [words, setWords] = useState("");
   const [added, setAdded] = useState(false);
   const [adding, setAdding] = useState(false);
   const [addError, setAddError] = useState<string | null>(null);
@@ -116,6 +118,9 @@ export function PurchasePanel({ product, onAdd }: PurchasePanelProps) {
   // available: `isAvailable` is optional on a pre-M12 payload and a
   // listing nobody has answered for is not one that has been switched off.
   const notMakingToday = product.isAvailable === false;
+  // The maker is taking a break (2026-12-13); the server sends the day only while it is ahead.
+  const backOn = product.vendorBackOn;
+  const unavailable = notMakingToday || Boolean(backOn);
 
   const payable = weight ? (weight.salePrice ?? weight.price) : 0;
   const struck = weight?.salePrice !== undefined ? weight.price : weight?.mrp;
@@ -149,11 +154,11 @@ export function PurchasePanel({ product, onAdd }: PurchasePanelProps) {
   }
 
   async function handleAdd() {
-    if (!onAdd || soldOut || notMakingToday || adding) return;
+    if (!onAdd || soldOut || unavailable || adding) return;
     setAdding(true);
     setAddError(null);
     try {
-      await onAdd(selectedSku, quantity);
+      await onAdd(selectedSku, quantity, words.trim() || undefined);
       // Written on add, not on every toggle: the hand-off is about *this
       // order*, so somebody who plays with the switches and leaves does
       // not find checkout pre-ticked next time.
@@ -205,7 +210,11 @@ export function PurchasePanel({ product, onAdd }: PurchasePanelProps) {
         </View>
       ) : null}
 
-      {notMakingToday ? (
+      {backOn ? (
+        <Notice tone="info">
+          {`This maker is taking a break and is back on ${formatDate(backOn, { day: "numeric", month: "long" })}. You can order then.`}
+        </Notice>
+      ) : notMakingToday ? (
         // Named, not merely disabled. "Not being made today" is the
         // kitchen's own switch and is a different sentence from "sold
         // out" — one of them comes back tomorrow.
@@ -220,7 +229,25 @@ export function PurchasePanel({ product, onAdd }: PurchasePanelProps) {
         </Notice>
       ) : null}
 
-      {onAdd && !soldOut && !notMakingToday ? (
+      {onAdd && !soldOut && !unavailable && product.isPersonalisable ? (
+        <Field
+          label={product.personalisationPrompt ?? "Personalise it"}
+          value={words}
+          onChangeText={(next) => {
+            setWords(next);
+            setAdded(false);
+          }}
+          maxLength={product.personalisationMaxChars ?? 200}
+          example="Leave blank to buy it as it is"
+          help={
+            product.personalisationFee
+              ? `Adds ${formatCurrency(product.personalisationFee)} per item. The maker puts it on exactly as you type it.`
+              : "The maker puts it on exactly as you type it."
+          }
+        />
+      ) : null}
+
+      {onAdd && !soldOut && !unavailable ? (
         <View style={styles.buyRow}>
           <View style={styles.stepper}>
             <IconButton
@@ -243,7 +270,7 @@ export function PurchasePanel({ product, onAdd }: PurchasePanelProps) {
         </View>
       ) : null}
 
-      {onAdd && !soldOut && !notMakingToday ? (
+      {onAdd && !soldOut && !unavailable ? (
         <View style={styles.group}>
           <Eyebrow>Make it a gift</Eyebrow>
           <Text variant="small" color="muted">

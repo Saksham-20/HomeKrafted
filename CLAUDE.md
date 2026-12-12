@@ -31,7 +31,8 @@ trigger, add a row) · native apps `docs/APP.md` · `CHANGELOG.md`.
 - **Production has no seeded data since 2026-09-03** (only admin + platform
   vendor `vd8`). Never run `seed*.ts` against production.
 - **Unshipped work carrying production migrations** (return-to-cart, R4, R7,
-  R6a, G0/G1, occasion slots + waitlists 2026-11-29) needs the owner's go-ahead **and a backup in the turn it
+  R6a, G0/G1, occasion slots + waitlists 2026-11-29, personalisation +
+  shop breaks + account deletion 2026-12-13) needs the owner's go-ahead **and a backup in the turn it
   ships**; migrations run before the API restarts.
 - **Provider config, not code:** Google/Apple OAuth IDs unset (social
   sign-in refuses every token — never weaken the verifier); WhatsApp is

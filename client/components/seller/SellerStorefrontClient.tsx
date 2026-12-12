@@ -14,6 +14,7 @@ import { LoadingRows } from "@/components/portal/LoadingRows";
 import { Notice } from "@/components/portal/Notice";
 import { SaveBar } from "@/components/portal/SaveBar";
 import { SellerPageHeader } from "./SellerPageHeader";
+import { ShopBreakSection } from "./ShopBreakSection";
 import { ModuleUnavailable, isForbidden } from "./ModuleUnavailable";
 import { useAuth } from "@/lib/auth/AuthContext";
 import { getSellerVendor, setSellerDiscount, updateSellerStorefront } from "@/lib/api";
@@ -433,6 +434,8 @@ export function SellerStorefrontClient() {
             </p>
           )}
         </FormSection>
+
+        <ShopBreakSection vendor={vendor} onChange={setVendor} />
       </FormPage>
     </div>
   );
