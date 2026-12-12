@@ -1,0 +1,75 @@
+{
+  "expo": {
+    "name": "Homekrafted",
+    "slug": "homekrafted",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "scheme": "homekrafted",
+    "userInterfaceStyle": "light",
+    "newArchEnabled": true,
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "ios": {
+      "bundleIdentifier": "in.homekrafted.app",
+      "supportsTablet": true,
+      "infoPlist": {
+        "NSLocationWhenInUseUsageDescription": "Homekrafted uses your location to show kitchens that deliver to you and how far away they are. You can pick your area by hand instead.",
+        "LSApplicationQueriesSchemes": [
+          "tez",
+          "phonepe",
+          "paytmmp",
+          "bhim",
+          "credpay",
+          "upi"
+        ]
+      },
+      "icon": "./assets/icon.png"
+    },
+    "android": {
+      "package": "in.homekrafted.app",
+      "permissions": [
+        "ACCESS_COARSE_LOCATION",
+        "ACCESS_FINE_LOCATION"
+      ],
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#F4F3F0"
+      }
+    },
+    "plugins": [
+      "expo-router",
+      "expo-secure-store",
+      "expo-status-bar",
+      "expo-font",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Homekrafted uses your location to show kitchens that deliver to you and how far away they are. You can pick your area by hand instead."
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Homekrafted needs your photo library so you can pick a profile picture. It is optional — you can choose a drawn character instead, or none at all.",
+          "cameraPermission": "Homekrafted uses the camera so you can take a profile picture. It is optional — you can choose a drawn character instead, or none at all."
+        }
+      ],
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "resizeMode": "contain",
+          "backgroundColor": "#F4F3F0"
+        }
+      ]
+    ],
+    "experiments": {
+      "typedRoutes": true
+    },
+    "icon": "./assets/icon.png",
+    "web": {
+      "favicon": "./assets/favicon.png"
+    }
+  }
+}
