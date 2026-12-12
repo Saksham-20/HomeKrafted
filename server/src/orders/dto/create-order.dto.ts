@@ -104,6 +104,16 @@ export class CreateOrderDto {
   express?: boolean;
 
   /**
+   * "Gift wrap this order" (2026-12-13). Checkout's tick wraps the whole
+   * parcel, so it is order-level and sets every line's `giftWrap`; a line
+   * already wrapped in the cart stays wrapped. Before this field the tick
+   * reached nothing — `CartItem.giftWrap` has no write path from checkout.
+   */
+  @IsOptional()
+  @BooleanField()
+  giftWrap?: boolean;
+
+  /**
    * How it reaches the buyer (2026-09-17). Optional, and absent means
    * `standard` — every client written before this keeps working
    * unchanged.

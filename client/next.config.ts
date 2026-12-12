@@ -73,6 +73,15 @@ const nextConfig: NextConfig = {
     ];
   },
 
+  /**
+   * `/join?ref=CODE` is the referral link the account pages (web and app)
+   * share; it had no page and 404'd. The query string carries through, and
+   * the sign-in form sends `ref` as `referredByCode`.
+   */
+  async redirects() {
+    return [{ source: "/join", destination: "/signup", permanent: false }];
+  },
+
   async rewrites() {
     return [{ source: "/uploads/:path*", destination: `${API_ORIGIN}/uploads/:path*` }];
   },

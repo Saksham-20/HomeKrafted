@@ -654,6 +654,7 @@ export function CheckoutClient() {
         campusPhone: isCampus ? campusPhone.trim() || undefined : undefined,
         express: express || undefined,
         expressFee: express ? expressFee : undefined,
+        giftWrap: giftWrap || undefined,
       });
     } catch (err) {
       setFormError(apiErrorMessage(err, "We couldn't place this order. Nothing was charged — please try again."));
@@ -1175,7 +1176,9 @@ export function CheckoutClient() {
       {wantsCard && (
         <Textarea
           label={`Message card (${giftMessage.length}/200)`}
-          placeholder="Add a short note — the maker writes it out by hand (max 200 characters)."
+          placeholder="Happy birthday, Meera! Love, Asha"
+          // Etsy sellers' commonest gift complaint is a card with no sender; the maker copies ours word for word.
+          hint="The maker writes it out by hand, word for word — sign it so they know who it's from."
           value={giftMessage}
           maxLength={200}
           onChange={(event) => setGiftMessage(event.target.value.slice(0, 200))}

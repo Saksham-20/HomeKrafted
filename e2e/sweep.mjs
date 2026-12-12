@@ -163,12 +163,16 @@ const ROUTES = [
   ['/seller/storefront', 'seller'],
   ['/seller/reviews', 'seller'],
   ['/seller/analytics', 'seller'],
+  // The walkthrough of portal changes (lib/seller-whats-new.ts).
+  ['/seller/whats-new', 'seller'],
 
   ['/admin', 'admin'],
   ['/admin/sellers', 'admin'],
   ['/admin/catalog', 'admin'],
   [`/admin/catalog/${F.ownListing}`, 'admin'],
   ['/admin/catalog/reviews', 'admin'],
+  // Assisted onboarding — several of one HomeKrafter's products on one screen.
+  ['/admin/catalog/bulk', 'admin'],
   // 2026-09-19 — which listings lead the default browse, and in what order.
   ['/admin/catalog/featured', 'admin'],
   // G1 — the gift taxonomy screens.

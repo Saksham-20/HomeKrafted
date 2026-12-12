@@ -12,6 +12,7 @@ import {
   Menu,
   Package,
   ShoppingBag,
+  Sparkles,
   Star,
   Store,
   UserRound,
@@ -99,6 +100,8 @@ const HOMEKRAFTER_NAV: SellerNavItem[] = [
   { label: "About you", href: "/seller/profile", icon: UserRound, group: "Your shop" },
   { label: "Reviews", href: "/seller/reviews", icon: Star, group: "Your shop" },
   { label: "Earnings & payouts", href: "/seller/payouts", icon: Wallet, group: "Money", short: "Earnings" },
+  // 2026-12-13 — the walkthrough of every portal change (`lib/seller-whats-new.ts`).
+  { label: "What's new", href: "/seller/whats-new", icon: Sparkles, group: "Overview" },
 ];
 
 /**

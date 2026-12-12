@@ -1,0 +1,27 @@
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--hk-s5);
+}
+
+/* A created row folds to one line, so the page shows what is left to do. */
+.savedRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--hk-s3);
+  padding: var(--hk-s3) var(--hk-s4);
+  background: var(--hk-surface);
+  border: 1px solid var(--hk-border);
+  border-radius: var(--hk-r-md);
+  color: var(--hk-ink);
+}
+
+.savedRow a {
+  color: var(--hk-pine);
+}
+
+.addRow {
+  display: flex;
+}

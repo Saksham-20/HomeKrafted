@@ -1,0 +1,79 @@
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--hk-s4);
+  margin-bottom: var(--hk-s5);
+  padding: var(--hk-s5);
+  background: var(--hk-surface);
+  border: 1px solid var(--hk-border);
+  border-radius: var(--hk-r-lg);
+}
+
+.head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--hk-s3);
+}
+
+.heading {
+  margin: 0;
+  font-family: var(--hk-font-display);
+  font-size: 20px;
+  color: var(--hk-pine);
+}
+
+.count {
+  flex: none;
+  white-space: nowrap;
+  font-size: 14px;
+  color: var(--hk-muted);
+}
+
+.steps {
+  display: flex;
+  flex-direction: column;
+  gap: var(--hk-s3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.steps li {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--hk-s3);
+  font-size: 15px;
+  color: var(--hk-ink);
+}
+
+.tick {
+  flex: none;
+  color: var(--hk-pine);
+}
+
+.open {
+  flex: none;
+  color: var(--hk-muted);
+}
+
+.text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.done .text {
+  color: var(--hk-muted);
+}
+
+.link {
+  font-weight: 600;
+  color: var(--hk-pine);
+}
+
+.detail {
+  font-size: 13px;
+  color: var(--hk-muted);
+}
+

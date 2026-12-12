@@ -179,10 +179,15 @@ export function CatalogClient() {
              except a HomeKrafter's own portal, so Homekrafted could not
              sell anything under its own name and an operator could not
              type a kitchen's products up for them. */
-          <Button variant="primary" size="sm" onClick={() => router.push("/admin/catalog/new")}>
-            <Plus size={15} strokeWidth={2} aria-hidden="true" />
-            New listing
-          </Button>
+          <>
+            <Button variant="secondary" size="sm" onClick={() => router.push("/admin/catalog/bulk")}>
+              Add several for a HomeKrafter
+            </Button>
+            <Button variant="primary" size="sm" onClick={() => router.push("/admin/catalog/new")}>
+              <Plus size={15} strokeWidth={2} aria-hidden="true" />
+              New listing
+            </Button>
+          </>
         }
       />
       <CatalogTabs active="products" pendingSuggestions={pendingSuggestions} />

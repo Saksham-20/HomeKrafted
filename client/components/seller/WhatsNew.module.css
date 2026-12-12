@@ -1,0 +1,71 @@
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--hk-s4);
+  margin-bottom: var(--hk-s5);
+  padding: var(--hk-s5);
+  background: var(--hk-surface);
+  border: 1px solid var(--hk-border);
+  border-radius: var(--hk-r-lg);
+}
+
+.head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--hk-s3);
+}
+
+.heading {
+  margin: 0;
+  font-family: var(--hk-font-display);
+  font-size: 20px;
+  color: var(--hk-pine);
+}
+
+.all,
+.cta {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--hk-pine);
+}
+
+.entry + .entry {
+  padding-top: var(--hk-s4);
+  border-top: 1px solid var(--hk-border);
+}
+
+.date {
+  margin: 0;
+  font-size: 13px;
+  color: var(--hk-muted);
+}
+
+.title {
+  margin: var(--hk-s1) 0 0;
+  font-family: var(--hk-font-display);
+  font-size: 18px;
+  color: var(--hk-ink);
+}
+
+.summary {
+  margin: var(--hk-s2) 0 0;
+  font-size: 15px;
+  color: var(--hk-ink);
+}
+
+.steps {
+  margin: var(--hk-s3) 0;
+  padding-left: var(--hk-s5);
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--hk-ink);
+}
+
+.steps li + li {
+  margin-top: var(--hk-s1);
+}
+
+.foot {
+  display: flex;
+}

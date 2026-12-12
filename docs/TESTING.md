@@ -266,6 +266,16 @@ money may have moved. Not manually reproducible on demand: a payment that
 lands **after** the order was returned is credited to the wallet (and the
 buyer told), covered by `server/test/e2e/return-to-cart.e2e-spec.ts`.
 
+**On the app.** (1) Dismiss the Razorpay sheet at checkout: expect the
+**"Payment not finished"** panel, an empty cart bar, and **Pay** / **Return
+items to cart**. (2) Return with an item the maker has since paused: expect
+the skipped list with its reason and a **Continue** button (from checkout) or
+**Go to your cart** (from an order). (3) **Orders → Pay now** opens the order
+(paying happens on its detail screen, because the payment method is fixed
+when the order is created); **Return items to cart** there lands on `/cart`
+and the order leaves the list. (4) A wallet order the balance can't cover:
+**Return items to cart** is the way out.
+
 ### The HomeKrafter menu
 
 The portal nav is four groups now — **Overview** (Today, Sales & trends,
@@ -799,7 +809,10 @@ Sign in as **Ananya**.
 - Profile — edit name, phone
 - Addresses — add, edit, set default, delete
 - Notifications
-- Referrals — referral code and sharing
+- Referrals — referral code and sharing. **The shared link (2026-12-13):**
+  open `/join?ref=<code>` signed out — it lands on the sign-in form with the
+  same `?ref=`. Create a new account there with a password; the referrer's
+  Referrals page should list the invite
 - Support page — raise a ticket, then check it appears under **Your
   tickets** on that same page with the message you sent
 - **Reviews** (`Account → Reviews`) — Ananya has two delivered orders, so
@@ -1539,6 +1552,47 @@ could not face the form.
 > error, because no request was ever made. If you tested this before and
 > concluded the form was broken, it was.
 
+### "Getting your shop ready" for new HomeKrafters (2026-12-13)
+
+- Sign in as a HomeKrafter with fewer than 3 products on sale. Under the greeting
+  on **Today**: "Getting your shop ready", "N of 3 done", and three steps — Tell
+  buyers about you (with "% done"), Add your first product, Have 3 products on sale
+  (with how many are on sale and how many await approval). Undone steps are links.
+- A HomeKrafter with a complete About you page and 3+ products on sale sees no card.
+
+### "What's new" for HomeKrafters (2026-12-13)
+
+Sign in as a HomeKrafter and open **Today** (`/seller`). A **New in your
+portal** card sits under the greeting: each change, its date, numbered steps
+to try it, and a link where there is one. Worth trying:
+
+- Press **Got it**: the card goes and stays gone on reload. On another
+  browser or phone it shows again (remembered per device, on purpose).
+- **What's new** in the side nav (or **More** on a phone) opens
+  `/seller/whats-new`, the full list. Opening it also hides the card.
+- A HomeKrafter who has never pressed Got it sees the two newest updates,
+  not the whole history.
+
+### Several listings for one HomeKrafter at once (2026-12-12)
+
+**Admin → Catalog → "Add several for a HomeKrafter"** (`/admin/catalog/bulk`):
+the "type it up for them" path for a maker who sent five photos and a price
+list over WhatsApp. One card per product — photo, name, category, the maker's
+price, how many they can make, a description, and only the questions that
+category can't be saved without (a size for crochet, ingredients for food).
+Gifts also ask "Days to make" for made-to-order pieces. Worth trying:
+
+- Press Create with nothing filled in: it refuses, marks every missing field
+  and takes you to the first. **No HomeKrafter picked** is refused too —
+  there is no platform option here (use "New listing" for that).
+- Fill one product, press **Add another product**: the new card keeps the
+  category of the one before.
+- Create three: each goes live straight away and folds to a single
+  "— live · Add more details" line (opens the full editor for occasions,
+  colours, extra sizes). Press Create again and **nothing is created twice**
+  — only cards still open are sent.
+- A price of ₹0 or blank is refused here, though the single form allows it.
+
 ### Adding an occasion, and searching for one (M43)
 
 Until now nothing in the product could *create* an occasion — the list
@@ -1659,7 +1713,7 @@ until now — they looked like buttons and nothing happened.
   **Gift wrap**. Press **Add to cart**, then go to Checkout: the gift
   section should already have both ticked and the message you typed
   already in the box. Nothing to find again.
-- **Gift wrap this order** is new at checkout too. Tick it, place the
+- **Gift wrap this order** is new at checkout too (it was never saved until 2026-12-13 — a failure here before that date was that bug). Tick it, place the
   order, and open it from Order history — each line should read
   "· gift wrapped". The HomeKrafter's own order screen shows the same,
   plus the message card in a box saying "write this out", which is the

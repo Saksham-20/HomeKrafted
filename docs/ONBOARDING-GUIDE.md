@@ -88,6 +88,18 @@ Expected behavior:
 
 This forced rotation is part of the security model and should not be bypassed.
 
+## Step 5: List their products for them (don't wait for them)
+
+A maker who sent photos and prices over WhatsApp can be live before they ever
+sign in:
+
+- `/admin/catalog/bulk` ("Add several for a HomeKrafter" on the Catalog
+  screen): pick their storefront, one card per product, Create. Listings go
+  live straight away — the admin is the review.
+- `/admin/catalog/new` for a single product with every field.
+- Set "How many they can make" to at least 1. Stock 0 cannot be added to a
+  cart.
+
 ## Duplicate and edge-case handling
 
 - Duplicate application from existing HomeKrafter: reject duplicate and help recover access.

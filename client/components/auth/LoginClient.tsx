@@ -196,6 +196,8 @@ export function LoginClient({ socialConfig }: LoginClientProps) {
         identifier: identifier.trim(),
         password,
         name: withName?.trim() || undefined,
+        // From a shared `/join?ref=CODE` link; only read when this creates the account.
+        referredByCode: new URLSearchParams(window.location.search).get("ref")?.trim() || undefined,
       });
 
       if (created) {

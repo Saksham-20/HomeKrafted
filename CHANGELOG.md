@@ -1,5 +1,87 @@
 # Changelog
 
+## 2026-12-13 (latest) — From other marketplaces: a first-week checklist, signed gift cards
+
+Researched Etsy, Meesho, Amazon Karigar and iTokri for what smooths buying and
+selling. Two changes needed no decision and no migration:
+
+- **HomeKrafter dashboard: "Getting your shop ready"** (`components/seller/GettingStarted.tsx`,
+  `lib/seller-getting-started.ts` + spec). Etsy's open-your-shop steps and Karigar's
+  first-30-days hand-holding, as three steps from numbers the portal already reads:
+  About you complete, first product added, 3 products on sale (with how many await
+  approval). A step whose read failed is left out, never shown as undone; the card
+  disappears once every step is done. Not in the app yet.
+- **Message card asks to be signed**, web and app. Etsy sellers' commonest gift
+  complaint is a card with no sender; the maker copies ours word for word.
+- **Not added to `seller-whats-new.ts` yet** — that file is for what is live; add the
+  checklist entry in the deploy that ships it.
+
+## 2026-12-13 (later) — Apps working: lint clean, gift wrap saved, referral link, policy links
+
+- **Gift wrap was never saved, web or app.** `POST /orders` takes `giftWrap`;
+  every line of the order is marked wrapped. Web and app checkouts send it. Free:
+  the product page still says "Gift wrap (+₹40)" and nothing charges ₹40 — an
+  owner decision, left as it is.
+- **Referral link 404'd.** Both account pages share `homekrafted.in/join?ref=CODE`,
+  which had no page. `/join` now redirects to `/signup` with the query kept, and the
+  sign-in form sends `ref` as `referredByCode` on the password route (the server
+  only reads it when the account is created). The WhatsApp-code route still drops it
+  — `VerifyOtpDto` has no such field.
+- **App, shopper:** lint was 10 errors / 5 warnings, now clean. A real bug among
+  them: Home called `useCategories` conditionally. The HomeKrafter profile screen
+  no longer overwrites typing when its data refetches. HomeKrafter screens say
+  "HomeKrafter"/"Your shop" instead of "Chef Mode"/"Kitchen Operations"/"KDS".
+  A new "On the website" card links Products, Shop page, Sales & trends and What's
+  new to the web portal. Account → Help links Privacy policy, Terms of use and
+  Cancellations & returns (privacy also when signed out). Home's gift rail and the
+  default sort on the gift and food grids put featured listings first
+  (`@shared/home-rails`); the gift rail no longer needs a review to show a listing,
+  so a new catalogue is not an empty rail. "Shipped across India" removed.
+- **Checks:** app — typecheck, lint, 44 suites / 727 tests, iOS + Android export,
+  bundle check. Rider — typecheck, lint, 51 suites / 743 tests, Android export.
+  Server unit 137 suites / 1,526 tests. Client lib jest 1,933 tests. Nothing run on
+  a device; server e2e not run.
+
+## 2026-12-13 — App parity: checkout follows "Deliver to ISB only", theme regenerated
+
+`mobile/` is still untracked, so this is local-only until it is committed.
+
+- **Checkout** (`mobile/app/checkout.tsx`) now reads `client/lib/checkout/destinations.ts`
+  and `checkoutModeOf`, as the web does. A gift basket shows "Who it's for" with
+  "Deliver to me" and "Send as a gift" disabled and tagged Coming soon, and
+  "Deliver to ISB" chosen: no address asked for, delivery Free, an optional
+  handover phone, and `deliveryMode: "isb-campus"` with no shipments. A food basket
+  is unchanged. Gift wrap and the message card show on every destination, as on the
+  web. Three new cases in `test/checkout-screen.spec.tsx`.
+- **Theme**: `npm run theme` picked up `--hk-pine-turn`, `--hk-r-control` and
+  `--hk-r-tab`; `theme-parity.spec.ts` was failing on them.
+- Two payment comments that said "there is no client verify endpoint" now say the
+  app does not call it.
+- App: typecheck clean, lint clean on the changed files, jest 44 suites / 724 tests.
+  Not run on a device or simulator.
+
+## 2026-12-13 — HomeKrafter portal: "What's new" walkthrough
+
+- **`client/lib/seller-whats-new.ts`** is the list of portal changes,
+  newest first, each a short walkthrough (what's new, steps to try it,
+  where). `/seller` shows the ones a maker hasn't dismissed as a "New in
+  your portal" card ("Got it" hides them, remembered per device);
+  **`/seller/whats-new`** (nav, and More on phones) keeps them all. Seeded
+  with the two live seller-facing changes: the phone bar (12-04) and the
+  quicker Add a product (11-24). New rule in CLAUDE.md's docs-upkeep
+  table: a change a HomeKrafter can see gets an entry once it is live.
+
+## 2026-12-12 — Admin: several listings for one HomeKrafter on one screen
+
+- **`/admin/catalog/bulk`** ("Add several for a HomeKrafter" on Catalog): an
+  operator types up a maker's WhatsApp photos and prices as one card per
+  product — photo, name, category, maker's price, how many they can make,
+  description, plus only the questions the category requires; gifts ask
+  days to make. Same `validateListingForm` / `toSellerListingInput` as the
+  single form and the same `POST /admin/catalog/products`, so listings go
+  live immediately. Created one at a time: a refusal lands on its own card,
+  a retry never duplicates. No server change, no migration.
+
 ## 2026-12-04 — Mobile web: HomeKrafter portal dock, /sell on a phone, header and drawer
 
 Audited at 390px (impeccable adapt + apple-design), then fixed:

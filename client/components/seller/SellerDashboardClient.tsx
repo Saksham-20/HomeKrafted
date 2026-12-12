@@ -12,6 +12,8 @@ import { kitchenLoading, MAKER_LOADING } from "@/lib/kitchen-copy";
 import { SellerPageHeader } from "./SellerPageHeader";
 import { StatCard } from "./StatCard";
 import { AvailabilityPanel } from "./AvailabilityPanel";
+import { WhatsNewCard } from "./WhatsNew";
+import { GettingStarted } from "./GettingStarted";
 import styles from "./SellerDashboardClient.module.css";
 
 /**
@@ -119,6 +121,12 @@ export function SellerDashboardClient() {
         title={`Hi, ${seller.displayName}`}
         subtitle="Here's how things are going today."
       />
+
+      {/* Portal changes they have not seen yet; nothing once they're caught up. */}
+      <WhatsNewCard />
+
+      {/* The first-week checklist; gone once the shop is open. */}
+      {s ? <GettingStarted snapshot={s} /> : null}
 
       {/* Today's work, before today's numbers (M37): the counts a
           cook opens the portal for in the morning, each linking to the

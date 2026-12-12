@@ -234,6 +234,7 @@ export interface AuthContextValue {
     identifier: string;
     password: string;
     name?: string;
+    referredByCode?: string;
   }) => Promise<{ role: UserRole; created: boolean }>;
   /** Step 1 of the code route — `POST /auth/otp/request`. Takes a mobile number or an email. */
   requestOtp: (identifier: string) => Promise<void>;
@@ -703,6 +704,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     identifier: string;
     password: string;
     name?: string;
+    referredByCode?: string;
   }): Promise<{ role: UserRole; created: boolean }> {
     if (mock) {
       setSignedIn(true);

@@ -357,7 +357,7 @@ export class OrdersService {
                 commissionPct: resolved.commissionPct,
                 gstPct: resolved.gstPct,
                 addressId: addressIdByItemId.get(item.id)!,
-                giftWrap: item.giftWrap,
+                giftWrap: item.giftWrap || dto.giftWrap === true,
               };
             }),
           },

@@ -11,11 +11,11 @@ import type { CheckoutMode } from "@/lib/cart/checkout-mode";
  * Reopening one is a flip in `DESTINATION_OPEN` and nothing else — with all
  * three open the screen is what it was before this file existed.
  *
- * **This is the web's gate, not the server's.** `POST /orders` still takes
- * a standard order, because the native app has no ISB option and would
- * have no way left to check out. Refuse it server-side the day both
- * clients offer ISB, or the switch is a closed door on one screen only —
- * see "Food is coming soon" in CLAUDE.md for the shape to copy.
+ * **This is the clients' gate, not the server's.** The web and the native
+ * app (`mobile/app/checkout.tsx`, 2026-12-13) both read it, but
+ * `POST /orders` still takes a standard gift order, so an older app build
+ * or a hand-made request gets through. Refusing it server-side is the
+ * remaining step — `server/src/common/food-orders.ts` is the shape to copy.
  *
  * Pure and DOM-free: `client/lib` is compiled by the native app too.
  */

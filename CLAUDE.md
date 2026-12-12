@@ -231,6 +231,7 @@ same commit:
 | Domain model / roles / channel rules | `CLAUDE.md` (this file) + `docs/DATA-MODEL.md` |
 | Any endpoint added/changed/removed | `docs/API.md` |
 | Anything a tester can see or click | `docs/TESTING.md` |
+| Anything a HomeKrafter can see, once it is live | an entry in `client/lib/seller-whats-new.ts` (their walkthrough) |
 | Env vars, services, deploy steps, rate limits | `docs/DEPLOY.md` |
 | A gap you fixed that the audit listed | mark it ✅ in `docs/PRODUCTION-AUDIT.md` |
 | A milestone's worth of work | `CHANGELOG.md` (one entry per milestone) |

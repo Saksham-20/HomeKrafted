@@ -86,6 +86,8 @@ export interface CreateOrderInput {
   express?: boolean;
   /** Mock mode only: the express fee to add, as the server would from settings. */
   expressFee?: number;
+  /** "Gift wrap this order": the server wraps every line (2026-12-13). */
+  giftWrap?: boolean;
 }
 
 /** Mock-mode-only in-memory order "table" — see `createOrder`'s doc comment. */
@@ -163,7 +165,7 @@ export async function createOrder(input: CreateOrderInput): Promise<Order> {
       quantity: line.quantity,
       price: line.price,
       addressId: line.addressId,
-      giftWrap: line.giftWrap ?? false,
+      giftWrap: (line.giftWrap ?? false) || input.giftWrap === true,
     }));
 
     const shippingAddressIds = [...new Set(input.shipments.map((s) => s.addressId))];
@@ -212,6 +214,7 @@ export async function createOrder(input: CreateOrderInput): Promise<Order> {
       campusDrop: input.campusDrop,
       campusPhone: input.campusPhone,
       express: input.express || undefined,
+      giftWrap: input.giftWrap || undefined,
     },
     { idempotencyKey: input.idempotencyKey },
   );
