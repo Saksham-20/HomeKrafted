@@ -116,7 +116,9 @@ the old page's visible questions). Words, pictures and doors live in
   `OccasionsBand` (occasion doors + what a dated delivery includes) →
   bestsellers (the site's `ProductGridCard` in a white frame on a native
   scroll-snap row) → two promos → "Shop gifts by recipient"
-  (`/gifts?recipient=…`) + the meal-plans card → `MissionBand` (the
+  (`/gifts?recipient=…`) + the meal-plans card → the winter trio
+  (`SEASON.trio` through `PromoPair`: Secret Santa under ₹500, corporate,
+  hampers; 2026-12-02) → `MissionBand` (the
   brand line, the vision, `Achievements`) → `ComingSoonPair` (The Salt
   Magic, Home Services) → `EntrepreneurBand` (the six tracks) → "The
   Homekrafted app — coming soon" (`AppSoon` with a waitlist form; store
@@ -139,10 +141,15 @@ the old page's visible questions). Words, pictures and doors live in
   server renders the target date, `<time>` formatted in `Asia/Kolkata`,
   and the digits fill in on the client, `aria-hidden` so a screen reader
   is not read a ticking number.
-- **No generated pictures.** The mockup's were; every picture here is
-  logged Pexels stock or the owner's first-build catalogue photography. A
-  door whose subject has no such photo gets a drawn line icon, never a
-  stand-in that pretends.
+- **No generated product pictures.** A listing, product card, bestseller
+  row or anything that reads as "this item, for sale" shows the maker's
+  photograph, logged stock or `ImageSlot`'s placeholder — never generated
+  art. **Banners, category/occasion art and decoration may be generated**
+  (owner, 2026-12-02): the launch banner, the promo cards and winter trio,
+  The Salt Magic's and Home Services' backdrops, the ten occasion doors,
+  the six recipient circles and the pine decoration are, and each is
+  logged in `docs/IMAGE-LICENSES.md`. A door whose subject has neither gets a drawn
+  line icon, never a stand-in that pretends.
 - **Data, not the mockup's listings.** Bestsellers come from the admin's
   `bestsellers-*` collections, else featured-then-top-rated; nothing live
   means no row. A category door narrows `/shop` only when that shelf is in
@@ -173,6 +180,17 @@ the old page's visible questions). Words, pictures and doors live in
   strip under it. Below 1190px `DeliveryLine` keeps its own centred line.
   Inner pages keep the always-open, typable field (`header-capacity.spec.ts`).
   Its edge shadow appears once `#hk-hero-section` has scrolled under it.
+- **On phones (≤900px) the home bar tucks away while scrolling down**
+  and returns on any scroll up or when focus enters it (`data-tucked`,
+  8px hysteresis, never within 160px of the top). Inner pages' headers
+  are not sticky, so they have no tuck.
+- **Below 1190px inner pages get the search field as a row of its own**
+  under the logo row (2026-12-04, `.mobileSearch`) — not on `/` (its bar is
+  the client's composition) nor `/search`. It renders after the main row
+  because `header-capacity.spec.ts` reads the header's *first* search form
+  as the desktop one. On touch screens the header's icon controls are 44px
+  (`pointer: coarse`); the drawer opens with Account · Wishlist · Wallet
+  tiles under its search, ahead of the 13 menu rows.
 - **The menu is the client's 13 items (2026-11-29), `lib/data/site.ts#primaryNav`
   plus the season's tab after Home.** The phone drawer lists all 13 in
   order. The desktop strip folds the `soon: true` items (The Salt Magic,

@@ -1,5 +1,121 @@
 # Changelog
 
+## 2026-12-04 — Mobile web: HomeKrafter portal dock, /sell on a phone, header and drawer
+
+Audited at 390px (impeccable adapt + apple-design), then fixed:
+
+- **HomeKrafter portal:** a bottom dock on phones (Today · Orders ·
+  Products · Earnings · More) replaces the ten-item strip, which showed
+  about two items and hid "Switch to shopping" below 560px. **More** is a
+  bottom sheet (focus-trapped, Escape/scrim close, closes on navigation)
+  with the remaining pages, Switch to shopping and Sign out. The dock is
+  translucent, clears the home indicator, hides while typing; `SaveBar`
+  rides above it via `--hk-dock-height`. Dashboard numbers are two-up;
+  "+ Add an item" and the availability toggles are 44px targets.
+- **/sell:** a "Start your application" jump button on phones; benefits
+  as a swipe rail and steps as numbered rows (the form starts ~300px
+  sooner); mono caps labels → Hanken sentence case per `DESIGN.md`; the
+  two disclosure buttons and the specialty chips are 44px on touch; name,
+  email, mobile and business name carry `autocomplete`.
+- **Header:** inner pages below 1190px show the search field as its own
+  row (it was only inside the drawer); search keyboards say "Search";
+  icon controls are 44px on touch with press feedback.
+- **Drawer:** Account · Wishlist · Wallet tiles sit under the search
+  instead of after 17 rows; hover tints only where there is hover;
+  `overscroll-behavior: contain`; safe-area padding; the "More ways to
+  order" heading is Hanken, not mono caps.
+- **Account section:** no strip on phones — the overview lists every
+  section the tiles don't ("More in your account") and each page opens
+  with a shared "‹ Account" back link (`AccountBackLink`), replacing the
+  mono "ACCOUNT" eyebrow; Profile's Sign out lost its grey UA box.
+- **Home page on phones:** the sticky bar tucks on scroll down and returns
+  on scroll up (it was ~96px of every screen); the winter trio is a swipe
+  rail and the achievements stay two-up (`/about` too) — 1,150px shorter;
+  touch hit areas on the product-card heart and "+", Pause snow and the
+  delivery line, with no visual change.
+- `e2e/tests/portal-nav.spec.ts`: the seller case asserts the dock, the
+  account case the section list and the way back.
+- **Page-by-page phone sweep** (390px, every seller, account and shop
+  route; overflow, squeezed text, sub-44px targets under touch). Products
+  rows were the one real break (seen on an iPhone: the name squeezed to a
+  letter, the stock line one word per line) — now photo + name/facts, then
+  price + status, then actions, with 44px action buttons on touch. Also:
+  Analytics numbers two-up; scroll shadows on the status filters and the
+  form section strip; 4-across characters on the shop page; touch hit
+  areas for back links, photo remove, colour swatches, the "+ N more"
+  toggle, combobox token "×", the size-row bin, browse filter pills and
+  the product pincode check; "Question 1 of 4" and size labels in Hanken
+  instead of mono caps.
+
+## 2026-12-04 — Admin panel: a search and the missing filters on every queue
+
+- **Search box** on Payouts (HomeKrafter, shop, email, phone, bank
+  reference), Support (subject, order reference, customer), Wallet (name,
+  email, phone), Corporate & bulk (company, contact, email, phone,
+  occasion), Waitlists (name, email, phone, city) and HomeKrafters (name,
+  shop, and now email or phone). Users, Orders and Catalog already had one.
+- **New filters:** Orders — one named status (Pending payment … Returned)
+  next to Live; picking one switches the module to Marketplace, since
+  snack orders have their own status words. Catalog — Handmade / Food.
+  Reviews — a star rating, and Flagged / Hidden now filter **in SQL**
+  (they used to narrow the loaded page of 50, so a flagged review on
+  page 3 was invisible) with whole-table counts. Corporate — Corporate
+  only / Bulk only.
+- Every filter runs on the server; the queue-wide counts above each list
+  (waiting, pending, liability) never move with the filter or the search.
+  One shared `useDebouncedSearch` hook (`components/portal/`) — a settled
+  term restarts at page one in the same render.
+- Server: `q` on `GET /admin/payouts`, `/admin/support/tickets`,
+  `/admin/wallet`, `/admin/corporate-inquiries`, `/admin/interest-signups`;
+  `status`/`rating`/`q` + `summary` on `/admin/catalog/reviews`; `status`
+  on `/admin/orders`; `type` on corporate; email/phone on `/admin/sellers`.
+  No migration. Spec: `server/test/e2e/admin-filters.e2e-spec.ts`.
+
+## 2026-12-02 — Home page: festive colour, photographed banners, a new Occasions band
+
+The client's brief: less whitespace, more colour, a festive feel, beautiful
+banners (some with gifts as backgrounds), a more beautiful Occasions
+section. Copy, section order and data unchanged.
+
+- **Tighter rhythm:** section gap 24–36px (was 40–64px), smaller heading
+  margins; the mission statement is a mint banner instead of a headline on
+  the paper.
+- **Banners:** the Winter Edit launch strip is a photographed rani banner
+  (gifts on the right, countdown in turmeric tiles); both promo cards and
+  The Salt Magic are full-bleed photo banners with the words on the
+  picture's plain side.
+- **Occasions:** a white sheet under CSS bunting, six colour-blocked photo
+  doors (FNP-style, `lib/occasion-tiles.ts`), the delivery promises as one
+  strip; a swipe rail on phones.
+- **Colour:** six festive pastels dealt out to the trust marks, mood
+  labels, recipient badges and promise chips (`Swatches.module.css`); the
+  frost badge lets a host tint its glyph (`--frost-ink`).
+- **Generated art is allowed for banners, categories and decoration**
+  (owner, 2026-12-02) — never for product photographs. Logged in
+  `docs/IMAGE-LICENSES.md`.
+- **Second pass, same day** (client's reference image; "more coloured
+  sections", "less gradients, more banners, darker colours"):
+  - Sections sit on translucent sheets (`Sheet.module.css`; client: "not
+    every section should be solid… translucent", "a translucent gradient"):
+    one hue fading from ~20% to ~5% over the paper, which shows through —
+    mood tiles and the app panel on winter blue, bestsellers on cranberry,
+    the recipient row on cinnamon. The trust strip is a raised white card;
+    the Occasions and mission washes are gone.
+  - Banners are dark: both promo cards (spruce food, plum gifts), a new
+    winter trio — Secret Santa under ₹500, corporate quote, hampers — and
+    Home Services joins The Salt Magic as a photo banner. Cream type,
+    turmeric doors.
+  - Recipients are FNP-style round pictures (generated category art).
+  - Winter decoration: pine corners on the mood sheet, a pine garland
+    either side of the Bestsellers title (in place of its hairlines), snow
+    over the launch banner's gifts, and a faint tile of the site's own line
+    icons (snowflakes, pines, gifts) on the page's paper.
+  - Snow lies *on* things (client: "the snow should follow the shapes"):
+    the Winter Edit band's and meal-plans card's caps rise above the edge,
+    round over the corners and overhang the sides (`SnowCap` `.hug`); an
+    icon badge's snow is a lifted copy of its own circle or rounded square
+    (`FrostBadge`). The hero and footer keep the plain cap.
+
 ## 2026-12-01 — WhatsApp coverage: snack orders on MSG91, delivery codes, co-maker and rider notices
 
 - **Snack orders arrive again**: `POST /whatsapp/webhook/msg91` reads MSG91's
@@ -965,6 +1081,27 @@ sheet).
   `orders-mock.spec.ts`; `payments-guard.spec.ts` and `silent-failure.spec.ts`
   updated; four new dialog cases in `e2e/tests/focus-traps.spec.ts`, **listed by
   Playwright but not yet run**.
+
+### App parity (`mobile/` — untracked, so local-only until mobile is committed)
+
+- `src/orders/CompletePayment.tsx` on the order detail screen and as checkout's
+  recovery panel: pay that order, or return its items to the cart (two-step,
+  skipped lines read out first). The Orders list's "Pay now" still only opens
+  the detail — the payment method is fixed at creation — and needs no filter for
+  abandoned orders, which the server drops.
+- Checkout's `Idempotency-Key` is no longer stable for the life of the screen:
+  it is replaced when the order it created is called off. A dismissed or declined
+  sheet re-reads the cart and shows "Payment not finished"; nothing is
+  auto-cancelled. The app still waits on the webhook (`confirmPayment`) and does
+  not call `verify`. `useReturnToCart` invalidates `['orders']` on every outcome
+  and the caller runs `cart.refresh()`.
+- Reuses `client/lib/orders/pending-payment.ts` and
+  `client/lib/payments/complete-payment.ts` unchanged. New:
+  `mobile/test/return-to-cart-api.spec.ts`.
+- **A stale claim left in place:** `mobile/src/payments/confirm-payment.ts:4` and
+  `razorpay.ts:25-28` still say "There is no client verify endpoint". That is
+  false (`POST /payments/razorpay/verify` exists); `docs/APP.md` is corrected and
+  `checkout.tsx`'s header is, but those two comments were not touched.
 
 ### Tests added
 

@@ -77,7 +77,22 @@ export class AdminSupportService {
   async list(status?: SupportTicketStatus, query: ListAdminSupportQueryDto = {}) {
     const page = query.page ?? 1;
     const pageSize = query.pageSize ?? DEFAULT_SUPPORT_PAGE_SIZE;
-    const where = status ? { status } : undefined;
+    const q = query.q?.trim();
+    const contains = { contains: q, mode: 'insensitive' as const };
+    const where: Prisma.SupportTicketWhereInput = {
+      ...(status ? { status } : {}),
+      ...(q
+        ? {
+            OR: [
+              { subject: contains },
+              { orderRef: contains },
+              { user: { name: contains } },
+              { user: { email: contains } },
+              { user: { phone: contains } },
+            ],
+          }
+        : {}),
+    };
 
     const [rows, total, open, inProgress, awaitingReply] = await Promise.all([
       this.prisma.supportTicket.findMany({

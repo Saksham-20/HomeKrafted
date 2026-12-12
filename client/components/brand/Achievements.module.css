@@ -98,8 +98,22 @@
   }
 }
 
+/* Still two up on a phone (2026-12-04): one per row was six cards and
+   ~900px of the home page. Narrower padding; marks scale, never crop. */
 @media (max-width: 560px) {
   .grid {
-    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+
+  .item {
+    padding: 14px 14px 16px;
+  }
+
+  .top {
+    height: 48px;
+  }
+
+  .label {
+    font-size: 14px;
   }
 }

@@ -608,3 +608,11 @@
     background: var(--hk-bg);
   }
 }
+
+/* Under a thumb the pincode box and its Check button are 44px tall. */
+@media (pointer: coarse) {
+  .pincodeInput,
+  .pincodeButton {
+    min-height: 44px;
+  }
+}

@@ -4,14 +4,19 @@ import { MoreLink } from "@/components/ui/MoreLink";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import clsx from "clsx";
-import { Heart, MapPin, Package, User, Wallet as WalletIcon } from "lucide-react";
+import { ChevronRight, Heart, MapPin, Package, User, Wallet as WalletIcon } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import { getAddresses, getOrderHistory } from "@/lib/api";
 import { useAuth } from "@/lib/auth/AuthContext";
 import { useWallet } from "@/lib/wallet/WalletContext";
 import { useWishlist } from "@/lib/wishlist/WishlistContext";
 import { formatCurrency } from "@/lib/format";
+import { ACCOUNT_NAV_ITEMS } from "./AccountShell";
 import styles from "./AccountOverviewClient.module.css";
+
+/** The sections the tiles above already open; the phone list carries the rest. */
+const TILE_HREFS = ["/account", "/account/orders", "/account/addresses", "/account/wishlist", "/account/profile"];
+const LISTED_SECTIONS = ACCOUNT_NAV_ITEMS.filter((item) => !TILE_HREFS.includes(item.href));
 
 /**
  * Account overview (M7a; M8.4a real) — greeting, a wallet-balance
@@ -146,6 +151,24 @@ export function AccountOverviewClient() {
           </Card>
         </Link>
       </div>
+
+      {/* Phones only (2026-12-04): there is no sidebar below 780px, so this
+          page is the way in to every section — the tiles above, then the
+          rest as a list. Each section links back here. */}
+      <nav className={styles.sections} aria-labelledby="account-more-title">
+        <h2 id="account-more-title" className={styles.sectionsTitle}>
+          More in your account
+        </h2>
+        <div className={styles.sectionList}>
+          {LISTED_SECTIONS.map(({ href, label, icon: Icon }) => (
+            <Link key={href} href={href} className={styles.sectionRow}>
+              <Icon size={19} strokeWidth={1.7} aria-hidden="true" className={styles.sectionIcon} />
+              {label}
+              <ChevronRight size={18} strokeWidth={1.8} aria-hidden="true" className={styles.sectionChevron} />
+            </Link>
+          ))}
+        </div>
+      </nav>
     </div>
   );
 }

@@ -39,6 +39,7 @@
 }
 
 .tokenRemove {
+  position: relative;
   display: grid;
   place-items: center;
   width: 18px;
@@ -233,4 +234,14 @@
   font-size: 13px;
   color: var(--hk-pine);
   margin: 0;
+}
+
+/* An 18px "×" is a precision tap on a phone; the invisible ring covers the
+   token's end and a little beyond (only label text sits under it). */
+@media (pointer: coarse) {
+  .tokenRemove::after {
+    content: "";
+    position: absolute;
+    inset: -13px -10px -13px -8px;
+  }
 }

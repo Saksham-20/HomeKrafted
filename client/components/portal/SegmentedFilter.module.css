@@ -69,6 +69,15 @@
     overflow-x: auto;
     scrollbar-width: none;
     -webkit-overflow-scrolling: touch;
+    /* Scroll shadows: a soft edge appears only on a side with more to
+       swipe (the `.hk-strip-fade` recipe, with the white base kept). On a
+       phone the cut-off label alone did not read as scrollable. */
+    background:
+      linear-gradient(to right, var(--hk-surface) 30%, rgb(255 255 255 / 0)) left center / 2.5em 100% no-repeat local,
+      linear-gradient(to left, var(--hk-surface) 30%, rgb(255 255 255 / 0)) right center / 2.5em 100% no-repeat local,
+      linear-gradient(to right, rgb(29 43 35 / 0.14), rgb(255 255 255 / 0)) left center / 1em 100% no-repeat scroll,
+      linear-gradient(to left, rgb(29 43 35 / 0.14), rgb(255 255 255 / 0)) right center / 1em 100% no-repeat scroll,
+      var(--hk-surface);
   }
 
   .group::-webkit-scrollbar {

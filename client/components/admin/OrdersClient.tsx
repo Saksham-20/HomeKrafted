@@ -2,16 +2,19 @@
 
 import { useEffect, useState } from "react";
 import { SearchField } from "@/components/ui/SearchField";
+import { Select } from "@/components/portal/Field";
 import { EmptyState } from "@/components/feedback/EmptyState";
 import { LoadingRows } from "@/components/portal/LoadingRows";
 import { Notice } from "@/components/portal/Notice";
 import { Pager } from "@/components/portal/Pager";
 import { SegmentedFilter } from "@/components/portal/SegmentedFilter";
 import { Toolbar } from "@/components/portal/Toolbar";
+import { useDebouncedSearch } from "@/components/portal/useDebouncedSearch";
 import { AdminPageHeader } from "./AdminPageHeader";
 import { UnifiedOrderRow } from "./UnifiedOrderRow";
 import { useAuth } from "@/lib/auth/AuthContext";
 import { apiErrorMessage, getAllOrdersUnified, type AdminOrderSummary, type AdminOrderType } from "@/lib/api";
+import type { OrderStatus } from "@/lib/types";
 import styles from "./OrdersClient.module.css";
 
 const TYPE_FILTERS: { value: AdminOrderType | "all"; label: string }[] = [
@@ -27,10 +30,23 @@ const TYPE_FILTERS: { value: AdminOrderType | "all"; label: string }[] = [
  * but it's a general "what still needs attention" view, not scoped to
  * one campaign — same status set as `LIVE_*_STATUSES` in
  * `server/src/admin/orders.service.ts` and `lib/api/admin.ts`.
+ *
+ * One named status (2026-12-04) is a marketplace status — snack orders
+ * have their own words for theirs, so picking one shows marketplace only
+ * and the module switches to match. Labels match the row's `StatusPill`.
  */
-const STATUS_FILTERS: { value: "all" | "live"; label: string }[] = [
-  { value: "all", label: "All" },
-  { value: "live", label: "Live" },
+type StatusFilter = "all" | "live" | OrderStatus;
+const STATUS_FILTERS: { value: StatusFilter; label: string }[] = [
+  { value: "all", label: "Any status" },
+  { value: "live", label: "Live — still to deliver" },
+  { value: "pending-payment", label: "Pending payment" },
+  { value: "placed", label: "Placed" },
+  { value: "confirmed", label: "Confirmed" },
+  { value: "packed", label: "Packed" },
+  { value: "shipped", label: "Shipped" },
+  { value: "delivered", label: "Delivered" },
+  { value: "cancelled", label: "Cancelled" },
+  { value: "returned", label: "Returned" },
 ];
 
 /**
@@ -49,22 +65,11 @@ export function OrdersClient() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [typeFilter, setTypeFilter] = useState<AdminOrderType | "all">("all");
-  const [statusFilter, setStatusFilter] = useState<"all" | "live">("all");
-  const [query, setQuery] = useState("");
-  // The value the request is actually made with. Typing a reference is
-  // now a network call per keystroke unless it settles first.
-  const [debouncedQuery, setDebouncedQuery] = useState("");
-
-  useEffect(() => {
-    const timer = window.setTimeout(() => {
-      // Both together: a new search term restarts at page one. Staying on
-      // page 4 of a result set that now has two rows shows an empty screen
-      // and reads as "no orders".
-      setDebouncedQuery(query.trim());
-      setPage(1);
-    }, 300);
-    return () => window.clearTimeout(timer);
-  }, [query]);
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
+  // Typing a reference is a network call per keystroke unless it settles
+  // first; a new term restarts at page one.
+  const { query, setQuery, debouncedQuery } = useDebouncedSearch(() => setPage(1));
+  const namedStatus = statusFilter !== "all" && statusFilter !== "live" ? statusFilter : undefined;
 
   useEffect(() => {
     if (!ready || role !== "admin") return;
@@ -75,6 +80,7 @@ export function OrdersClient() {
         const result = await getAllOrdersUnified({
           type: typeFilter === "all" ? undefined : typeFilter,
           live: statusFilter === "live" ? true : undefined,
+          status: namedStatus,
           q: debouncedQuery || undefined,
           page,
         });
@@ -93,7 +99,7 @@ export function OrdersClient() {
     return () => {
       cancelled = true;
     };
-  }, [ready, role, typeFilter, statusFilter, debouncedQuery, page]);
+  }, [ready, role, typeFilter, statusFilter, namedStatus, debouncedQuery, page]);
 
   const lastPage = pageSize > 0 ? Math.max(1, Math.ceil(total / pageSize)) : 1;
   const initialLoad = !ready || (loading && orders.length === 0 && !error);
@@ -121,20 +127,30 @@ export function OrdersClient() {
           />
         }
       >
-        <SegmentedFilter
-          label="Filter by status"
+        <Select
+          dense
+          aria-label="Filter by status"
           value={statusFilter}
-          onChange={(next) => {
+          onChange={(event) => {
+            const next = event.target.value as StatusFilter;
             setStatusFilter(next);
+            if (next !== "all" && next !== "live") setTypeFilter("marketplace");
             setPage(1);
           }}
-          options={STATUS_FILTERS}
-        />
+        >
+          {STATUS_FILTERS.map((f) => (
+            <option key={f.value} value={f.value}>
+              {f.label}
+            </option>
+          ))}
+        </Select>
         <SegmentedFilter
           label="Filter by module"
           value={typeFilter}
           onChange={(next) => {
             setTypeFilter(next);
+            // A marketplace status means nothing to a snack order.
+            if (next !== "marketplace" && namedStatus) setStatusFilter("all");
             setPage(1);
           }}
           options={TYPE_FILTERS}

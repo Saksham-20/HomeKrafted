@@ -4,6 +4,9 @@ import clsx from "clsx";
 import { Snowflake } from "lucide-react";
 import { ImageSlot } from "@/components/placeholder/ImageSlot";
 import { SectionHead } from "./SectionHead";
+import { PineCorners } from "./PineCorners";
+import sheet from "./Sheet.module.css";
+import swatch from "./Swatches.module.css";
 import styles from "./MoodTiles.module.css";
 
 export interface MoodDoor {
@@ -26,12 +29,13 @@ export interface MoodTilesProps {
  */
 export function MoodTiles({ title, subtitle, doors }: MoodTilesProps) {
   return (
-    <section className={styles.section} aria-labelledby="hp-mood-title">
-      <Snowflake className={clsx(styles.flake, styles.flakeLeft)} size={30} strokeWidth={1.1} aria-hidden="true" />
-      <Snowflake className={clsx(styles.flake, styles.flakeRight)} size={30} strokeWidth={1.1} aria-hidden="true" />
-      <div className={clsx("container", "container-wide")}>
+    <section className={clsx("container", "container-wide")} aria-labelledby="hp-mood-title">
+      <div className={clsx(sheet.sheet, sheet.night)}>
+        <PineCorners />
+        <Snowflake className={clsx(styles.flake, styles.flakeLeft)} size={26} strokeWidth={1.1} aria-hidden="true" />
+        <Snowflake className={clsx(styles.flake, styles.flakeRight)} size={26} strokeWidth={1.1} aria-hidden="true" />
         <SectionHead id="hp-mood-title" title={title} subtitle={subtitle} />
-        <ul className={styles.grid}>
+        <ul className={clsx(styles.grid, swatch.cycle)}>
           {doors.map((door) => (
             <li key={door.label}>
               <Link

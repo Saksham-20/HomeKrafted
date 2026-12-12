@@ -271,9 +271,25 @@ buyer told), covered by `server/test/e2e/return-to-cart.e2e-spec.ts`.
 The portal nav is four groups now — **Overview** (Today, Sales & trends,
 Orders), **What you sell** (Products, Snacks menu, Meal plans), **Your
 shop** (Shop page, About you, Reviews) and **Money** (Earnings
-& payouts). The URLs did not change, so old bookmarks still work; check
-the strip is still scrollable on a phone and that the group dividers
-read as dividers, not as items.
+& payouts). The URLs did not change, so old bookmarks still work.
+
+**On a phone (2026-12-04)** the sidebar is replaced by a bar along the
+bottom: **Today · Orders · Products · Earnings · More**. Check:
+- the tab for the page you are on is lit; on a page the bar lacks (About
+  you, Reviews, Shop page…) **More** is lit instead;
+- **More** opens a sheet from the bottom with the other pages, **Switch to
+  shopping** and **Sign out** — all visible without scrolling. Tapping
+  outside it, the ✕, or Escape closes it;
+- the bar disappears while you type in a box (so it never sits on the
+  keyboard) and comes back after;
+- on About you or a product form, the Save bar sits above the bottom bar,
+  not behind it;
+- the dashboard's four numbers show two to a row, and so do Sales & trends;
+- **Products** rows: the photo sits beside the full name (up to two lines)
+  and the "category · units available" line; price and the stock/paused
+  badges under them; edit, duplicate and delete on their own line. Swipe
+  the status filters (All, Live, Waiting for approval…) — a soft shadow at
+  the edge says there are more.
 
 ### Renaming a kitchen
 
@@ -774,6 +790,12 @@ Sign in as **Ananya**.
   refuse cleanly, not crash
 
 ### 4. Shopper — account
+- **On a phone (2026-12-04)** there is no row of tabs across the top any
+  more. **Account** (overview) shows the four tiles and, under them, **More
+  in your account** — Meal plans, Reviews, Following, Referrals,
+  Notifications. Every account page starts with **‹ Account**, which goes
+  back to that list. The menu drawer's **Account** tile opens the overview.
+  Check **Sign out** on Profile is plain red text, not a grey box
 - Profile — edit name, phone
 - Addresses — add, edit, set default, delete
 - Notifications
@@ -1022,6 +1044,15 @@ can see another HomeKrafter's orders, listings, or payouts, **stop and
 report it immediately** — that's the most serious kind of bug on this list.
 
 ### 7b. Becoming a HomeKrafter
+- **The home page on a phone (2026-12-04):** the top bar slides away while
+  you scroll down and comes back as soon as you scroll up; the three
+  winter banners (Secret Santa, the team, hampers) are a sideways swipe;
+  the achievement cards are two to a row. The heart and **+** on product
+  cards, **Pause snow** and **Delivering to…** should be easy to hit with
+  a thumb
+- **On a phone (2026-12-04):** a **Start your application** button under
+  the heading jumps to the form; the four benefits are a sideways swipe;
+  name, email and mobile offer your phone's autofill
 - Open **/sell** and fill in the application. It asks which **area** your
   kitchen is in and **what you'll offer**. Delivery distance is now
   **optional** — behind "Set a delivery distance"
@@ -1123,6 +1154,17 @@ link and refunding an order each ask inline, with a sentence saying what
 the button does. Report a badge that disagrees with its queue, a pill
 count that disagrees with the rows, or a Save button that stays lit after
 saving.
+
+**Search and filters on every queue (2026-12-04).** Payouts, Support,
+Wallet, Corporate & bulk, Waitlists and HomeKrafters each have a search
+box now (email and phone work, not only names). Orders has a status
+dropdown (one status, or Live); picking a status switches the module to
+Marketplace. Catalog has Handmade / Food. Reviews has a star rating, and
+Flagged / Hidden now find a review on any page, not only the 50 on
+screen. Corporate has Corporate only / Bulk only. Try: search, then
+change a filter — the counts in the header and the stat cards must not
+change, only the list. A search that matches nothing says so and keeps
+the filters.
 
 - **Dashboard** — the top card is the needs-attention queue (M37): one
   row per thing waiting on an admin (applications, listings to approve,
@@ -1757,6 +1799,32 @@ Worth trying on purpose:
 ### The seasonal home page (2026-11-24)
 
 The client's "Winter Edit" design. Check it at desktop width and on a phone.
+
+- **Festive pass (2026-12-02):** under the first screen, a deep-pink
+  **The Winter Edit 2026** banner with a photo of wrapped gifts on the
+  right and the countdown in yellow tiles; **Occasions by Homekrafted**
+  hangs a string of coloured flags along its top and shows six coloured
+  cards, each with a picture (Anniversary, Baby Shower, Birthday …) —
+  every card opens that occasion; on a phone they scroll sideways. The two
+  promo cards and **The Salt Magic** are photo banners; text must never sit
+  over the busy part of a picture. Hovering an occasion card must not turn
+  its name gold.
+  Second pass: **What are you in the mood for?** sits on a pale,
+  see-through blue panel, **Bestsellers this week** on a pale rose one,
+  **Shop gifts by recipient** shows six round pictures on a pale sand
+  panel (each opens
+  `/gifts` for that person); pine branches hang at the mood panel's top
+  corners and a pine garland sits either side of **Bestsellers this
+  week** — it must never cover the title or **View all**, on a phone too.
+  The snow on the dark Winter Edit band, the meal-plans card and the round
+  and rounded icon badges sits on top of each shape, curving over its
+  corners — never a flat white strip inside it. Three dark winter banners follow the recipients — **Secret
+  Santa, sorted.** (opens `/gifts` filtered to ₹0–500), **Year-end gifts
+  for the team.** (`/corporate`), **Hampers, packed at home.** (`/hamper`).
+  **Home Services** is now a photo banner beside The Salt Magic. Faint line
+  drawings (snowflakes, pines, gifts) show on the cream between sections —
+  they should be barely visible. Snow falls over the launch banner's gifts,
+  never over its words; **Pause snow** stops it.
 
 - **First screen:** "Winter tastes better when it's made at home." over
   a wide photo split on a slant: **Handcrafted gifts** on the right (the

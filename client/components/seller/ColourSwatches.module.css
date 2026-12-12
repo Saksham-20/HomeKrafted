@@ -25,6 +25,7 @@
 }
 
 .toggle {
+  position: relative;
   border: 0;
   background: none;
   font-family: inherit;
@@ -50,6 +51,7 @@
 }
 
 .swatch {
+  position: relative;
   width: 28px;
   height: 28px;
   border-radius: 50%;
@@ -92,4 +94,27 @@
 
 .check {
   filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.3));
+}
+
+@media (pointer: coarse) {
+  .toggle::after {
+    content: "";
+    position: absolute;
+    inset: -12px -4px;
+  }
+}
+
+/* Under a thumb: a 32px dot on a 40px pitch, each owning its whole cell. */
+@media (pointer: coarse) {
+  .swatch {
+    width: 32px;
+    height: 32px;
+  }
+
+  .swatch::after {
+    content: "";
+    position: absolute;
+    inset: -4px;
+    border-radius: 50%;
+  }
 }

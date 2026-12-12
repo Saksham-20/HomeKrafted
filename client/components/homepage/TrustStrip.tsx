@@ -3,6 +3,7 @@ import { BadgeCheck, CalendarClock, ChefHat, Heart, ShieldCheck, type LucideIcon
 import frost from "@/components/season/FrostBadge.module.css";
 import type { TrustPoint } from "@/lib/brand-story";
 import { SEASON } from "@/lib/season";
+import swatch from "./Swatches.module.css";
 import styles from "./TrustStrip.module.css";
 
 const ICONS: Record<TrustPoint["icon"], LucideIcon> = {
@@ -26,7 +27,7 @@ export function TrustStrip({ points, pending = false }: { points: readonly Trust
       <h2 id="hp-trust-title" className="hk-sr-only">
         Why people trust Homekrafted
       </h2>
-      <ul className={styles.row}>
+      <ul className={clsx(styles.row, swatch.cycle)}>
         {points.map((point) => {
           const Icon = ICONS[point.icon];
           return (

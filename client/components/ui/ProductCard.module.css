@@ -408,3 +408,16 @@
   line-height: 1.4;
   color: var(--hk-muted);
 }
+
+/* Hit slop on touch (2026-12-04): the heart is 28px and the "+" 30px on a
+   phone — small enough to miss and open the product instead. The visible
+   circles stay as drawn; an invisible ring takes the thumb to ~44px. */
+@media (pointer: coarse) {
+  .wishlist::before,
+  .add::before {
+    content: "";
+    position: absolute;
+    inset: -8px;
+    border-radius: inherit;
+  }
+}

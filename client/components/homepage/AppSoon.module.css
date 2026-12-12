@@ -6,8 +6,8 @@
   gap: clamp(18px, 2.6vw, 36px);
   padding: clamp(22px, 2.8vw, 36px) clamp(22px, 3vw, 44px);
   border-radius: 20px;
-  background: var(--hp-card);
-  box-shadow: var(--hp-shadow);
+  /* Its paper and hairline are the night sheet's translucent wash
+     (Sheet.module.css). */
 }
 
 /* The app's tile: the icon the app ships with, at the platforms' rounded

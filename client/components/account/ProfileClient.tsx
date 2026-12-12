@@ -15,6 +15,7 @@ import type { User } from "@/lib/types";
 import { kitchenLoading } from "@/lib/kitchen-copy";
 import type { SocialConfig } from "@/lib/api/auth";
 import { ConnectedAccounts } from "./ConnectedAccounts";
+import { AccountBackLink } from "./AccountBackLink";
 import styles from "./ProfileClient.module.css";
 
 interface FormState {
@@ -140,7 +141,7 @@ function ProfileDetails({
   return (
     <div className={styles.wrap}>
       <div className={styles.header}>
-        <span className={styles.eyebrow}>Account</span>
+        <AccountBackLink />
         <h1 className={styles.title}>Profile</h1>
         <p className={styles.subtitle}>Your details across the shop, snacks and your wallet.</p>
       </div>

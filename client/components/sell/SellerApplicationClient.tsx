@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import clsx from "clsx";
-import { Lock, Store } from "lucide-react";
+import { ArrowDown, Lock, Store } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { Chip } from "@/components/ui/Chip";
@@ -256,6 +256,14 @@ export function SellerApplicationClient({
           Tell us about what you make — our team reviews every application and reaches out once
           yours is approved.
         </p>
+        {/* Phones only: the form sits under eight blocks of pitch there,
+            about a screen and a half down. */}
+        {!application && (
+          <a href="#apply" className={styles.jumpLink}>
+            Start your application
+            <ArrowDown size={18} strokeWidth={2} aria-hidden="true" />
+          </a>
+        )}
       </div>
 
       <div className={styles.benefits}>
@@ -268,7 +276,7 @@ export function SellerApplicationClient({
       </div>
 
       <Card className={styles.stepsCard}>
-        <span className={styles.sectionLabel}>How it works</span>
+        <h2 className={styles.sectionTitle}>How it works</h2>
         <div className={styles.steps}>
           {steps.map((step, index) => (
             <div key={step.title} className={styles.step}>
@@ -326,7 +334,7 @@ export function SellerApplicationClient({
           </Button>
         </Card>
       ) : (
-        <Card className={styles.formCard}>
+        <Card id="apply" className={styles.formCard}>
           <div className={styles.formHeader}>
             <Store size={20} strokeWidth={1.6} aria-hidden="true" />
             <span>Apply to sell</span>
@@ -360,6 +368,7 @@ export function SellerApplicationClient({
             <TextField
               label="Business / maker name"
               help="The name buyers will see on your storefront."
+              autoComplete="organization"
               value={form.businessName}
               onChange={(v) => set("businessName", v)}
               onBlur={() => touch("businessName")}
@@ -368,6 +377,7 @@ export function SellerApplicationClient({
             />
             <TextField
               label="Your name"
+              autoComplete="name"
               value={form.contactName}
               onChange={(v) => set("contactName", v)}
               onBlur={() => touch("contactName")}
@@ -378,6 +388,7 @@ export function SellerApplicationClient({
               label="Email"
               type="email"
               help="We send your sign-in details here."
+              autoComplete="email"
               value={form.email}
               onChange={(v) => set("email", v)}
               onBlur={() => touch("email")}
@@ -388,6 +399,7 @@ export function SellerApplicationClient({
               label="Mobile number"
               type="tel"
               help="Someone from the team may call you about your application."
+              autoComplete="tel"
               value={form.phone}
               onChange={(v) => set("phone", v)}
               onBlur={() => touch("phone")}
@@ -770,6 +782,7 @@ function TextField({
   help,
   type = "text",
   inputMode,
+  autoComplete,
   placeholder,
   required,
 }: {
@@ -781,6 +794,8 @@ function TextField({
   help?: string;
   type?: string;
   inputMode?: "numeric";
+  /** Lets a phone fill the box from the contact card — one tap instead of typing. */
+  autoComplete?: string;
   placeholder?: string;
   required?: boolean;
 }) {
@@ -798,6 +813,7 @@ function TextField({
         className={styles.input}
         type={type}
         inputMode={inputMode}
+        autoComplete={autoComplete}
         placeholder={placeholder}
         value={value}
         aria-invalid={error ? true : undefined}

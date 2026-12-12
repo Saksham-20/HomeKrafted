@@ -9,6 +9,9 @@ import { Notice } from "@/components/portal/Notice";
 import { Pager } from "@/components/portal/Pager";
 import { SegmentedFilter } from "@/components/portal/SegmentedFilter";
 import { Toolbar } from "@/components/portal/Toolbar";
+import { useDebouncedSearch } from "@/components/portal/useDebouncedSearch";
+import { SearchField } from "@/components/ui/SearchField";
+import { Select } from "@/components/portal/Field";
 import { AdminPageHeader } from "./AdminPageHeader";
 import { StatusPill } from "./StatusPill";
 import { getAdminCorporateInquiries, type AdminCorporateList } from "@/lib/api";
@@ -40,13 +43,20 @@ export function CorporateInquiriesClient() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | undefined>(undefined);
   const [page, setPage] = useState(1);
+  const [type, setType] = useState<"all" | "corporate" | "bulk">("all");
+  const { query, setQuery, debouncedQuery } = useDebouncedSearch(() => setPage(1));
 
   useEffect(() => {
     // `setLoading(true)` belongs to the click that changes the filter, not
     // to this effect body — `react-hooks/set-state-in-effect`. Initial
     // state is already `true`, so the first render is covered.
     let cancelled = false;
-    getAdminCorporateInquiries(filter === "all" ? undefined : filter, page)
+    getAdminCorporateInquiries(
+      filter === "all" ? undefined : filter,
+      page,
+      debouncedQuery,
+      type === "all" ? undefined : type,
+    )
       .then((res) => {
         if (!cancelled) setData(res);
       })
@@ -59,7 +69,7 @@ export function CorporateInquiriesClient() {
     return () => {
       cancelled = true;
     };
-  }, [filter, page]);
+  }, [filter, page, debouncedQuery, type]);
 
   // The summary above counts the whole queue, not this page — narrowed to
   // the loaded rows it read "0 unworked" the moment an admin filtered.
@@ -80,7 +90,16 @@ export function CorporateInquiriesClient() {
         }
       />
 
-      <Toolbar>
+      <Toolbar
+        search={
+          <SearchField
+            placeholder="Search company, contact, email or occasion…"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            aria-label="Search enquiries"
+          />
+        }
+      >
         <SegmentedFilter
           label="Filter by stage"
           value={filter}
@@ -91,6 +110,20 @@ export function CorporateInquiriesClient() {
           }}
           options={FILTERS.map((f) => ({ ...f, count: counts[f.value] }))}
         />
+        <Select
+          dense
+          aria-label="Filter by type"
+          value={type}
+          onChange={(event) => {
+            setLoading(true);
+            setType(event.target.value as typeof type);
+            setPage(1);
+          }}
+        >
+          <option value="all">Corporate and bulk</option>
+          <option value="corporate">Corporate only</option>
+          <option value="bulk">Bulk only</option>
+        </Select>
       </Toolbar>
 
       {error && <Notice tone="danger">{error}</Notice>}
@@ -101,11 +134,19 @@ export function CorporateInquiriesClient() {
         /* Naming what triggers one, rather than "no items found" — an
            empty filter is not the same as an empty queue. */
         <EmptyState
-          title={filter === "all" ? "No enquiries yet." : `Nothing at "${filter}".`}
+          title={
+            debouncedQuery || type !== "all"
+              ? "No enquiries match these filters."
+              : filter === "all"
+                ? "No enquiries yet."
+                : `Nothing at "${filter}".`
+          }
           body={
-            filter === "all"
-              ? "One lands here whenever somebody submits the form on /corporate."
-              : "Try another stage — the queue may not be empty."
+            debouncedQuery || type !== "all"
+              ? "Try another stage or type, or clear the search — the queue may not be empty."
+              : filter === "all"
+                ? "One lands here whenever somebody submits the form on /corporate."
+                : "Try another stage — the queue may not be empty."
           }
         />
       ) : (

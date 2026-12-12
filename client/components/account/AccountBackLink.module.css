@@ -1,0 +1,27 @@
+/* Hanken 600, sentence case: wayfinding is never mono (DESIGN.md). The
+   negative margins give it the thumb's 44px without moving the title. */
+.back {
+  /* Flex + fit-content: sits the same in a flex-column header and a block one. */
+  display: flex;
+  width: fit-content;
+  align-items: center;
+  gap: 2px;
+  min-height: 44px;
+  margin: -12px 0 -8px -5px;
+  padding-right: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--hk-pine);
+  -webkit-tap-highlight-color: transparent;
+}
+
+.back:active {
+  opacity: 0.6;
+}
+
+@media (hover: hover) {
+  .back:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+}

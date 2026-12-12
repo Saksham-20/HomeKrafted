@@ -14,8 +14,12 @@ export function ComingSoonPair() {
     <section className={clsx("container", "container-wide")} aria-labelledby="hp-soon-title">
       <SectionHead id="hp-soon-title" title="Coming soon to Homekrafted" more={{ label: "What’s next", href: "/coming-soon" }} />
       <div className={styles.pair}>
-        <ComingSoonCard line={comingSoonLine("salt_magic")} />
-        <ComingSoonCard line={comingSoonLine("home_services")} />
+        <ComingSoonCard line={comingSoonLine("salt_magic")} backdrop="/images/site/banners/salt-magic.jpg" />
+        <ComingSoonCard
+          line={comingSoonLine("home_services")}
+          backdrop="/images/site/banners/home-services.jpg"
+          className={styles.slate}
+        />
       </div>
     </section>
   );

@@ -37,7 +37,12 @@
   display: flex;
   flex-direction: column;
   overflow-y: auto;
+  /* The page behind is locked; a fling at the end of the list must not
+     try to scroll it. */
+  overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
+  /* Clear the home indicator when the site runs edge to edge. */
+  padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 
 .panel.open {
@@ -113,8 +118,28 @@
   margin-left: 8px;
 }
 
-.navItem:hover {
-  color: var(--hk-gold-text-sm);
+/* Hover only where there is hover — on a phone a tapped row kept the
+   hover tint after the drawer reopened. Touch gets press feedback. */
+@media (hover: hover) {
+  .navItem:hover,
+  .secondaryItem:hover {
+    color: var(--hk-gold-text-sm);
+    background: var(--hk-surface-3);
+  }
+
+  .utilItem:hover {
+    color: var(--hk-pine);
+    background: var(--hk-surface-3);
+  }
+
+  .accountTile:hover {
+    border-color: var(--hk-gold-border);
+  }
+}
+
+.navItem:active,
+.secondaryItem:active,
+.utilItem:active {
   background: var(--hk-surface-3);
 }
 
@@ -127,16 +152,16 @@
 .secondaryList {
   display: flex;
   flex-direction: column;
-  padding: var(--hk-s2) 0 0;
+  padding: var(--hk-s2) 0 var(--hk-s5);
 }
 
+/* Hanken, sentence case: mono is for recorded facts, not wayfinding
+   (DESIGN.md). */
 .secondaryHeading {
   padding: var(--hk-s3) var(--hk-s4) var(--hk-s2);
-  font-family: var(--hk-font-mono);
-  font-size: 11px;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-  color: var(--hk-muted);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--hk-muted-2);
 }
 
 .secondaryItem {
@@ -149,20 +174,54 @@
   min-height: 44px;
 }
 
-.secondaryItem:hover {
-  color: var(--hk-gold-text-sm);
+.accountRow {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--hk-s2);
+  padding: var(--hk-s3) var(--hk-s4) 0;
+  flex-shrink: 0;
+}
+
+.accountTile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 76px;
+  padding: var(--hk-s2);
+  border: 1px solid var(--hk-border);
+  border-radius: var(--hk-r-md);
+  color: var(--hk-pine);
+  text-align: center;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    transform 100ms ease-out,
+    border-color var(--hk-dur) var(--hk-ease);
+}
+
+.accountTile:active {
+  transform: scale(0.97);
   background: var(--hk-surface-3);
 }
 
-.divider {
-  border-top: 1px solid var(--hk-border);
-  margin: var(--hk-s2) 0;
+.accountLabel {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--hk-ink);
+}
+
+.accountMeta {
+  font-family: var(--hk-font-mono);
+  font-size: 12px;
+  color: var(--hk-gold-text-sm);
 }
 
 .utilList {
   display: flex;
   flex-direction: column;
-  padding: var(--hk-s2) 0 var(--hk-s5);
+  padding: var(--hk-s2) 0 0;
+  flex-shrink: 0;
 }
 
 .utilItem {
@@ -176,11 +235,6 @@
   min-height: 44px;
 }
 
-.utilItem:hover {
-  color: var(--hk-pine);
-  background: var(--hk-surface-3);
-}
-
 .utilIcon {
   display: flex;
   color: var(--hk-pine);
@@ -190,8 +244,3 @@
   flex: 1;
 }
 
-.utilMeta {
-  font-family: var(--hk-font-mono);
-  font-size: 13px;
-  color: var(--hk-gold-text-sm);
-}

@@ -76,6 +76,7 @@ export function HeaderClient({ navItems, drawerItems, secondaryItems, navMenus }
   const onLanding = pathname === "/";
   const [revealed, setRevealed] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [tucked, setTucked] = useState(false);
 
   useEffect(() => {
     if (!onLanding) return;
@@ -109,6 +110,35 @@ export function HeaderClient({ navItems, drawerItems, secondaryItems, navMenus }
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => window.removeEventListener("scroll", onScroll);
   }, [onLanding]);
+  /*
+   * Phones, home page (2026-12-04): the sticky bar and its delivery line
+   * were ~96px of every screen. It tucks away while you scroll down and
+   * comes back the moment you scroll up — the browser's own toolbar
+   * manners. 8px of hysteresis so a resting thumb's jitter does not flap
+   * it; never tucked near the top.
+   */
+  useEffect(() => {
+    if (!onLanding) return;
+    const phone = window.matchMedia("(max-width: 900px)");
+    let lastY = window.scrollY;
+    let frame = 0;
+    const onScroll = () => {
+      if (frame) return;
+      frame = requestAnimationFrame(() => {
+        frame = 0;
+        const y = window.scrollY;
+        if (Math.abs(y - lastY) < 8) return;
+        setTucked(phone.matches && y > lastY && y > 160);
+        lastY = y;
+      });
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      cancelAnimationFrame(frame);
+    };
+  }, [onLanding]);
+
   const { count: cartCount } = useCart();
   const { balance: walletBalance, ready: walletReady, loadFailed: walletFailed } = useWallet();
   // A failed read is not a balance. The chip's existing contract is
@@ -196,6 +226,7 @@ export function HeaderClient({ navItems, drawerItems, secondaryItems, navMenus }
     <header
       className={clsx(styles.header, onLanding && styles.landing, SEASON.theme && styles.seasonal)}
       data-revealed={onLanding ? String(revealed) : undefined}
+      data-tucked={onLanding ? String(tucked) : undefined}
     >
       <div className={clsx("container", "container-wide", styles.row)}>
         <Link href="/" className={styles.logo} aria-label="Homekrafted — home">
@@ -326,6 +357,22 @@ export function HeaderClient({ navItems, drawerItems, secondaryItems, navMenus }
           </button>
         </div>
       </div>
+
+      {/* Phones and tablets (≤1190px), inner routes (2026-12-04): the
+          search field on a row of its own, where the row above has no room
+          for it. Below 1190 it used to live only inside the drawer — two
+          taps and a hunt on a marketplace whose first question is "find
+          me…". Not on `/` (its bar is the client's composition) nor on
+          `/search`, which has its own field. After the main row on purpose:
+          `header-capacity.spec.ts` reads the first search form in the
+          header as the desktop one. */}
+      {!onLanding && !pathname.startsWith("/search") && (
+        <div className={styles.mobileSearch}>
+          <div className={clsx("container", "container-wide")}>
+            <SearchForm className={styles.mobileSearchPill} />
+          </div>
+        </div>
+      )}
 
       {onLanding && (
         <div className={styles.deliveryRow}>

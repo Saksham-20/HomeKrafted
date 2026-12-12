@@ -1,8 +1,11 @@
+import { OrderStatus } from '@prisma/client';
 import { IsIn, IsInt, IsOptional, IsString, Max, MaxLength, Min } from 'class-validator';
+import { Transform } from 'class-transformer';
 import { BooleanField } from '../../common/decorators/boolean-field.decorator';
 import { AdminOrderType } from '../orders.service';
 
 const TYPES: AdminOrderType[] = ['marketplace', 'laundry', 'snack'];
+const ORDER_STATUSES = Object.values(OrderStatus);
 
 /** Query for the unified admin order list — `GET /admin/orders`. */
 export class ListAdminOrdersQueryDto {
@@ -21,6 +24,19 @@ export class ListAdminOrdersQueryDto {
   @IsOptional()
   @BooleanField()
   live?: boolean;
+
+  /**
+   * One marketplace status, 2026-12-04, in the spelling the list returns
+   * (`pending-payment`) — translated here to Prisma's identifier
+   * (`pending_payment`). Snack and laundry rows have their own status
+   * sets, so naming a marketplace status narrows the list to marketplace
+   * orders — a "shipped" filter that also showed every snack order would
+   * answer a different question.
+   */
+  @IsOptional()
+  @Transform(({ value }) => (typeof value === 'string' ? value.replace(/-/g, '_') : value))
+  @IsIn(ORDER_STATUSES, { message: `status must be one of ${ORDER_STATUSES.join(', ')}` })
+  status?: OrderStatus;
 
   /**
    * Matches an order reference, the customer's name, or a HomeKrafter's

@@ -1,6 +1,7 @@
 import clsx from "clsx";
 import { StoreBadges } from "@/components/ui/StoreBadges";
 import { NotifyForm } from "@/components/interest/NotifyForm";
+import sheet from "./Sheet.module.css";
 import styles from "./AppSoon.module.css";
 
 /**
@@ -22,7 +23,7 @@ export function AppSoon() {
   return (
     <section className={styles.section} aria-labelledby="hp-app-title">
       <div className={clsx("container", "container-wide")}>
-        <div className={styles.panel}>
+        <div className={clsx(styles.panel, sheet.night)}>
           <span className={styles.tile} aria-hidden="true">
             {/* eslint-disable-next-line @next/next/no-img-element -- fixed vector lockup, as in the footer. */}
             <img src="/images/site/logo.svg" alt="" className={styles.logo} />

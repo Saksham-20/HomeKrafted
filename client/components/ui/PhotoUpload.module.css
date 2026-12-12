@@ -101,3 +101,13 @@
     animation: none;
   }
 }
+
+/* 22px as drawn; 44px under a thumb, so removing a photo is not a
+   precision tap on a phone. */
+@media (pointer: coarse) {
+  .remove::after {
+    content: "";
+    position: absolute;
+    inset: -11px;
+  }
+}

@@ -1,0 +1,36 @@
+/*
+ * The home page's six festive pastels, dealt out in turn to the children
+ * of a list (client brief, 2026-12-02: "more colours"). Compose `.cycle`
+ * onto a list; each child then reads `--sw` (the fill) and `--sw-ink` (a
+ * text/icon colour that clears 7:1 on it). The values live on the home
+ * page root (`HomePage.module.css`), so nothing outside `/` changes.
+ */
+.cycle > :nth-child(6n + 1) {
+  --sw: var(--hp-butter);
+  --sw-ink: var(--hp-butter-ink);
+}
+
+.cycle > :nth-child(6n + 2) {
+  --sw: var(--hp-rose);
+  --sw-ink: var(--hp-rose-ink);
+}
+
+.cycle > :nth-child(6n + 3) {
+  --sw: var(--hp-sky);
+  --sw-ink: var(--hp-sky-ink);
+}
+
+.cycle > :nth-child(6n + 4) {
+  --sw: var(--hp-mint);
+  --sw-ink: var(--hp-mint-ink);
+}
+
+.cycle > :nth-child(6n + 5) {
+  --sw: var(--hp-peach);
+  --sw-ink: var(--hp-peach-ink);
+}
+
+.cycle > :nth-child(6n + 6) {
+  --sw: var(--hp-lavender);
+  --sw-ink: var(--hp-lavender-ink);
+}

@@ -35,8 +35,34 @@
    Stacked below 1100px the copy is on top, so the fade turns vertical. */
 .band {
   z-index: 2;
+  /* The band no longer clips (its snow cap lies over its edge), so the
+     falling snow keeps its corners itself. */
+  border-radius: inherit;
   -webkit-mask-image: linear-gradient(90deg, transparent 0%, transparent 22%, #000 34%);
   mask-image: linear-gradient(90deg, transparent 0%, transparent 22%, #000 34%);
+}
+
+/* The launch banner: over its gifts only, clear of the words, countdown
+   and door on the rani side. A phone stacks the picture above the words,
+   so there the snow keeps to the top. */
+.launch {
+  z-index: 0;
+  -webkit-mask-image: linear-gradient(90deg, transparent 0%, transparent 50%, #000 62%);
+  mask-image: linear-gradient(90deg, transparent 0%, transparent 50%, #000 62%);
+}
+
+@media (max-width: 900px) {
+  .launch {
+    -webkit-mask-image: linear-gradient(90deg, transparent 0%, transparent 66%, #000 78%);
+    mask-image: linear-gradient(90deg, transparent 0%, transparent 66%, #000 78%);
+  }
+}
+
+@media (max-width: 640px) {
+  .launch {
+    -webkit-mask-image: linear-gradient(180deg, #000 0%, #000 30%, transparent 42%);
+    mask-image: linear-gradient(180deg, #000 0%, #000 30%, transparent 42%);
+  }
 }
 
 @media (max-width: 1100px) {

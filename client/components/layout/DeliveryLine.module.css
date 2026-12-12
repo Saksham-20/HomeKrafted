@@ -1,4 +1,6 @@
 .line {
+  /* Anchors the touch hit area below. */
+  position: relative;
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -16,8 +18,19 @@
     transform 120ms ease;
 }
 
-.line:hover {
-  background: rgb(27 51 39 / 0.06);
+@media (hover: hover) {
+  .line:hover {
+    background: rgb(27 51 39 / 0.06);
+  }
+}
+
+/* 32px as drawn; 44px under a thumb, without growing the header row. */
+@media (pointer: coarse) {
+  .line::after {
+    content: "";
+    position: absolute;
+    inset: -6px 0;
+  }
 }
 
 .line:active {

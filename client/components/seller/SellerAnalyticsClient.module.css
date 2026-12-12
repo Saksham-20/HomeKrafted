@@ -29,7 +29,8 @@
 
 .statGrid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  /* min(150px): two up on a phone, not four full-width rows. */
+  grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr));
   gap: var(--hk-s4);
   margin-bottom: var(--hk-s6);
 }

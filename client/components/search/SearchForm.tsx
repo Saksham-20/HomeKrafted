@@ -101,6 +101,8 @@ export function SearchForm({
         className={styles.input}
         autoFocus={autoFocus}
         autoComplete="off"
+        // A phone keyboard's return key reads "Search".
+        enterKeyHint="search"
       />
       {variant === "block" ? (
         <button type="submit" className={styles.submit}>

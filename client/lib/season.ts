@@ -28,7 +28,10 @@ export interface SeasonDoor {
 }
 
 export interface SeasonPromo {
-  eyebrow: string;
+  /** A label above the title; the winter trio goes without. */
+  eyebrow?: string;
+  /** The banner's paper — the plain side of its picture, sampled (PromoPair.module.css). */
+  tone: "spruce" | "forest" | "plum" | "night" | "cranberry";
   title: string;
   body: string;
   cta: { label: string; href: string };
@@ -39,8 +42,8 @@ export interface SeasonRecipient {
   label: string;
   /** A `recipient` attribute value — `/gifts?recipient=…` filters on it. */
   value: string;
-  /** A lucide icon name, resolved in the component. */
-  icon: "gift" | "shirt" | "blocks" | "heart" | "briefcase" | "house";
+  /** Generated category art (owner, 2026-12-02), shown as a circle. */
+  image: string;
 }
 
 export const SEASON = {
@@ -56,6 +59,8 @@ export const SEASON = {
     title: "The Winter Edit 2026",
     body: "Seasonal collections, made at home — order early, handmade gifts take 2–3 days.",
     cta: { label: "Shop the Winter Edit", href: "/#winter-edit" },
+    /** Generated banner art (owner, 2026-12-02 — banners may be generated, products never). */
+    image: "/images/site/banners/winter-gifts.jpg",
     moments: [
       { label: "Christmas", at: "2026-12-25T00:00:00+05:30" },
       { label: "New Year", at: "2027-01-01T00:00:00+05:30" },
@@ -117,29 +122,56 @@ export const SEASON = {
   promos: [
     {
       eyebrow: "Homemade food near you",
+      tone: "spruce",
       title: "Not from a restaurant. From someone’s home.",
       body: "Real kitchens. Real recipes. Food made with love.",
       cta: { label: "Explore home kitchens", href: "/shop" },
-      image: "/images/categories/pickles.jpg",
+      image: "/images/site/banners/promo-food-winter.jpg",
     },
     {
       eyebrow: "The gifting edit",
+      tone: "plum",
       title: "Some gifts feel like a warm hug.",
       body: "Thoughtfully picked, beautifully packed.",
       cta: { label: "Explore gifts", href: "/gifts" },
-      image: "/images/products/festive-assorted-hamper.jpg",
+      image: "/images/site/banners/promo-gifts-winter.jpg",
+    },
+  ] satisfies SeasonPromo[],
+
+  /** Three winter banners (2026-12-02, the client's reference): a price, a team, a hamper. */
+  trio: [
+    {
+      tone: "night",
+      title: "Secret Santa, sorted.",
+      body: "Handmade gifts under ₹500.",
+      cta: { label: "Shop under ₹500", href: "/gifts?minPrice=0&maxPrice=500" },
+      image: "/images/site/banners/trio-santa.jpg",
+    },
+    {
+      tone: "forest",
+      title: "Year-end gifts for the team.",
+      body: "Tell us headcount and budget; we’ll come back with a quote.",
+      cta: { label: "Get a quote", href: "/corporate" },
+      image: "/images/site/banners/trio-corporate.jpg",
+    },
+    {
+      tone: "cranberry",
+      title: "Hampers, packed at home.",
+      body: "Festive boxes put together by home kitchens near you.",
+      cta: { label: "See the hampers", href: "/hamper" },
+      image: "/images/site/banners/trio-hamper.jpg",
     },
   ] satisfies SeasonPromo[],
 
   recipients: {
     title: "Shop gifts by recipient",
     list: [
-      { label: "For her", value: "her", icon: "gift" },
-      { label: "For him", value: "him", icon: "shirt" },
-      { label: "For kids", value: "kids", icon: "blocks" },
-      { label: "For couples", value: "couple", icon: "heart" },
-      { label: "For colleagues", value: "colleague", icon: "briefcase" },
-      { label: "For the home", value: "host", icon: "house" },
+      { label: "For her", value: "her", image: "/images/site/recipients/her.jpg" },
+      { label: "For him", value: "him", image: "/images/site/recipients/him.jpg" },
+      { label: "For kids", value: "kids", image: "/images/site/recipients/kids.jpg" },
+      { label: "For couples", value: "couple", image: "/images/site/recipients/couples.jpg" },
+      { label: "For colleagues", value: "colleague", image: "/images/site/recipients/colleagues.jpg" },
+      { label: "For the home", value: "host", image: "/images/site/recipients/home.jpg" },
     ] satisfies SeasonRecipient[],
   },
 

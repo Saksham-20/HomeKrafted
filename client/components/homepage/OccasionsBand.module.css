@@ -1,17 +1,36 @@
+/*
+ * A white sheet hung with bunting: heading and door on one line, a row of
+ * colour-blocked occasion doors, the delivery promises as a strip along
+ * the foot (2026-12-02). Flat white: the doors carry the colour.
+ */
 .sheet {
-  display: grid;
-  grid-template-columns: minmax(280px, 0.9fr) minmax(0, 1.4fr);
-  gap: clamp(22px, 3vw, 48px);
-  padding: clamp(24px, 3vw, 44px);
+  position: relative;
+  overflow: hidden;
+  padding: clamp(40px, 3.6vw, 50px) clamp(16px, 2.2vw, 30px) clamp(16px, 2vw, 26px);
   border-radius: 20px;
-  background: var(--hp-tint);
+  background: var(--hp-card);
+  box-shadow: var(--hp-shadow);
+}
+
+/* Inset from the rounded corners so no pennant is cut in half by the curve. */
+.bunting {
+  position: absolute;
+  inset: 4px 16px auto;
+}
+
+.head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px 24px;
+  margin-bottom: clamp(14px, 1.6vw, 20px);
 }
 
 .lead {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
-  gap: 14px;
+  gap: 6px;
+  min-width: 0;
 }
 
 .title {
@@ -26,18 +45,166 @@
 
 .body {
   margin: 0;
-  max-width: 46ch;
+  max-width: 62ch;
   font-size: 15.5px;
-  line-height: 1.55;
+  line-height: 1.5;
   color: var(--hp-text);
 }
 
+.more {
+  flex: none;
+  white-space: nowrap;
+}
+
+/* ---- The doors ---- */
+
+.doors {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: clamp(10px, 1.1vw, 16px);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.doors > li {
+  min-width: 0;
+}
+
+.door {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow: hidden;
+  border-radius: 16px;
+  background: var(--occ-tint);
+  color: var(--occ-ink);
+  text-decoration: none;
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.04);
+  transition:
+    transform 260ms var(--hp-ease),
+    box-shadow 260ms var(--hp-ease);
+}
+
+.photo {
+  border-radius: 0;
+  box-shadow: none;
+  background: var(--occ-tint);
+}
+
+/* The picture's floor melts into the card's colour, so there is no seam
+   where the photograph ends (each backdrop is a soft gradient, the card a
+   flat sample of it). */
+.photo::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: 22%;
+  background: linear-gradient(transparent, var(--occ-tint));
+  pointer-events: none;
+}
+
+.photo img {
+  transition: transform 600ms var(--hp-ease);
+}
+
+.markCell {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1 / 1;
+  color: var(--occ-ink);
+}
+
+.initial {
+  font-family: var(--hk-font-display);
+  font-weight: 600;
+  font-size: 44px;
+  line-height: 1;
+}
+
+.words {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 2px 14px 14px;
+}
+
+.name {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 6px;
+  font-family: var(--hk-font-display);
+  font-weight: 600;
+  font-size: 17.5px;
+  line-height: 1.15;
+}
+
+/* Shrinks and wraps, so a long name never runs under the arrow or out of the card. */
+.nameText {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.arrow {
+  flex: none;
+  margin-top: 2px;
+  transition: transform 240ms var(--hp-ease);
+}
+
+.tagline {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: 13.5px;
+  line-height: 1.35;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .door:hover {
+    transform: translateY(-4px);
+    box-shadow:
+      inset 0 0 0 1px rgb(0 0 0 / 0.04),
+      0 16px 28px -18px rgb(74 52 24 / 0.45);
+  }
+
+  .door:hover .photo img {
+    transform: scale(1.05);
+  }
+
+  .door:hover .arrow {
+    transform: translate(2px, -2px);
+  }
+}
+
+/* The site's link hover is gold; on a pastel card that drops the name to
+   ~2.5:1. The card keeps its own ink in every state. */
+.door:hover,
+.door:focus-visible {
+  color: var(--occ-ink);
+}
+
+.door:active {
+  transform: scale(0.98);
+  transition-duration: 100ms;
+}
+
+.door:focus-visible {
+  outline: 2px solid var(--hk-focus-ring, var(--hk-pine));
+  outline-offset: 3px;
+}
+
+/* ---- The promises strip ---- */
+
 .promises {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
   gap: 12px 18px;
-  margin: 4px 0 6px;
-  padding: 0;
+  margin: clamp(14px, 1.6vw, 20px) 0 0;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: var(--hp-paper);
   list-style: none;
 }
 
@@ -48,9 +215,14 @@
 }
 
 .promiseIcon {
+  display: grid;
+  place-items: center;
   flex: none;
-  margin-top: 2px;
-  color: var(--hp-pine);
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--sw, var(--hp-mint));
+  color: var(--sw-ink, var(--hp-ink));
 }
 
 .promiseTitle {
@@ -71,33 +243,58 @@
   color: var(--hp-muted);
 }
 
-.doors {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  align-content: start;
-  gap: 14px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-/* `OccasionTile` brings its own look; the band only makes it fill its cell. */
-.door {
-  height: 100%;
-}
-
-@media (max-width: 900px) {
-  .sheet {
-    grid-template-columns: 1fr;
+@media (max-width: 1100px) {
+  .doors {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 
+/* A row you swipe on a phone — the next door peeks in, a flick lands on a door. */
 @media (max-width: 640px) {
+  .head {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
   .doors {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-auto-flow: column;
+    grid-template-columns: none;
+    grid-auto-columns: 58%;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x mandatory;
+    scroll-padding-inline: clamp(16px, 2.2vw, 30px);
+    margin-inline: calc(clamp(16px, 2.2vw, 30px) * -1);
+    /* 6px above: room for the 2px focus ring at its 3px offset. */
+    padding: 6px clamp(16px, 2.2vw, 30px) 8px;
+    scrollbar-width: none;
+  }
+
+  .doors::-webkit-scrollbar {
+    display: none;
+  }
+
+  .doors > li {
+    scroll-snap-align: start;
   }
 
   .promises {
     grid-template-columns: 1fr;
+    padding: 12px 14px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .door,
+  .photo img,
+  .arrow {
+    transition: none;
+  }
+
+  .door:hover,
+  .door:active,
+  .door:hover .photo img,
+  .door:hover .arrow {
+    transform: none;
   }
 }

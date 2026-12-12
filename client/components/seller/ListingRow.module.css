@@ -103,15 +103,56 @@
   border-color: var(--hk-terracotta);
 }
 
+/* A phone (2026-12-04): photo beside the name and facts, then price and
+   status, then the actions. The old wrap kept price and status on the
+   name's line, squeezing the name to one letter and the facts to one word
+   per line (seen on a real iPhone). */
 @media (max-width: 560px) {
   .row {
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: 56px minmax(0, 1fr) auto;
+    grid-template-areas:
+      "thumb body body"
+      "thumb price status"
+      ". actions actions";
+    align-items: start;
+    column-gap: var(--hk-s3);
+    row-gap: var(--hk-s2);
   }
 
-  .price,
-  .stockPill,
+  .thumb {
+    grid-area: thumb;
+  }
+
+  .body {
+    grid-area: body;
+  }
+
+  .name {
+    white-space: normal;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+
+  .price {
+    grid-area: price;
+    align-self: center;
+  }
+
+  .priceCol {
+    grid-area: status;
+  }
+
   .actions {
-    margin-left: 66px;
+    grid-area: actions;
+  }
+}
+
+@media (pointer: coarse) {
+  .iconLink {
+    width: 44px;
+    height: 44px;
   }
 }
 

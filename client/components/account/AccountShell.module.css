@@ -31,9 +31,11 @@
   min-height: 44px;
 }
 
-.navItem:hover {
-  background: var(--hk-surface-3);
-  color: var(--hk-ink);
+@media (hover: hover) {
+  .navItem:hover {
+    background: var(--hk-surface-3);
+    color: var(--hk-ink);
+  }
 }
 
 .navItemActive {
@@ -63,21 +65,10 @@
     align-items: stretch;
   }
 
+  /* No strip on a phone (2026-12-04): the overview is the list of
+     sections and every page links back to it. */
   .sidebar {
-    position: static;
-    width: 100%;
-    flex-direction: row;
-    overflow-x: auto;
-    padding: var(--hk-s2);
-
-    /* Ten destinations, about four visible at 390px. The edge fades that
-       say so come from the `.hk-strip-fade` utility in
-       `styles/globals.css`, applied in `AccountShell.tsx` — see that
-       utility for why the recipe is shared rather than pasted. */
-  }
-
-  .navItem {
-    flex-shrink: 0;
+    display: none;
   }
 }
 

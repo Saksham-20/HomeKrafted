@@ -15,6 +15,12 @@ import { IsInt, IsOptional, IsString, Max, MaxLength, Min } from 'class-validato
  * string, not only the ones it cares about.
  */
 export class ListAdminSupportQueryDto {
+  /** Matches the subject, the order reference, or the customer's name, email or phone (2026-12-04). */
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  q?: string;
+
   @IsOptional()
   @IsString()
   @MaxLength(32)

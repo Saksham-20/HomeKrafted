@@ -15,6 +15,7 @@
 }
 
 .back {
+  position: relative;
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -56,4 +57,13 @@
   gap: var(--hk-s3);
   flex-shrink: 0;
   flex-wrap: wrap;
+}
+
+/* 24px as drawn; 44px under a thumb. */
+@media (pointer: coarse) {
+  .back::after {
+    content: "";
+    position: absolute;
+    inset: -10px -8px;
+  }
 }

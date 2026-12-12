@@ -10,6 +10,8 @@ import { Notice } from "@/components/portal/Notice";
 import { Pager } from "@/components/portal/Pager";
 import { SegmentedFilter } from "@/components/portal/SegmentedFilter";
 import { Toolbar } from "@/components/portal/Toolbar";
+import { useDebouncedSearch } from "@/components/portal/useDebouncedSearch";
+import { SearchField } from "@/components/ui/SearchField";
 import { StatCard } from "./StatCard";
 import { AdminPageHeader } from "./AdminPageHeader";
 import { StatusPill } from "./StatusPill";
@@ -74,6 +76,7 @@ export function PayoutsClient() {
   // the queue. `undefined` until the settings load; the gross warning only
   // renders on a definite `false`, so a failed read shows neither claim.
   const [commissionEnabled, setCommissionEnabled] = useState<boolean | undefined>(undefined);
+  const { query, setQuery, debouncedQuery } = useDebouncedSearch(() => setPage(1));
 
   useEffect(() => {
     if (!ready || role !== "admin") return;
@@ -96,7 +99,7 @@ export function PayoutsClient() {
   useEffect(() => {
     if (!ready || role !== "admin") return;
     let cancelled = false;
-    getAdminPayouts(filter === "all" ? undefined : filter, page)
+    getAdminPayouts(filter === "all" ? undefined : filter, page, debouncedQuery)
       .then((data) => {
         if (!cancelled) {
           setQueue(data);
@@ -109,7 +112,7 @@ export function PayoutsClient() {
     return () => {
       cancelled = true;
     };
-  }, [ready, role, filter, page, reloadToken]);
+  }, [ready, role, filter, page, debouncedQuery, reloadToken]);
 
   function closeForm() {
     setOpenId(null);
@@ -203,7 +206,16 @@ export function PayoutsClient() {
         <StatCard label="On this page" value={String(queue.items.length)} />
       </div>
 
-      <Toolbar>
+      <Toolbar
+        search={
+          <SearchField
+            placeholder="Search HomeKrafter, shop, email or reference…"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            aria-label="Search payouts"
+          />
+        }
+      >
         <SegmentedFilter
           label="Filter by status"
           value={filter}
@@ -221,11 +233,19 @@ export function PayoutsClient() {
 
       {visible.length === 0 ? (
         <EmptyState
-          title={filter === "pending" ? "Nothing waiting." : "No payouts here."}
+          title={
+            debouncedQuery
+              ? "No payouts match that search."
+              : filter === "pending"
+                ? "Nothing waiting."
+                : "No payouts here."
+          }
           body={
-            filter === "pending"
-              ? "Every request has been settled or declined. A HomeKrafter's next request lands here the moment they make it."
-              : "Try another status."
+            debouncedQuery
+              ? "Search reads the HomeKrafter's name, shop, email and phone, and the bank reference. Try another status, or clear the search."
+              : filter === "pending"
+                ? "Every request has been settled or declined. A HomeKrafter's next request lands here the moment they make it."
+                : "Try another status."
           }
         />
       ) : (

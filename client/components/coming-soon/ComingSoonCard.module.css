@@ -51,3 +51,110 @@
   line-height: 1.55;
   color: var(--hp-muted, var(--hk-muted));
 }
+
+/*
+ * The photographed variant (home page, 2026-12-02 — the client's
+ * reference shows The Salt Magic as a dark spice banner). The picture
+ * fills the card; its left side is a plain dark wall, and a scrim of the
+ * same brown keeps the words legible whatever the crop. The card's own
+ * colours are custom properties, so the dark dress is a re-pointing of
+ * them, not a second set of rules. On a narrow card the picture stands
+ * above the words instead.
+ */
+/* --backdrop: the picture's plain side, sampled; a caller re-points it
+   for a picture on another colour (the home page's Home Services). */
+.backdrop {
+  --hp-card: var(--backdrop, #2b1a10);
+  --hp-ink: #fbf5ea;
+  --hp-muted: #e9dccb; /* 12:1 on the brown, 9:1 on the slate */
+  --hp-pine: #f1d88c;
+  --hp-line: transparent;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  min-height: 260px;
+  justify-content: center;
+}
+
+.backdrop > :not(.backdropPhoto) {
+  max-width: 58%;
+}
+
+/* The NotifyForm row needs a little more than the words do. */
+.backdrop > form {
+  max-width: 62%;
+}
+
+/* The tag beside the mark: at 58% wide, space-between parked it mid-banner. */
+.backdrop .head {
+  justify-content: flex-start;
+  gap: 14px;
+}
+
+.backdropPhoto {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  height: 100%;
+  border-radius: 0;
+  box-shadow: none;
+  background: var(--backdrop, #2b1a10);
+}
+
+.backdropPhoto img {
+  object-position: 100% 55%;
+}
+
+.backdrop::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--backdrop, #2b1a10) 96%, transparent) 0%,
+    color-mix(in srgb, var(--backdrop, #2b1a10) 86%, transparent) 48%,
+    transparent 74%
+  );
+  pointer-events: none;
+}
+
+@media (max-width: 1100px) {
+  .backdrop > :not(.backdropPhoto),
+  .backdrop > form {
+    max-width: 100%;
+  }
+
+  .backdrop::before {
+    background: linear-gradient(
+      90deg,
+      color-mix(in srgb, var(--backdrop, #2b1a10) 96%, transparent) 0%,
+      color-mix(in srgb, var(--backdrop, #2b1a10) 90%, transparent) 62%,
+      color-mix(in srgb, var(--backdrop, #2b1a10) 55%, transparent) 100%
+    );
+  }
+}
+
+@media (max-width: 780px) {
+  .backdrop {
+    min-height: 0;
+    padding-top: 0;
+  }
+
+  .backdropPhoto {
+    position: relative;
+    inset: auto;
+    z-index: auto;
+    height: auto;
+    width: calc(100% + 2 * clamp(20px, 2.4vw, 30px));
+    margin-inline: calc(-1 * clamp(20px, 2.4vw, 30px));
+  }
+
+  .backdropPhoto img {
+    object-position: 92% 55%;
+  }
+
+  .backdrop::before {
+    display: none;
+  }
+}

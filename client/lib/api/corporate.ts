@@ -93,9 +93,12 @@ export interface AdminCorporateList {
   summary: { unworked: number; contacted: number; quoted: number };
 }
 
+/** `q` matches the company, contact, email, phone or occasion; `type` is corporate gifting or a bulk order. */
 export async function getAdminCorporateInquiries(
   status?: CorporateInquiryStatus,
   page = 1,
+  q?: string,
+  type?: "corporate" | "bulk",
 ): Promise<AdminCorporateList> {
   if (isMockMode()) {
     return { items: [], page: 1, pageSize: 0, total: 0, summary: { unworked: 0, contacted: 0, quoted: 0 } };
@@ -103,6 +106,8 @@ export async function getAdminCorporateInquiries(
   const query: Record<string, string> = {};
   if (status) query.status = status;
   if (page > 1) query.page = String(page);
+  if (q?.trim()) query.q = q.trim();
+  if (type) query.type = type;
   return http.get<AdminCorporateList>("/admin/corporate-inquiries", {
     query: Object.keys(query).length ? query : undefined,
   });

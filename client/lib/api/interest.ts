@@ -63,12 +63,21 @@ export async function submitInterest(input: InterestSignupInput): Promise<Intere
 }
 
 /** Admin: newest first, optionally one topic. Throws on failure — the screen shows a Notice, never "nobody yet". */
-export async function getInterestSignups(topic?: InterestTopic): Promise<InterestSignupList> {
+export async function getInterestSignups(topic?: InterestTopic, q?: string): Promise<InterestSignupList> {
+  const term = q?.trim();
   if (isMockMode()) {
-    const items = topic ? mockSignups.filter((row) => row.topic === topic) : mockSignups;
+    const needle = term?.toLowerCase();
+    const items = mockSignups
+      .filter((row) => !topic || row.topic === topic)
+      .filter((row) => !needle || [row.name, row.email, row.phone, row.city].some((s) => s?.toLowerCase().includes(needle)));
     const counts: Partial<Record<InterestTopic, number>> = {};
     for (const row of mockSignups) counts[row.topic] = (counts[row.topic] ?? 0) + 1;
     return { items, counts };
   }
-  return http.get<InterestSignupList>(`/admin/interest-signups${topic ? `?topic=${topic}` : ""}`);
+  const query: Record<string, string> = {};
+  if (topic) query.topic = topic;
+  if (term) query.q = term;
+  return http.get<InterestSignupList>("/admin/interest-signups", {
+    query: Object.keys(query).length ? query : undefined,
+  });
 }

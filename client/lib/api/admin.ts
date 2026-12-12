@@ -729,6 +729,8 @@ export interface AdminOrdersQuery {
   page?: number;
   /** Narrows to orders/bookings still awaiting delivery — see `LIVE_*_STATUSES` server-side. */
   live?: boolean;
+  /** One marketplace order status. Snack and laundry rows have their own words for it, so naming one leaves them out. */
+  status?: OrderStatus;
 }
 
 /** The non-terminal statuses per kind — mirrors `LIVE_*_STATUSES` in `server/src/admin/orders.service.ts`. Mock mode has no server to ask, so it keeps its own copy; the two must stay in step. */
@@ -759,6 +761,7 @@ export async function getAllOrdersUnified(query: AdminOrdersQuery = {}): Promise
     if (query.type) params.set("type", query.type);
     if (query.q) params.set("q", query.q);
     if (query.live) params.set("live", "true");
+    if (query.status) params.set("status", query.status);
     if (query.page && query.page > 1) params.set("page", String(query.page));
     const qs = params.toString();
     return http.get<AdminOrdersPage>(`/admin/orders${qs ? `?${qs}` : ""}`);
@@ -825,6 +828,7 @@ export async function getAllOrdersUnified(query: AdminOrdersQuery = {}): Promise
   const items = [...marketplace, ...laundry, ...snacks]
     .filter((o) => !query.type || o.type === query.type)
     .filter((o) => !query.live || isLive(o))
+    .filter((o) => !query.status || (o.type === "marketplace" && o.status === query.status))
     .filter(
       (o) =>
         !q ||
@@ -1563,22 +1567,45 @@ export interface AdminReviewsPage {
   page: number;
   pageSize: number;
   total: number;
+  /** The whole table, never the filter or the page. */
+  summary: { flagged: number; hidden: number };
 }
 
-/** One page (M37 — the endpoint stopped returning every review ever written). */
-export async function getAllReviewsAdmin(page = 1): Promise<AdminReviewsPage> {
+export interface AdminReviewsQuery {
+  page?: number;
+  status?: "flagged" | "hidden";
+  /** Reviewer name, title or body. */
+  q?: string;
+  rating?: number;
+}
+
+/** One page (M37 — the endpoint stopped returning every review ever written); the filters run server-side, never over the loaded page. */
+export async function getAllReviewsAdmin(query: AdminReviewsQuery = {}): Promise<AdminReviewsPage> {
+  const page = query.page ?? 1;
+  const q = query.q?.trim();
   if (!isMockMode()) {
+    const params: Record<string, string> = {};
+    if (page > 1) params.page = String(page);
+    if (query.status) params.status = query.status;
+    if (q) params.q = q;
+    if (query.rating) params.rating = String(query.rating);
     return http.get<AdminReviewsPage>("/admin/catalog/reviews", {
-      query: page > 1 ? { page: String(page) } : undefined,
+      query: Object.keys(params).length ? params : undefined,
     });
   }
   const pageSize = 50;
-  const all = reviews.map((review) => ({ ...review, targetName: resolveReviewTargetName(review) }));
+  const needle = q?.toLowerCase();
+  const all = reviews
+    .filter((r) => (query.status === "flagged" ? r.flagged : query.status === "hidden" ? r.hidden : true))
+    .filter((r) => !query.rating || r.rating === query.rating)
+    .filter((r) => !needle || [r.userName, r.title, r.body].some((s) => s?.toLowerCase().includes(needle)))
+    .map((review) => ({ ...review, targetName: resolveReviewTargetName(review) }));
   return {
     items: all.slice((page - 1) * pageSize, page * pageSize),
     page,
     pageSize,
     total: all.length,
+    summary: { flagged: reviews.filter((r) => r.flagged).length, hidden: reviews.filter((r) => r.hidden).length },
   };
 }
 
@@ -1639,19 +1666,28 @@ function walletUserSummary(userId: string): AdminWalletUserSummary {
   };
 }
 
-export async function getWalletOverview(page = 1): Promise<AdminWalletOverview> {
+/** `q` (name, email or phone) narrows the rows and `total`; the headline figures stay platform-wide. */
+export async function getWalletOverview(page = 1, q?: string): Promise<AdminWalletOverview> {
+  const term = q?.trim();
   if (!isMockMode()) {
-    return http.get<AdminWalletOverview>(`/admin/wallet${page > 1 ? `?page=${page}` : ""}`);
+    const query: Record<string, string> = {};
+    if (page > 1) query.page = String(page);
+    if (term) query.q = term;
+    return http.get<AdminWalletOverview>("/admin/wallet", {
+      query: Object.keys(query).length ? query : undefined,
+    });
   }
 
-  const balances = Object.keys(adminWalletsByUser)
+  const all = Object.keys(adminWalletsByUser)
     .map(walletUserSummary)
     .sort((a, b) => b.balance - a.balance);
+  const needle = term?.toLowerCase();
+  const balances = needle ? all.filter((b) => b.userName.toLowerCase().includes(needle)) : all;
 
   return {
-    totalLiability: balances.reduce((sum, b) => sum + b.balance, 0),
-    walletCount: balances.length,
-    totalLifetimeSaved: balances.reduce((sum, b) => sum + b.lifetimeSaved, 0),
+    totalLiability: all.reduce((sum, b) => sum + b.balance, 0),
+    walletCount: all.length,
+    totalLifetimeSaved: all.reduce((sum, b) => sum + b.lifetimeSaved, 0),
     balances,
     // Mock mode is the seeded fixture set in one page — it exists for
     // offline frontend work, and paging a fixture teaches nothing the real
@@ -2487,9 +2523,11 @@ export interface AdminPayoutQueue {
   summary: { pendingCount: number; pendingTotal: number; paidTotal: number };
 }
 
+/** `q` matches the HomeKrafter's name, shop, email or phone, or the bank reference. */
 export async function getAdminPayouts(
   status?: PayoutStatus,
   page = 1,
+  q?: string,
 ): Promise<AdminPayoutQueue> {
   if (isMockMode()) {
     return {
@@ -2503,6 +2541,7 @@ export async function getAdminPayouts(
   const query: Record<string, string> = {};
   if (status) query.status = status;
   if (page > 1) query.page = String(page);
+  if (q?.trim()) query.q = q.trim();
   return http.get<AdminPayoutQueue>("/admin/payouts", {
     query: Object.keys(query).length ? query : undefined,
   });
@@ -2568,9 +2607,11 @@ export interface AdminSupportQueue {
   summary: { open: number; inProgress: number; awaitingReply: number };
 }
 
+/** `q` matches the subject, the order reference, or the customer's name, email or phone. */
 export async function getAdminSupportTickets(
   status?: SupportTicketStatus,
   page?: number,
+  q?: string,
 ): Promise<AdminSupportQueue> {
   if (isMockMode()) {
     return { items: [], page: 1, pageSize: 0, total: 0, summary: { open: 0, inProgress: 0, awaitingReply: 0 } };
@@ -2578,6 +2619,7 @@ export async function getAdminSupportTickets(
   const query: Record<string, string> = {};
   if (status) query.status = status;
   if (page && page > 1) query.page = String(page);
+  if (q?.trim()) query.q = q.trim();
   return http.get<AdminSupportQueue>("/admin/support/tickets", {
     query: Object.keys(query).length ? query : undefined,
   });

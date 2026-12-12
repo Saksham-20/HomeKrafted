@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import clsx from "clsx";
@@ -9,6 +9,7 @@ import {
   CalendarClock,
   LayoutGrid,
   LogOut,
+  Menu,
   Package,
   ShoppingBag,
   Star,
@@ -16,10 +17,11 @@ import {
   UserRound,
   UtensilsCrossed,
   Wallet,
+  X,
 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { useAuth } from "@/lib/auth/AuthContext";
-import { useScrollActiveIntoView } from "@/lib/useScrollActiveIntoView";
+import { FOCUSABLE, trapTab } from "@/lib/focus-trap";
 import styles from "./SellerShell.module.css";
 
 interface SellerNavItem {
@@ -36,6 +38,8 @@ interface SellerNavItem {
    * still be unambiguous.
    */
   group: SellerNavGroup;
+  /** The phone dock's label, where the full one will not fit under an icon. */
+  short?: string;
 }
 
 /**
@@ -94,8 +98,21 @@ const HOMEKRAFTER_NAV: SellerNavItem[] = [
   // most people read as their own account.
   { label: "About you", href: "/seller/profile", icon: UserRound, group: "Your shop" },
   { label: "Reviews", href: "/seller/reviews", icon: Star, group: "Your shop" },
-  { label: "Earnings & payouts", href: "/seller/payouts", icon: Wallet, group: "Money" },
+  { label: "Earnings & payouts", href: "/seller/payouts", icon: Wallet, group: "Money", short: "Earnings" },
 ];
+
+/**
+ * The phone dock (2026-12-04): the four screens a HomeKrafter opens the
+ * portal for most, under the thumb, plus "More" for the rest. It replaced
+ * the horizontal strip, which showed about two of ten items at 390px and
+ * hid "Switch to shopping" entirely below 560px.
+ */
+const DOCK: SellerNavItem[] = ["/seller", "/seller/orders", "/seller/listings", "/seller/payouts"].map(
+  (href) => HOMEKRAFTER_NAV.find((item) => item.href === href)!,
+);
+
+/** The sheet behind "More": everything the dock does not already show, so it fits one screen. */
+const SHEET_NAV = HOMEKRAFTER_NAV.filter((item) => !DOCK.includes(item));
 
 /**
  * Seller portal shell (M10a) — `app/seller/(dashboard)/layout.tsx` wraps
@@ -103,11 +120,10 @@ const HOMEKRAFTER_NAV: SellerNavItem[] = [
  * reskin of the consumer `Header`/`Footer` (`ConsumerChrome` hides those
  * on `/seller/*` entirely, see `components/layout/ConsumerChrome.tsx`):
  * a pine-deep topbar (seller identity, "view site", sign out) over a nav
- * that's a sticky left sidebar on desktop and collapses to the same
- * horizontal scroll-tab-strip technique `AccountShell` uses below ~780px
- * — no separate drawer state needed, one fewer thing to get wrong on
- * mobile. Nav items are driven by `seller.type` (`navForType`) so M10b's
- * laundry/snack sellers reuse this exact shell.
+ * that's a sticky left sidebar on desktop. At 780px and below (2026-12-04)
+ * the sidebar gives way to a bottom dock — Today, Orders, Products,
+ * Earnings, More — and "More" opens a sheet with every page plus "Switch
+ * to shopping" and "Sign out", which the topbar drops on a phone.
  *
  * Gates on `useAuth()` client-side as a defensive fallback —
  * `middleware.ts` is the primary gate (redirects a non-seller request to
@@ -126,10 +142,16 @@ const HOMEKRAFTER_NAV: SellerNavItem[] = [
  */
 export function SellerShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
-  // The portal nav is a horizontal strip on a phone; without this it
-  // always starts at item one, so `aria-current` points off-screen.
-  const navRef = useScrollActiveIntoView(pathname);
   const router = useRouter();
+  const [moreOpen, setMoreOpen] = useState(false);
+  const moreButtonRef = useRef<HTMLButtonElement>(null);
+  const sheetRef = useRef<HTMLDivElement>(null);
+  // Any route change closes the sheet — a link in it, or back/forward.
+  const [sheetPath, setSheetPath] = useState(pathname);
+  if (sheetPath !== pathname) {
+    setSheetPath(pathname);
+    setMoreOpen(false);
+  }
   const {
     ready,
     isSignedIn,
@@ -152,6 +174,27 @@ export function SellerShell({ children }: { children: ReactNode }) {
     if (ready && isSignedIn && role === "seller") switchToSelling();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready, isSignedIn, role]);
+
+  // The dialog contract (lib/focus-trap.ts): focus in, Tab trapped, Escape
+  // closes, focus back to "More" — and the page behind does not scroll.
+  useEffect(() => {
+    if (!moreOpen) return;
+    const sheet = sheetRef.current;
+    const opener = moreButtonRef.current;
+    sheet?.querySelector<HTMLElement>(FOCUSABLE)?.focus();
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setMoreOpen(false);
+      else trapTab(sheet, event);
+    };
+    document.addEventListener("keydown", onKeyDown);
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.removeEventListener("keydown", onKeyDown);
+      document.body.style.overflow = previousOverflow;
+      opener?.focus();
+    };
+  }, [moreOpen]);
 
   /*
    * Three states, not two.
@@ -220,7 +263,12 @@ export function SellerShell({ children }: { children: ReactNode }) {
     );
   }
 
-  const navItems = HOMEKRAFTER_NAV;
+  const kitchenName = seller?.displayName ?? user?.name ?? "HomeKrafter";
+  const isActive = (href: string) =>
+    href === "/seller" ? pathname === "/seller" : pathname.startsWith(href);
+  // "More" is lit when the page you are on lives in the sheet.
+  const moreActive = !DOCK.some((item) => isActive(item.href));
+  const currentItem = HOMEKRAFTER_NAV.find((item) => isActive(item.href));
 
   function handleSignOut() {
     signOut();
@@ -231,6 +279,40 @@ export function SellerShell({ children }: { children: ReactNode }) {
     switchToShopping();
     router.push("/");
   }
+
+  // The grouped list, drawn twice: the desktop sidebar (every page) and the
+  // phone's "More" sheet (the pages the dock lacks). Only one is displayed.
+  const navGroups = (items: SellerNavItem[], onNavigate?: () => void) =>
+    NAV_GROUPS.filter((group) => items.some((item) => item.group === group)).map((group) => (
+      <div key={group} className={styles.navGroup}>
+        {/* A heading for the rows under it. `aria-hidden` — the group is
+            announced through the nav's own structure. */}
+        <span className={styles.navGroupLabel} aria-hidden="true">
+          {group}
+        </span>
+        {items.filter((item) => item.group === group).map((item) => {
+          const active = isActive(item.href);
+          const Icon = item.icon;
+          return (
+            <Link
+              key={item.href}
+              href={item.href}
+              // `prefetch={false}` (M31): every entry is on screen the
+              // instant the portal mounts, and prefetching all of them put
+              // ~75 requests in front of the dashboard's own fetch on every
+              // sign-in. Hover still prefetches, which covers the real click.
+              prefetch={false}
+              onClick={onNavigate}
+              className={clsx(styles.navItem, active && styles.navItemActive)}
+              aria-current={active ? "page" : undefined}
+            >
+              <Icon size={17} strokeWidth={1.7} aria-hidden="true" />
+              <span>{item.label}</span>
+            </Link>
+          );
+        })}
+      </div>
+    ));
 
   return (
     <div className={styles.shell}>
@@ -252,10 +334,9 @@ export function SellerShell({ children }: { children: ReactNode }) {
             {sellerResolving ? (
               <span className={styles.sellerNameSkeleton} aria-hidden="true" />
             ) : (
-              <span className={styles.sellerName}>
-                {seller?.displayName ?? user?.name ?? "HomeKrafter"}
-              </span>
+              <span className={styles.sellerName}>{kitchenName}</span>
             )}
+            {/* Desktop only: on a phone both live in the "More" sheet. */}
             <button type="button" onClick={handleSwitchToShopping} className={styles.viewSiteLink}>
               Switch to shopping
             </button>
@@ -273,62 +354,99 @@ export function SellerShell({ children }: { children: ReactNode }) {
       </header>
 
       <div className={clsx("container", styles.body)}>
-        {/* The mobile strip's edge fades (see the stylesheet) are the
-            affordance that there is more nav than fits. Auto-scrolling the
-            active item into view was attempted and removed — see
-            `TODOS.md`; the scroll position is reset after the effect runs. */}
-        <nav ref={navRef} className={clsx(styles.sidebar, "hk-scroll", "hk-strip-fade")} aria-label="HomeKrafter">
-          {NAV_GROUPS.map((group) => (
-            <div key={group} className={styles.navGroup}>
-              {/* A heading, not a separator: on the mobile strip the rows
-                  run horizontally and a bare rule between them says
-                  nothing about what changed. `aria-hidden` — the group is
-                  announced through the nav's own structure below. */}
-              <span className={styles.navGroupLabel} aria-hidden="true">
-                {group}
-              </span>
-              {navItems
-                .filter((item) => item.group === group)
-                .map((item) => {
-            const active =
-              item.href === "/seller" ? pathname === "/seller" : pathname.startsWith(item.href);
-            const Icon = item.icon;
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                // `prefetch={false}` (M31), and it is worth the paragraph.
-                //
-                // The sidebar is fully on screen the instant the portal
-                // mounts, so Next prefetched **every** entry at once — and
-                // in the App Router each one is several segment requests
-                // (`/_tree`, `/_head`, `__PAGE__`, …) plus its route
-                // chunks. Measured on the login transition: about seventy
-                // five requests and fifteen scripts landing between the
-                // navigation and the dashboard's own `GET
-                // /seller/dashboard`, which did not get issued until
-                // ~370ms — roughly 300ms of it queued behind prefetches
-                // for pages nobody had asked for. This is the "~265ms of
-                // undiagnosed idle" M30 recorded and could not explain.
-                //
-                // The portal is a tool used deliberately by one signed-in
-                // person, not a browse surface: paying that on every
-                // single sign-in to save a few tens of milliseconds on a
-                // click that may never come is the wrong way round. Hover
-                // still prefetches, which covers the real click.
-                prefetch={false}
-                className={clsx(styles.navItem, active && styles.navItemActive)}
-                aria-current={active ? "page" : undefined}
-              >
-                <Icon size={17} strokeWidth={1.7} />
-                <span>{item.label}</span>
-              </Link>
-            );
-                })}
-            </div>
-          ))}
+        <nav className={styles.sidebar} aria-label="HomeKrafter">
+          {navGroups(HOMEKRAFTER_NAV)}
         </nav>
         <div className={styles.content}>{children}</div>
+      </div>
+
+      {/* Phones (≤780px): the dock and its sheet. Hidden above that. */}
+      <nav className={styles.dock} aria-label="HomeKrafter shortcuts">
+        {DOCK.map((item) => {
+          const active = isActive(item.href);
+          const Icon = item.icon;
+          return (
+            <Link
+              key={item.href}
+              href={item.href}
+              prefetch={false}
+              className={clsx(styles.dockItem, active && styles.dockItemActive)}
+              aria-current={active ? "page" : undefined}
+            >
+              <span className={styles.dockIcon}>
+                <Icon size={21} strokeWidth={active ? 2 : 1.7} aria-hidden="true" />
+              </span>
+              {item.short ?? item.label}
+            </Link>
+          );
+        })}
+        <button
+          ref={moreButtonRef}
+          type="button"
+          className={clsx(styles.dockItem, moreActive && styles.dockItemActive)}
+          aria-haspopup="dialog"
+          aria-expanded={moreOpen}
+          aria-controls="seller-more-sheet"
+          aria-label={moreActive && currentItem ? `More, you are on ${currentItem.label}` : "More"}
+          onClick={() => setMoreOpen(true)}
+        >
+          <span className={styles.dockIcon}>
+            <Menu size={21} strokeWidth={moreActive ? 2 : 1.7} aria-hidden="true" />
+          </span>
+          More
+        </button>
+      </nav>
+
+      <div
+        className={clsx(styles.sheetScrim, moreOpen && styles.sheetOpen)}
+        onClick={() => setMoreOpen(false)}
+        aria-hidden="true"
+      />
+      <div
+        ref={sheetRef}
+        id="seller-more-sheet"
+        className={clsx(styles.sheet, moreOpen && styles.sheetOpen)}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="seller-more-title"
+        aria-hidden={!moreOpen}
+      >
+        <div className={styles.sheetHeader}>
+          <div className={styles.sheetHeading}>
+            <h2 id="seller-more-title" className={styles.sheetTitle}>
+              {kitchenName}
+            </h2>
+            <p className={styles.sheetSub}>HomeKrafter portal</p>
+          </div>
+          <button
+            type="button"
+            className={styles.sheetClose}
+            onClick={() => setMoreOpen(false)}
+            aria-label="Close"
+          >
+            <X size={18} strokeWidth={1.8} aria-hidden="true" />
+          </button>
+        </div>
+        <nav className={styles.sheetNav} aria-label="More HomeKrafter pages">
+          {navGroups(SHEET_NAV, () => setMoreOpen(false))}
+        </nav>
+        <div className={styles.sheetActions}>
+          <button
+            type="button"
+            className={styles.sheetAction}
+            onClick={() => {
+              setMoreOpen(false);
+              handleSwitchToShopping();
+            }}
+          >
+            <Store size={18} strokeWidth={1.7} aria-hidden="true" />
+            Switch to shopping
+          </button>
+          <button type="button" className={styles.sheetAction} onClick={handleSignOut}>
+            <LogOut size={18} strokeWidth={1.7} aria-hidden="true" />
+            Sign out
+          </button>
+        </div>
       </div>
     </div>
   );

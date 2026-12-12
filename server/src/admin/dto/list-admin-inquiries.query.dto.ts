@@ -1,4 +1,5 @@
-import { IsInt, IsOptional, IsString, Max, MaxLength, Min } from 'class-validator';
+import { CorporateOrderType } from '@prisma/client';
+import { IsIn, IsInt, IsOptional, IsString, Max, MaxLength, Min } from 'class-validator';
 
 /**
  * Paging for `GET /admin/corporate-inquiries`.
@@ -10,6 +11,17 @@ import { IsInt, IsOptional, IsString, Max, MaxLength, Min } from 'class-validato
  * make filtering the queue return 400.
  */
 export class ListAdminInquiriesQueryDto {
+  /** Matches the company, the contact's name, email or phone, or the occasion (2026-12-04). */
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  q?: string;
+
+  /** Corporate gifting or a bulk order (2026-12-04). */
+  @IsOptional()
+  @IsIn(Object.values(CorporateOrderType))
+  type?: CorporateOrderType;
+
   @IsOptional()
   @IsString()
   @MaxLength(32)
