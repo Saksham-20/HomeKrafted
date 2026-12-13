@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link, router, useLocalSearchParams } from "expo-router";
-import { Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Image, KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, StyleSheet, View } from "react-native";
 
 import { continueWithPassword, requestOtpCode, verifyOtpCode } from "@shared/api/auth";
 import { describeIdentifierKind, guessIdentifierKind } from "@shared/auth/identifier";
@@ -15,6 +15,7 @@ import { Text } from "@/components/Text";
 import { HIT_SLOP_TAP_TARGET } from "@/components/tap-target";
 import { colors, radius, space } from "@/theme";
 import { useDockPadding } from "@/components/dock";
+import { WEB_ORIGIN } from "@/platform/env";
 
 /**
  * One box, and two doors.
@@ -267,6 +268,29 @@ export default function Login() {
             </Pressable>
           </Link>
         </View>
+
+        {/* DPDP Act s.5 — the notice comes with the request, on both routes. */}
+        <Text variant="small" color="muted">
+          {"By continuing you agree to our "}
+          <Text
+            variant="small"
+            color="pine"
+            accessibilityRole="link"
+            onPress={() => void Linking.openURL(`${WEB_ORIGIN}/terms`)}
+          >
+            Terms of use
+          </Text>
+          {" and confirm you have read our "}
+          <Text
+            variant="small"
+            color="pine"
+            accessibilityRole="link"
+            onPress={() => void Linking.openURL(`${WEB_ORIGIN}/privacy`)}
+          >
+            Privacy policy
+          </Text>
+          {"."}
+        </Text>
       </ScrollView>
     </KeyboardAvoidingView>
   );

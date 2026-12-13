@@ -7,11 +7,9 @@
  * byte-for-byte (module-level arrays, lost on reload) — see each function's
  * `if (isMockMode())` branch.
  *
- * **One pair of functions has no real backend and stays mock-only**
- * (flagged, not silently left half-working):
- * `updateHomePromoBand`/`getHomePromoBands` — no home-promo-band table or
- * endpoint exists server-side at all (`docs/API.md`'s "Site chrome & misc"
- * still lists this as static/content, not domain data).
+ * The home page's words are edited through `homeContent` on
+ * `PATCH /admin/settings` (2026-12-13); the old mock-only promo-band
+ * writer was removed with the editor that used it.
  *
  * **`updateProductAdmin` used to be on that list and was not flagged
  * loudly enough (M44).** It was mock-only *and* returned a product, so
@@ -28,6 +26,7 @@
  * (`server/prisma/seed.ts`), not anything submitted live via `/sell`.
  */
 
+import type { HomeContent } from "@/lib/home-content";
 import {
   adminWalletsByUser,
   adminWalletTransactionsByUser,
@@ -37,7 +36,6 @@ import {
   getOwnVendorProfile,
   getProductById,
   getVendorById,
-  homePromoBands,
   occasions,
   products,
   reviews,
@@ -63,7 +61,6 @@ const VENDOR_TYPE_BY_CATEGORY: Record<SellerApplicationCategory, VendorType> = {
   artist: "artist",
   other: "maker",
 };
-import type { HomePromoBandContent } from "@/lib/data";
 import { toAppUser, type SessionUser } from "@/lib/auth/session";
 import { ApiError, http, isMockMode } from "./http";
 import { getCategories, getOccasions } from "./catalog";
@@ -1930,10 +1927,7 @@ export async function adjustWallet(input: AdjustWalletInput): Promise<WalletTran
 // ---------------------------------------------------------------------------
 // Collections & CMS (`/admin/collections`) — occasion `Collection`s (title,
 // occasion, product membership + order). Real mode:
-// `server/src/admin/collections.controller.ts`. The home page's two promo
-// bands (`lib/data/site.ts#homePromoBands`) have no server table/endpoint
-// yet — `updateHomePromoBand` stays mock-only unconditionally, see this
-// file's header comment.
+// `server/src/admin/collections.controller.ts`.
 // ---------------------------------------------------------------------------
 
 export async function getCollectionsAdmin(): Promise<Collection[]> {
@@ -2087,6 +2081,8 @@ export interface PlatformSettings {
   freeDeliveryThreshold?: number;
   /** Same-day express fee for a scheduled-delivery basket, ₹ (2026-11-29). 0 = express not offered. */
   expressDeliveryFee?: number;
+  /** The home page's wording (2026-12-13) — sent whole on save; `lib/home-content.ts`. */
+  homeContent?: HomeContent;
 }
 
 export async function getPlatformSettings(): Promise<PlatformSettings | undefined> {
@@ -2232,17 +2228,6 @@ export async function createOccasion(input: CreateOccasionInput): Promise<Occasi
     return created;
   }
   return http.post<Occasion>("/admin/collections/occasions", input);
-}
-
-/** **Stays mock-only** — no server table/endpoint for home promo bands exists yet; see this file's header comment. */
-export async function updateHomePromoBand(
-  id: string,
-  patch: Partial<Omit<HomePromoBandContent, "id">>,
-): Promise<HomePromoBandContent | undefined> {
-  const band = homePromoBands.find((b) => b.id === id);
-  if (!band) return undefined;
-  Object.assign(band, patch);
-  return band;
 }
 
 // ---------------------------------------------------------------------------

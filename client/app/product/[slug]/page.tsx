@@ -186,7 +186,11 @@ export default async function ProductPage({ params }: ProductPageProps) {
       </section>
 
       <section className={clsx("container", styles.tabsWrap)}>
-        <ProductTabs product={product} reviews={reviews} />
+        <ProductTabs
+          product={product}
+          reviews={reviews}
+          seller={vendor ? [vendor.name, vendor.location].filter(Boolean).join(", ") : undefined}
+        />
       </section>
     </>
   );

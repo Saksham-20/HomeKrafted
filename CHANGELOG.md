@@ -1,5 +1,43 @@
 # Changelog
 
+## 2026-12-13 (late night) — Security headers, Indian rules, home-page ranking, a real home-page editor
+
+**Security.** The website sent no security headers (the API did): every page
+now sends HSTS, `X-Frame-Options: SAMEORIGIN`, `nosniff`, `Referrer-Policy`,
+a `Permissions-Policy` and a framing-only CSP, and no longer says
+`x-powered-by: Next.js` (`client/next.config.ts`). Next 16.2.11 → 16.5.1
+(critical image-optimiser advisory); server overrides for `body-parser`,
+`multer`, `lodash`, `qs`, and `sharp` ^0.35.6 — no high or critical
+advisories left on web or API. Server e2e: the one failure was a stale test
+(an email-only buyer is reached on WhatsApp through the delivery address's
+phone since the MSG91 switch) — fixed, plus a test for that path.
+
+**Indian rules.** Product pages say "Inclusive of all taxes" (Legal
+Metrology), show "Sold by" (maker and area, never a street address) and the
+label declarations the maker entered — common name, net quantity, country of
+origin — stored before but never sent. The grievance policy commits to
+acknowledging within 48 hours and resolving within one month (E-Commerce
+Rules 2020); policy date 13 December 2026. Sign-in, web and app, carries the
+DPDP s.5 notice linking Terms and Privacy. Still the owner's: registered
+address, grievance officer, support phone; whether a maker's area meets the
+seller-address rule; FSSAI number display once food opens.
+
+**Home-page ranking** (`client/lib/home-rails.ts`, shared with the app): ties
+break **newest first** (most listings tie at no reviews, and the tie fell to
+API order — new makers came last); **at most two listings per maker per rail,
+never two side by side** (`diversifyByMaker`; fills from the skipped when
+there are too few makers); **a shop on a break is out of every buy rail**
+(`isPurchasable`). New **"Just added by our makers"** row under Bestsellers
+(`newArrivalsRail`, shown with 4+). Products now carry `createdAt`. The app's
+home uses the same rules.
+
+**Admin home page.** `/admin/collections/promo` ("Home page words") wrote to
+an in-memory mock the home page never read, and said "Saved — live on the
+home page". It now saves `homeContent` through `PATCH /admin/settings`: hero
+headline and sentence, launch banner, both row titles, both promo banners.
+Each field shows the season's wording as its placeholder and a blank keeps
+it; links must be paths on this site.
+
 ## 2026-12-13 (night) — Personalisation, ₹40 gift wrap, shop breaks, account deletion
 
 Owner's picks after the marketplace research. **Carries a production

@@ -1234,6 +1234,23 @@ the filters.
 - With the menu **closed**, tabbing through a page should never walk
   through the menu's links. (It used to.)
 
+### Home page words, ranking and the product page's legal lines (2026-12-13)
+
+- **Admin → Collections → Home page words.** Change the hero headline and a
+  promo banner's title, save, then reload the home page: both show. Clear
+  them and save: the season's wording is back. Put `https://example.com` or
+  `//example.com` in a banner's link: the form refuses it, and so does the
+  server.
+- **Home page rows.** "Bestsellers this week" never shows more than two
+  listings from one maker, and never two of theirs side by side (unless
+  there are too few makers to fill it). A maker on a break is not in it.
+  "Just added by our makers" appears under it once there are four or more
+  new listings not already shown above.
+- **Product page.** Under the price: "Inclusive of all taxes". In the
+  details: "Sold by" (maker, area), and — where the maker filled them in —
+  product name, net quantity, country of origin.
+- **Sign-in** (web and app) has the Terms / Privacy line under the form.
+
 ### Admin reports, exports and settings (M16)
 
 - **Analytics** has range chips (14 / 30 / 90 days). Every figure and the

@@ -602,6 +602,11 @@ export interface Product {
   shelfLife?: string;
   storageInstructions?: string;
   madeIn?: string;
+  /** Label declarations (Legal Metrology, 2026-12-13): the common name, net quantity and origin, as the maker stated them. */
+  genericName?: string;
+  netQuantity?: number;
+  netQuantityUnit?: string;
+  countryOfOrigin?: string;
   /**
    * A maker's own caveat about this specific listing, shown verbatim next
    * to the description — "colours may vary slightly from the photos",

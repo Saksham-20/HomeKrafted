@@ -119,6 +119,12 @@ export const SEASON = {
     more: { label: "View all", href: "/gifts" },
   },
 
+  /** The newest listings (2026-12-13) — `newArrivalsRail`. */
+  justAdded: {
+    title: "Just added by our makers",
+    more: { label: "See everything new", href: "/gifts" },
+  },
+
   promos: [
     {
       eyebrow: "Homemade food near you",

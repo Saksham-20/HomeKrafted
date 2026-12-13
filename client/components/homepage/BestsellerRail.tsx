@@ -14,6 +14,8 @@ export interface BestsellerRailProps {
   title: string;
   more: { label: string; href: string };
   items: { product: Product; makerName: string }[];
+  /** The heading's id — unique per rail, so two rails on one page each keep their label. */
+  headingId?: string;
 }
 
 /**
@@ -26,7 +28,7 @@ export interface BestsellerRailProps {
  * arrows are a convenience for a mouse: they page by what is visible and
  * each one hides when there is nothing further that way.
  */
-export function BestsellerRail({ title, more, items }: BestsellerRailProps) {
+export function BestsellerRail({ title, more, items, headingId = "hp-best-title" }: BestsellerRailProps) {
   const trackRef = useRef<HTMLUListElement>(null);
   const [edges, setEdges] = useState({ start: true, end: false });
 
@@ -63,9 +65,9 @@ export function BestsellerRail({ title, more, items }: BestsellerRailProps) {
   }
 
   return (
-    <section className={clsx("container", "container-wide")} aria-labelledby="hp-best-title">
+    <section className={clsx("container", "container-wide")} aria-labelledby={headingId}>
       <div className={clsx(sheet.sheet, sheet.cranberry)}>
-        <SectionHead id="hp-best-title" title={title} more={more} ornament={<PineGarland />} />
+        <SectionHead id={headingId} title={title} more={more} ornament={<PineGarland />} />
         <div className={styles.stage}>
           <ul ref={trackRef} className={styles.track}>
             {items.map(({ product, makerName }, index) => (

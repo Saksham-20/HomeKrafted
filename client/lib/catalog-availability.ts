@@ -19,6 +19,15 @@ export function isCatalogVisible(product: Product): boolean {
 }
 
 /**
+ * The maker is taking a break (2026-12-13). The server sends `vendorBackOn`
+ * only while the day is ahead, so presence is the test — no clock read.
+ * Still listed and still visitable; just not something a buy rail offers.
+ */
+export function isOnBreak(product: Product): boolean {
+  return Boolean(product.vendorBackOn);
+}
+
+/**
  * Whether the product has purchasable inventory on hand.
  */
 export function hasStock(product: Product): boolean {
@@ -32,7 +41,7 @@ export function hasStock(product: Product): boolean {
  * Whether the product is actively purchasable right now (visible + in stock).
  */
 export function isPurchasable(product: Product): boolean {
-  return isCatalogVisible(product) && hasStock(product);
+  return isCatalogVisible(product) && hasStock(product) && !isOnBreak(product);
 }
 
 /**

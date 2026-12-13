@@ -396,8 +396,11 @@ describe('order notifications', () => {
 
     it('skips a channel it has no contact detail for', async () => {
       // A phone-less buyer is skipped with a log, never an error — and
-      // never a persisted row claiming a message went out.
+      // never a persisted row claiming a message went out. "Phone-less"
+      // means the delivery address too: since the MSG91 switch the address
+      // phone stands in for an email-only account (`buyerFallbackPhone`).
       await h.prisma.user.update({ where: { id: buyer.userId }, data: { phone: null } });
+      await h.prisma.address.update({ where: { id: addressId }, data: { phone: '' } });
 
       await placeOrder();
       await waitForNotifications(buyer.userId, (r) => r.length > 0);
@@ -405,6 +408,16 @@ describe('order notifications', () => {
 
       expect(await channelsFor(buyer.userId)).not.toContain('whatsapp');
       expect(await channelsFor(buyer.userId)).toContain('inapp');
+    });
+
+    it("reaches an email-only buyer on WhatsApp through their delivery address's phone", async () => {
+      await h.prisma.user.update({ where: { id: buyer.userId }, data: { phone: null } });
+
+      await placeOrder();
+      await waitForNotifications(buyer.userId, (r) => r.length > 0);
+      await settle();
+
+      expect(await channelsFor(buyer.userId)).toContain('whatsapp');
     });
   });
 

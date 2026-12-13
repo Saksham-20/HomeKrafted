@@ -1,7 +1,8 @@
 import clsx from "clsx";
 import { getCategories, getCollections, getOccasions, getProducts, getPublicSettings, getVendors } from "@/lib/api";
 import { isPurchasable } from "@/lib/catalog-availability";
-import { uncuratedRail } from "@/lib/home-rails";
+import { newArrivalsRail, uncuratedRail } from "@/lib/home-rails";
+import { resolveHomeCopy } from "@/lib/home-content";
 import { interleave } from "@/lib/landing/register";
 import { SEASON, seasonDoorHref, type SeasonDoor } from "@/lib/season";
 import type { Product } from "@/lib/types";
@@ -46,6 +47,7 @@ export async function HomePage() {
     getOccasions().catch(() => []),
   ]);
   const foodOpen = settings?.foodOrdersOpen ?? false;
+  const copy = resolveHomeCopy(settings?.homeContent);
   // Slots, express and add-ons exist only on a doorstep delivery; while no
   // checkout reaches a door (food closed, gifts campus-only) they are
   // "opening soon", not promised.
@@ -80,15 +82,29 @@ export async function HomePage() {
       : resolveCollection("bestsellers-craft", "craft", 10)
   ).map((product) => ({ product, makerName: vendorNames.get(product.vendorId) ?? "" }));
 
+  /**
+   * "Just added" (2026-12-13): the newest buyable listings not already in
+   * Bestsellers, at most two per maker. It is how a maker who joined this
+   * week gets seen before anybody has reviewed them. Drawn only with enough
+   * to be a row.
+   */
+  const inBestsellers = new Set(bestsellers.map((entry) => entry.product.id));
+  const justAdded = newArrivalsRail(
+    allProducts.filter(
+      (product) => isLive(product) && !inBestsellers.has(product.id) && (foodOpen || product.kind === "craft"),
+    ),
+    10,
+  ).map((product) => ({ product, makerName: vendorNames.get(product.vendorId) ?? "" }));
+
   const withHref = (door: SeasonDoor) => ({ ...door, href: seasonDoorHref(door, liveShelves) });
 
   return (
     <div className={clsx(styles.root, SEASON.theme === "winter" && styles.winter)}>
-      <SplitHero />
+      <SplitHero hero={copy.hero} />
       <WinterLaunch
-        title={SEASON.launch.title}
-        body={SEASON.launch.body}
-        cta={SEASON.launch.cta}
+        title={copy.launch.title}
+        body={copy.launch.body}
+        cta={copy.launch.cta}
         moments={SEASON.launch.moments}
         image={SEASON.launch.image}
       />
@@ -108,9 +124,17 @@ export async function HomePage() {
         expressOffered={slotsOpen && (settings?.expressDeliveryFee ?? 0) > 0}
       />
       {bestsellers.length > 0 && (
-        <BestsellerRail title={SEASON.bestsellers.title} more={SEASON.bestsellers.more} items={bestsellers} />
+        <BestsellerRail title={copy.bestsellersTitle} more={SEASON.bestsellers.more} items={bestsellers} />
       )}
-      <PromoPair promos={SEASON.promos} label="Ways in" />
+      {justAdded.length >= 4 && (
+        <BestsellerRail
+          title={copy.justAddedTitle}
+          more={SEASON.justAdded.more}
+          items={justAdded}
+          headingId="hp-new-title"
+        />
+      )}
+      <PromoPair promos={copy.promos} label="Ways in" />
       <RecipientRow title={SEASON.recipients.title} recipients={SEASON.recipients.list} mealPlans={SEASON.mealPlans} />
       <PromoPair promos={SEASON.trio} label={SEASON.name} />
       <MissionBand />

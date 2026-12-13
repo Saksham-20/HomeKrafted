@@ -1,5 +1,6 @@
 import { BadRequestException, ForbiddenException, Injectable } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import { HomeContent, parseStoredHomeContent, sanitiseHomeContent } from '../common/home-content';
 import { AdminAuditLogService } from './audit-log.service';
 import { parseTimeLabel } from '../meals/meal-brackets';
 import { DEFAULT_MENU_LOCK_TIME } from '../meals/menu-lock';
@@ -123,6 +124,12 @@ export interface PlatformSettings {
    */
   giftWrapFee: number;
   /**
+   * The home page's words an admin overrides (2026-12-13) — stored as one
+   * JSON value, cleaned on the way in and on the way out
+   * (`common/home-content.ts`). `{}` = every default from the code.
+   */
+  homeContent: HomeContent;
+  /**
    * The number the rider app's Help and SOS screens call for support (R4).
    * E.164; **blank = not set**, which hides the call button rather than
    * dialling a placeholder (`RiderSettingsService.getSupportPhone`).
@@ -156,7 +163,7 @@ export interface PlatformSettings {
  * until it is named here, which is the direction that fails safe when
  * someone adds one and forgets this file.
  */
-export const PUBLIC_SETTING_KEYS = ['foodOrdersOpen', 'deliveryFee', 'freeDeliveryThreshold', 'expressDeliveryFee', 'giftWrapFee'] as const satisfies readonly (keyof PlatformSettings)[];
+export const PUBLIC_SETTING_KEYS = ['foodOrdersOpen', 'deliveryFee', 'freeDeliveryThreshold', 'expressDeliveryFee', 'giftWrapFee', 'homeContent'] as const satisfies readonly (keyof PlatformSettings)[];
 
 export type PublicPlatformSettings = Pick<
   PlatformSettings,
@@ -176,6 +183,7 @@ export const DEFAULT_SETTINGS: PlatformSettings = {
   freeDeliveryThreshold: 999,
   expressDeliveryFee: 0,
   giftWrapFee: 40,
+  homeContent: {},
   'rider.supportPhone': '',
   'rider.emergencyPhone': '',
   'rider.companyUpiId': '',
@@ -280,6 +288,7 @@ export class AdminSettingsService {
       freeDeliveryThreshold: numberOr(byKey.get('freeDeliveryThreshold'), DEFAULT_SETTINGS.freeDeliveryThreshold),
       expressDeliveryFee: numberOr(byKey.get('expressDeliveryFee'), DEFAULT_SETTINGS.expressDeliveryFee),
       giftWrapFee: numberOr(byKey.get('giftWrapFee'), DEFAULT_SETTINGS.giftWrapFee),
+      homeContent: parseStoredHomeContent(byKey.get('homeContent')),
       'rider.supportPhone': (byKey.get('rider.supportPhone') ?? '').trim(),
       'rider.emergencyPhone': (byKey.get('rider.emergencyPhone') ?? '').trim(),
       'rider.companyUpiId': (byKey.get('rider.companyUpiId') ?? '').trim(),
@@ -320,8 +329,9 @@ export class AdminSettingsService {
    * keeps holding when the next one is added.
    */
   async getPublic(): Promise<PublicPlatformSettings> {
-    const { foodOrdersOpen, deliveryFee, freeDeliveryThreshold, expressDeliveryFee, giftWrapFee } = await this.get();
-    return { foodOrdersOpen, deliveryFee, freeDeliveryThreshold, expressDeliveryFee, giftWrapFee };
+    const { foodOrdersOpen, deliveryFee, freeDeliveryThreshold, expressDeliveryFee, giftWrapFee, homeContent } =
+      await this.get();
+    return { foodOrdersOpen, deliveryFee, freeDeliveryThreshold, expressDeliveryFee, giftWrapFee, homeContent };
   }
 
   async update(adminUserId: string, patch: Partial<PlatformSettings>): Promise<PlatformSettings> {
@@ -355,6 +365,14 @@ export class AdminSettingsService {
       if (!Number.isFinite(patch.expressDeliveryFee) || patch.expressDeliveryFee < 0 || patch.expressDeliveryFee > 1000) {
         throw new BadRequestException('Express delivery fee must be between ₹0 and ₹1,000 (0 turns express off)');
       }
+    }
+    // The home page's words: refused with the gate's sentence, stored as the
+    // cleaned JSON — never the object as sent (`common/home-content.ts`).
+    let homeContentJson: string | undefined;
+    if (patch.homeContent !== undefined) {
+      const result = sanitiseHomeContent(patch.homeContent);
+      if (!result.ok) throw new BadRequestException(result.error);
+      homeContentJson = JSON.stringify(result.content);
     }
     if (patch.giftWrapFee !== undefined) {
       if (!Number.isFinite(patch.giftWrapFee) || patch.giftWrapFee < 0 || patch.giftWrapFee > 1000) {
@@ -432,13 +450,14 @@ export class AdminSettingsService {
 
     const writes = Object.entries(patch)
       .filter(([, value]) => value !== undefined)
-      .map(([key, value]) =>
-        this.prisma.platformSetting.upsert({
+      .map(([key, value]) => {
+        const stored = key === 'homeContent' ? homeContentJson! : String(value);
+        return this.prisma.platformSetting.upsert({
           where: { key },
-          create: { key, value: String(value), updatedBy: adminUserId },
-          update: { value: String(value), updatedBy: adminUserId },
-        }),
-      );
+          create: { key, value: stored, updatedBy: adminUserId },
+          update: { value: stored, updatedBy: adminUserId },
+        });
+      });
     if (writes.length === 0) return before;
 
     await this.prisma.$transaction(writes);

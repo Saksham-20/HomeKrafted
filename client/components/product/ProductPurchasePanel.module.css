@@ -624,3 +624,10 @@
   justify-content: space-between;
   gap: var(--hk-s3);
 }
+
+/* "Inclusive of all taxes" beside the price (Legal Metrology, 2026-12-13). */
+.taxNote {
+  flex-basis: 100%;
+  font-size: 13px;
+  color: var(--hk-muted);
+}

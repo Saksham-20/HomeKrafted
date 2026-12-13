@@ -365,6 +365,8 @@ export function ProductPurchasePanel({ product, crossSells = [] }: ProductPurcha
               <span className={styles.discount}>{discountPct}% off</span>
             </>
           )}
+          {/* Legal Metrology: the price shown is the whole price, taxes included. */}
+          <span className={styles.taxNote}>Inclusive of all taxes</span>
         </div>
       )}
 

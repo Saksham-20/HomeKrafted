@@ -1,6 +1,7 @@
 import { http, isMockMode } from "./http";
 import { mockFoodOrdersOpen } from "@/lib/food-launch";
 import { DEFAULT_DELIVERY_RULE, type DeliveryRule } from "@/lib/cart/pricing";
+import type { HomeContent } from "@/lib/home-content";
 
 export interface PublicSettings extends DeliveryRule {
   /** Off = homemade food is "coming soon": browsable, not buyable (`lib/food-launch.ts`). */
@@ -16,6 +17,8 @@ export interface PublicSettings extends DeliveryRule {
    * promises wrap the server would not charge for.
    */
   giftWrapFee: number;
+  /** The admin's home-page wording (2026-12-13); `{}` = the season's defaults (`lib/home-content.ts`). */
+  homeContent: HomeContent;
 }
 
 /** Mock mode offers express so it can be tried; the server default is off. */
@@ -33,6 +36,7 @@ export async function getPublicSettings(): Promise<PublicSettings> {
       ...DEFAULT_DELIVERY_RULE,
       expressDeliveryFee: MOCK_EXPRESS_FEE,
       giftWrapFee: 40,
+      homeContent: {},
     };
   }
   const settings = await http.get<Partial<PublicSettings>>("/settings/public", { auth: false });
@@ -46,5 +50,6 @@ export async function getPublicSettings(): Promise<PublicSettings> {
         : DEFAULT_DELIVERY_RULE.freeDeliveryThreshold,
     expressDeliveryFee: typeof settings.expressDeliveryFee === "number" ? settings.expressDeliveryFee : 0,
     giftWrapFee: typeof settings.giftWrapFee === "number" ? settings.giftWrapFee : 0,
+    homeContent: settings.homeContent && typeof settings.homeContent === "object" ? settings.homeContent : {},
   };
 }

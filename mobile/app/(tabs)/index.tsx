@@ -15,7 +15,8 @@ import { router } from "expo-router";
 
 import { countdownLabel, currentSeasonalOccasion } from "@shared/occasions";
 import { buildKitchens, sortKitchens } from "@shared/kitchens";
-import { compareTopRated, uncuratedRail } from "@shared/home-rails";
+import { isPurchasable } from "@shared/catalog-availability";
+import { compareTopRated, diversifyByMaker, uncuratedRail } from "@shared/home-rails";
 
 import { Card } from "@/components/Card";
 import { Eyebrow } from "@/components/Eyebrow";
@@ -84,13 +85,16 @@ export default function HomeScreen() {
   );
 
   // "Ordered again and again" is a claim, so reviewed listings only — featured
-  // first among them, then top-rated, as the web's rails (`lib/home-rails.ts`).
+  // first among them, then top-rated, at most two per maker — the web's
+  // rails (`lib/home-rails.ts`). Buy rails offer only what can be bought.
   const loved = useMemo(
     () =>
-      (products.data ?? [])
-        .filter((product) => product.reviewCount > 0)
-        .sort(compareTopRated)
-        .slice(0, RAIL),
+      diversifyByMaker(
+        (products.data ?? [])
+          .filter((product) => product.reviewCount > 0 && isPurchasable(product))
+          .sort(compareTopRated),
+        RAIL,
+      ),
     [products.data],
   );
 
@@ -108,7 +112,7 @@ export default function HomeScreen() {
   const craftGifts = useMemo(
     () =>
       uncuratedRail(
-        (products.data ?? []).filter((p) => p.kind === "craft" || p.tags?.includes("Curated")),
+        (products.data ?? []).filter((p) => (p.kind === "craft" || p.tags?.includes("Curated")) && isPurchasable(p)),
         RAIL,
       ),
     [products.data],

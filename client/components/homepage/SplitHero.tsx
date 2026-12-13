@@ -121,8 +121,8 @@ function useSeam(stage: RefObject<HTMLDivElement | null>) {
   );
 }
 
-export function SplitHero() {
-  const { hero } = SEASON;
+/** `hero` = the admin's wording over the season's (`lib/home-content.ts`); the season's when absent. */
+export function SplitHero({ hero = SEASON.hero }: { hero?: { title: string; body: string } }) {
   const winter = SEASON.theme === "winter";
   const [active, setActive] = useState<Half | null>(null);
   const leaning = useRef<Half | null>(null);

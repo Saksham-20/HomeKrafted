@@ -37,7 +37,7 @@ export function CollectionsTabs({ active }: CollectionsTabsProps) {
         className={clsx(styles.tab, active === "promo" && styles.tabActive)}
         aria-current={active === "promo" ? "page" : undefined}
       >
-        Home page bands
+        Home page words
       </Link>
       <Link
         href="/admin/collections/curations"

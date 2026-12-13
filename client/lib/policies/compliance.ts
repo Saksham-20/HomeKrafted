@@ -31,7 +31,7 @@ export const COMPLIANCE_POLICIES: readonly PolicyDoc[] = [
         "Desired resolution",
       ),
       p(
-        "Upon receiving a grievance, Homekrafted will provide an acknowledgement and process the complaint in accordance with applicable law and its internal grievance procedures.",
+        "Upon receiving a grievance, Homekrafted will acknowledge it within 48 hours and resolve it within one month of receiving it, in accordance with the Consumer Protection (E-Commerce) Rules, 2020 and its internal grievance procedures.",
       ),
       p("We may request additional information where required to investigate the matter."),
       p(

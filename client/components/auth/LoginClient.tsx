@@ -608,6 +608,13 @@ export function LoginClient({ socialConfig }: LoginClientProps) {
         </p>
       )}
 
+      {/* DPDP Act s.5: the notice comes with, or before, the request — said once,
+          under the form, for both the password and the code routes. */}
+      <p className={styles.footnote}>
+        By continuing you agree to our <Link href="/terms">Terms of use</Link> and confirm you have read
+        our <Link href="/privacy">Privacy policy</Link>, which says what we collect and why.
+      </p>
+
       <p className={styles.applyRow}>
         Want to sell your own? <Link href="/sell">Apply to become a HomeKrafter</Link>
       </p>

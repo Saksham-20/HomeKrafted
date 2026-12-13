@@ -13,6 +13,12 @@ import styles from "./ProductTabs.module.css";
 export interface ProductTabsProps {
   product: Product;
   reviews: Review[];
+  /**
+   * "Name, area" of the HomeKrafter selling it — the E-Commerce Rules ask a
+   * marketplace to say who the seller is. The coarse public area only; a
+   * home maker's street address is never on a buyer page (M36).
+   */
+  seller?: string;
 }
 
 /**
@@ -21,7 +27,7 @@ export interface ProductTabsProps {
  * side on desktop) and "Reviews" (the `ReviewList` — the prototype doesn't
  * show reviews at all, so this tab is a genuine M2 addition per the brief).
  */
-export function ProductTabs({ product, reviews: initialReviews }: ProductTabsProps) {
+export function ProductTabs({ product, reviews: initialReviews, seller }: ProductTabsProps) {
   const [tab, setTab] = useState<"description" | "reviews">("description");
   const { user, ready: authReady } = useAuth();
   const [writing, setWriting] = useState(false);
@@ -48,6 +54,14 @@ export function ProductTabs({ product, reviews: initialReviews }: ProductTabsPro
     product.careInstructions && { k: "Care", v: product.careInstructions },
     product.prepTimeMins && { k: "Prep notice", v: formatPrepNotice(product.prepTimeMins) },
     product.madeIn && { k: "Made in", v: product.madeIn },
+    // What the label would say (Legal Metrology), shown only as the maker stated it.
+    product.genericName && { k: "Product", v: product.genericName },
+    product.netQuantity !== undefined && {
+      k: "Net quantity",
+      v: `${product.netQuantity}${product.netQuantityUnit ? ` ${product.netQuantityUnit}` : ""}`,
+    },
+    product.countryOfOrigin && { k: "Country of origin", v: product.countryOfOrigin },
+    seller && { k: "Sold by", v: seller },
   ].filter((row): row is { k: string; v: string } => Boolean(row));
 
   return (

@@ -84,4 +84,4 @@ export function isPlaceholder(value: string): boolean {
  * silently claims a change every release and makes the field meaningless.
  * Bump it by hand when the wording changes.
  */
-export const POLICY_LAST_UPDATED = "20 September 2026";
+export const POLICY_LAST_UPDATED = "13 December 2026";

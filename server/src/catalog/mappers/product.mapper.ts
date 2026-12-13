@@ -198,6 +198,19 @@ export function mapProduct(product: ProductWithRelations, rate: CommissionRate) 
     storageInstructions: product.storageInstructions ?? undefined,
     disclaimer: product.disclaimer ?? undefined,
     madeIn: product.madeIn ?? undefined,
+    // The home rails break ties newest first (`client/lib/home-rails.ts`), and "Just added" sorts on it.
+    createdAt: product.createdAt.toISOString(),
+    /**
+     * Legal Metrology / E-Commerce Rules declarations (2026-12-13): a
+     * marketplace shows what the label would — the commodity's common name,
+     * net quantity and country of origin. Sent as stored; a blank means the
+     * maker was never asked, and nothing is invented for them.
+     */
+    genericName: product.genericName ?? undefined,
+    ...(product.netQuantity !== null
+      ? { netQuantity: Number(product.netQuantity), netQuantityUnit: product.netQuantityUnit ?? undefined }
+      : {}),
+    countryOfOrigin: product.countryOfOrigin ?? undefined,
     dimensions: product.dimensions ?? undefined,
     material: product.material ?? undefined,
     careInstructions: product.careInstructions ?? undefined,

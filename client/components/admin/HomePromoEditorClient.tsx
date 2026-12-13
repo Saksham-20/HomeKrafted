@@ -9,30 +9,59 @@ import { Notice } from "@/components/portal/Notice";
 import { AdminPageHeader } from "./AdminPageHeader";
 import { CollectionsTabs } from "./CollectionsTabs";
 import { useAuth } from "@/lib/auth/AuthContext";
-import { apiErrorMessage, getHomePromoBands, updateHomePromoBand } from "@/lib/api";
-import type { HomePromoBandContent } from "@/lib/data";
-import { isDirty } from "@/lib/portal/dirty";
+import { apiErrorMessage, getPlatformSettings, updatePlatformSettings } from "@/lib/api";
+import { HOME_TEXT_LIMITS, isSitePath, type HomeContent, type HomePromoContent } from "@/lib/home-content";
+import { SEASON } from "@/lib/season";
 import styles from "./HomePromoEditorClient.module.css";
 
 /**
- * `/admin/collections/promo` (M11b) — edits the home page's two promo
- * bands (`lib/data/site.ts#homePromoBands`) via `updateHomePromoBand`
- * (`lib/api/admin.ts`) — real CMS wiring into the same data Home reads,
- * not a form that goes nowhere. Home (`app/page.tsx`) is a Server
- * Component though, so a save here (client-side) lands on Home's next
- * *server*-side fetch — not necessarily visible in this same browser tab
- * without one.
+ * `/admin/collections/promo` — the home page's words (2026-12-13).
  *
- * Each band saves on its own — they are two endpoints — so each section
- * carries its own Save, enabled only once that band has changed.
+ * Saves `homeContent` through `PATCH /admin/settings`, which the home page
+ * reads on its next render. This replaced an editor that wrote to an
+ * in-memory mock the home page never read, and said "Saved — live on the
+ * home page" while nothing had changed.
+ *
+ * Every field shows the season's default as its placeholder; leaving one
+ * blank keeps the default. Pictures and the countdown dates stay in code
+ * (`lib/season.ts`). The server re-checks every length and refuses any link
+ * that is not a path on this site.
  */
+type ShortKey = "heroTitle" | "launchTitle" | "launchCtaLabel" | "bestsellersTitle" | "justAddedTitle";
+type LongKey = "heroBody" | "launchBody";
+
+const PAGE_FIELDS: { key: ShortKey | LongKey; label: string; fallback: string; long?: boolean }[] = [
+  { key: "heroTitle", label: "Hero headline", fallback: SEASON.hero.title },
+  { key: "heroBody", label: "Hero sentence", fallback: SEASON.hero.body, long: true },
+  { key: "launchTitle", label: "Launch banner title", fallback: SEASON.launch.title },
+  { key: "launchCtaLabel", label: "Launch banner button", fallback: SEASON.launch.cta.label },
+  { key: "launchBody", label: "Launch banner sentence", fallback: SEASON.launch.body, long: true },
+  { key: "bestsellersTitle", label: "Bestsellers row title", fallback: SEASON.bestsellers.title },
+  { key: "justAddedTitle", label: "“Just added” row title", fallback: SEASON.justAdded.title },
+];
+
+const PROMO_FIELDS: { key: keyof HomePromoContent; label: string; long?: boolean }[] = [
+  { key: "eyebrow", label: "Eyebrow" },
+  { key: "ctaLabel", label: "Button label" },
+  { key: "title", label: "Title" },
+  { key: "ctaHref", label: "Button link" },
+  { key: "body", label: "Sentence", long: true },
+];
+
+function promoDefault(index: number, key: keyof HomePromoContent): string {
+  const promo = SEASON.promos[index];
+  if (key === "ctaLabel") return promo.cta.label;
+  if (key === "ctaHref") return promo.cta.href;
+  return promo[key] ?? "";
+}
+
 export function HomePromoEditorClient() {
   const { ready, role } = useAuth();
-  const [bands, setBands] = useState<HomePromoBandContent[]>([]);
-  const [initial, setInitial] = useState<Record<string, HomePromoBandContent>>({});
+  const [content, setContent] = useState<HomeContent>({});
+  const [initial, setInitial] = useState("{}");
   const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState<string | undefined>(undefined);
-  const [saved, setSaved] = useState<string | undefined>(undefined);
+  const [saving, setSaving] = useState(false);
+  const [saved, setSaved] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [reloadToken, setReloadToken] = useState(0);
@@ -41,57 +70,66 @@ export function HomePromoEditorClient() {
     if (!ready || role !== "admin") return;
     let cancelled = false;
     (async () => {
-      try {
-        const list = await getHomePromoBands();
-        if (cancelled) return;
-        setBands(list);
-        setInitial(Object.fromEntries(list.map((b) => [b.id, b])));
+      const settings = await getPlatformSettings();
+      if (cancelled) return;
+      if (!settings) {
+        setLoadError("Couldn't load the home page's words. Try again.");
+      } else {
+        const loaded = settings.homeContent ?? {};
+        setContent(loaded);
+        setInitial(JSON.stringify(loaded));
         setLoadError(null);
-      } catch (caught) {
-        if (cancelled) return;
-        setLoadError(apiErrorMessage(caught, "Couldn't load the home page bands. Try again."));
-      } finally {
-        if (!cancelled) setLoading(false);
       }
+      setLoading(false);
     })();
     return () => {
       cancelled = true;
     };
   }, [ready, role, reloadToken]);
 
-  function patchBand(id: string, patch: Partial<HomePromoBandContent>) {
-    setSaved(undefined);
-    setBands((current) => current.map((b) => (b.id === id ? { ...b, ...patch } : b)));
+  const dirty = JSON.stringify(content) !== initial;
+  const promos = content.promos ?? [];
+  const badLink = promos.findIndex((promo) => promo.ctaHref && !isSitePath(promo.ctaHref.trim()));
+
+  function set(patch: Partial<HomeContent>) {
+    setSaved(false);
+    setContent((current) => ({ ...current, ...patch }));
   }
 
-  async function handleSave(band: HomePromoBandContent) {
-    setSaving(band.id);
-    setSaved(undefined);
+  function setPromo(index: number, key: keyof HomePromoContent, value: string) {
+    const next = SEASON.promos.map((_, i) => ({ ...(promos[i] ?? {}) }));
+    next[index][key] = value;
+    set({ promos: next });
+  }
+
+  async function save() {
+    setSaving(true);
+    setSaved(false);
     setError(null);
     try {
-      await updateHomePromoBand(band.id, {
-        eyebrow: band.eyebrow,
-        title: band.title,
-        description: band.description,
-        ctaLabel: band.ctaLabel,
-        ctaHref: band.ctaHref,
-      });
-      setInitial((current) => ({ ...current, [band.id]: band }));
-      setSaved(band.id);
+      const after = await updatePlatformSettings({ homeContent: content });
+      const stored = after?.homeContent ?? content;
+      setContent(stored);
+      setInitial(JSON.stringify(stored));
+      setSaved(true);
     } catch (err) {
-      // Worse than silent: `setSaved(band.id)` ran unconditionally, so a
-      // failed save still showed "Saved." — this is home-page copy, and an
-      // admin would have walked away believing it had changed.
-      setError(apiErrorMessage(err, "Couldn't save this band. Try again."));
+      setError(apiErrorMessage(err, "Couldn't save the home page. Try again."));
     } finally {
-      setSaving(undefined);
+      setSaving(false);
     }
   }
+
+  const header = (
+    <AdminPageHeader
+      title="Home page words"
+      subtitle="Headlines, banner text and row titles on the home page. Leave a field blank to keep the season's wording, shown greyed in it."
+    />
+  );
 
   if (loadError) {
     return (
       <div>
-        <AdminPageHeader title="Home page bands" />
+        {header}
         <CollectionsTabs active="promo" />
         <Notice
           tone="danger"
@@ -118,7 +156,7 @@ export function HomePromoEditorClient() {
   if (!ready || loading) {
     return (
       <div>
-        <AdminPageHeader title="Home page bands" />
+        {header}
         <CollectionsTabs active="promo" />
         <LoadingRows rows={3} />
       </div>
@@ -127,84 +165,110 @@ export function HomePromoEditorClient() {
 
   return (
     <div>
-      <AdminPageHeader
-        title="Home page bands"
-        subtitle="The two promo bands on the home page. A save is live on the next visit to the home page."
-      />
+      {header}
       <CollectionsTabs active="promo" />
       {error && <Notice tone="danger">{error}</Notice>}
 
       <div className={styles.list}>
-        {bands.map((band) => {
-          const dirty = isDirty(initial[band.id], band);
-          return (
-            <FormSection
-              key={band.id}
-              id={`band-${band.id}`}
-              title={band.id === "hamper" ? "Hamper band" : "Wallet band"}
-              description={`Rendered in the ${band.variant} style.`}
-              status={dirty ? { label: "Unsaved changes", tone: "todo" } : undefined}
-              footer={
-                <div className={styles.actions}>
-                  <Button
-                    variant="primary"
-                    size="sm"
-                    onClick={() => handleSave(band)}
-                    disabled={saving === band.id || !dirty}
-                  >
-                    {saving === band.id ? "Saving…" : "Save band"}
-                  </Button>
-                  {saved === band.id && !dirty && (
-                    <span className={styles.savedNote} role="status">
-                      Saved — live on the home page.
-                    </span>
-                  )}
-                </div>
-              }
-            >
-              <FieldGrid columns={2}>
-                <Field label="Eyebrow" hint="The small line above the title.">
-                  <Input
-                    value={band.eyebrow}
-                    maxLength={40}
-                    onChange={(event) => patchBand(band.id, { eyebrow: event.target.value })}
-                  />
-                </Field>
-                <Field label="Button label">
-                  <Input
-                    value={band.ctaLabel}
-                    maxLength={40}
-                    onChange={(event) => patchBand(band.id, { ctaLabel: event.target.value })}
-                  />
-                </Field>
-                <Field label="Title" span="full" hint="Use a line break for a two-line title.">
+        <FormSection
+          id="home-page"
+          title="Top of the page and the product rows"
+          status={dirty ? { label: "Unsaved changes", tone: "todo" } : undefined}
+        >
+          <FieldGrid columns={2}>
+            {PAGE_FIELDS.map((field) => (
+              <Field key={field.key} label={field.label} span={field.long ? "full" : undefined}>
+                {field.long ? (
                   <TextArea
-                    value={band.title}
+                    value={content[field.key] ?? ""}
+                    placeholder={field.fallback}
                     rows={2}
-                    maxLength={120}
-                    onChange={(event) => patchBand(band.id, { title: event.target.value })}
-                  />
-                </Field>
-                <Field label="Description" span="full">
-                  <TextArea
-                    value={band.description}
-                    rows={3}
                     autoGrow
-                    maxLength={300}
-                    onChange={(event) => patchBand(band.id, { description: event.target.value })}
+                    maxLength={HOME_TEXT_LIMITS.long}
+                    onChange={(event) => set({ [field.key]: event.target.value })}
                   />
-                </Field>
-                <Field label="Button link" hint="A path on this site, like /wallet.">
+                ) : (
                   <Input
-                    value={band.ctaHref}
-                    onChange={(event) => patchBand(band.id, { ctaHref: event.target.value })}
+                    value={content[field.key] ?? ""}
+                    placeholder={field.fallback}
+                    maxLength={HOME_TEXT_LIMITS.short}
+                    onChange={(event) => set({ [field.key]: event.target.value })}
                   />
+                )}
+              </Field>
+            ))}
+          </FieldGrid>
+        </FormSection>
+
+        {SEASON.promos.map((promo, index) => (
+          <FormSection
+            key={promo.title}
+            id={`promo-${index}`}
+            title={`Promo banner ${index + 1}`}
+            description="The pair of picture banners halfway down the page."
+          >
+            <FieldGrid columns={2}>
+              {PROMO_FIELDS.map((field) => (
+                <Field
+                  key={field.key}
+                  label={field.label}
+                  span={field.long ? "full" : undefined}
+                  hint={field.key === "ctaHref" ? "A page on this site, starting with /, like /gifts." : undefined}
+                  error={field.key === "ctaHref" && badLink === index ? "Use a page on this site, starting with /." : undefined}
+                >
+                  {field.long ? (
+                    <TextArea
+                      value={promos[index]?.[field.key] ?? ""}
+                      placeholder={promoDefault(index, field.key)}
+                      rows={2}
+                      autoGrow
+                      maxLength={HOME_TEXT_LIMITS.long}
+                      onChange={(event) => setPromo(index, field.key, event.target.value)}
+                    />
+                  ) : (
+                    <Input
+                      value={promos[index]?.[field.key] ?? ""}
+                      placeholder={promoDefault(index, field.key)}
+                      maxLength={HOME_TEXT_LIMITS.short}
+                      onChange={(event) => setPromo(index, field.key, event.target.value)}
+                    />
+                  )}
                 </Field>
-              </FieldGrid>
-            </FormSection>
-          );
-        })}
+              ))}
+            </FieldGrid>
+          </FormSection>
+        ))}
+
+        <div className={styles.actions}>
+          <Button variant="primary" size="sm" onClick={save} disabled={saving || !dirty || badLink >= 0}>
+            {saving ? "Saving…" : "Save the home page"}
+          </Button>
+          <Button variant="secondary" size="sm" onClick={() => set({ ...emptyContent() })} disabled={saving}>
+            Back to the season&rsquo;s wording
+          </Button>
+          <a href="/" target="_blank" rel="noopener noreferrer">
+            Open the home page
+          </a>
+          {saved && !dirty && (
+            <span className={styles.savedNote} role="status">
+              Saved — the home page shows it on its next load.
+            </span>
+          )}
+        </div>
       </div>
     </div>
   );
+}
+
+function emptyContent(): Required<Pick<HomeContent, ShortKey | LongKey>> & { promos: HomePromoContent[] } {
+  return {
+    heroTitle: "",
+    heroBody: "",
+    launchTitle: "",
+    launchBody: "",
+    launchCtaLabel: "",
+    bestsellersTitle: "",
+    justAddedTitle: "",
+    promos: [],
+  };
 }

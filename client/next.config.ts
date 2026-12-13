@@ -24,6 +24,8 @@ const API_ORIGIN = (process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000/ap
 );
 
 const nextConfig: NextConfig = {
+  // No "x-powered-by: Next.js": a version banner only helps someone matching advisories.
+  poweredByHeader: false,
   images: {
     // WebP only (2026-11-24; AVIF first before that). The point of M16's
     // H7 stands — a 4 MB kitchen photo is never sent whole to a 360px
@@ -64,6 +66,28 @@ const nextConfig: NextConfig = {
    */
   async headers() {
     return [
+      /**
+       * Security headers on every page (2026-12-13 audit). The API already
+       * sends these through helmet; the site sent none — so checkout could be
+       * framed by another site (clickjacking), a browser could reach it over
+       * plain http once, and an upload could be sniffed as something else.
+       *
+       * No full script policy: Razorpay's checkout and Next's own inline
+       * bootstrap need one tuned and tested in a browser. `frame-ancestors`,
+       * `object-src` and `base-uri` are the parts that cannot break a page.
+       * Geolocation stays allowed for this origin — "Use my location".
+       */
+      {
+        source: "/:path*",
+        headers: [
+          { key: "Strict-Transport-Security", value: "max-age=31536000; includeSubDomains" },
+          { key: "X-Frame-Options", value: "SAMEORIGIN" },
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+          { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(self), interest-cohort=()" },
+          { key: "Content-Security-Policy", value: "frame-ancestors 'self'; object-src 'none'; base-uri 'self'" },
+        ],
+      },
       {
         source: "/videos/:path*",
         headers: [

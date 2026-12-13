@@ -1,4 +1,4 @@
-import { compareTopRated, uncuratedRail } from "./home-rails";
+import { compareTopRated, newArrivalsRail, uncuratedRail } from "./home-rails";
 import type { Product } from "@/lib/types";
 
 /**
@@ -74,5 +74,58 @@ describe("uncuratedRail", () => {
 
   it("returns nothing for an empty catalogue", () => {
     expect(uncuratedRail([], 12)).toEqual([]);
+  });
+});
+
+describe("diversifyByMaker (2026-12-13)", () => {
+  const by = (id: string, vendorId: string, over: Partial<Product> = {}) => item(id, { vendorId, ...over });
+
+  it("gives one maker at most two slots and never two side by side", () => {
+    const rail = uncuratedRail(
+      [
+        by("a1", "A", { rating: 5, reviewCount: 9 }),
+        by("a2", "A", { rating: 4.9, reviewCount: 9 }),
+        by("a3", "A", { rating: 4.8, reviewCount: 9 }),
+        by("b1", "B", { rating: 4.0, reviewCount: 2 }),
+        by("c1", "C", { rating: 3.9, reviewCount: 2 }),
+      ],
+      4,
+    );
+    expect(ids(rail)).toEqual(["a1", "b1", "a2", "c1"]);
+  });
+
+  it("still fills the rail from the skipped when there are too few makers", () => {
+    const rail = uncuratedRail(
+      [by("a1", "A", { rating: 5, reviewCount: 1 }), by("a2", "A", { rating: 4, reviewCount: 1 }), by("a3", "A", { rating: 3, reviewCount: 1 })],
+      3,
+    );
+    expect(ids(rail)).toEqual(["a1", "a2", "a3"]);
+  });
+
+  it("breaks a tie of no reviews newest first — a new maker is not at the back", () => {
+    const rail = uncuratedRail(
+      [
+        by("old", "A", { createdAt: "2026-09-01T00:00:00Z" }),
+        by("new", "B", { createdAt: "2026-12-10T00:00:00Z" }),
+      ],
+      2,
+    );
+    expect(ids(rail)).toEqual(["new", "old"]);
+  });
+});
+
+describe("newArrivalsRail", () => {
+  it("is the newest listings, diversified, and leaves out anything with no date", () => {
+    const rail = newArrivalsRail(
+      [
+        item("old", { vendorId: "A", createdAt: "2026-10-01T00:00:00Z" }),
+        item("newest", { vendorId: "A", createdAt: "2026-12-12T00:00:00Z" }),
+        item("newer", { vendorId: "A", createdAt: "2026-12-11T00:00:00Z" }),
+        item("other", { vendorId: "B", createdAt: "2026-11-01T00:00:00Z" }),
+        item("undated", { vendorId: "C" }),
+      ],
+      3,
+    );
+    expect(ids(rail)).toEqual(["newest", "other", "newer"]);
   });
 });

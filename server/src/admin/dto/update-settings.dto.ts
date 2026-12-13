@@ -1,5 +1,5 @@
 import { Type } from 'class-transformer';
-import { IsNumber, IsOptional, IsString, Max, MaxLength, Min } from 'class-validator';
+import { IsNumber, IsObject, IsOptional, IsString, Max, MaxLength, Min } from 'class-validator';
 import { BooleanField } from '../../common/decorators/boolean-field.decorator';
 
 /**
@@ -80,6 +80,16 @@ export class UpdateSettingsDto {
   @Min(0)
   @Max(1000)
   giftWrapFee?: number;
+
+  /**
+   * The home page's words (2026-12-13). The whole set each time — a field
+   * left out goes back to the default. Shape and limits are checked by
+   * `common/home-content.ts#sanitiseHomeContent`, which also refuses any
+   * link that is not a path on this site.
+   */
+  @IsOptional()
+  @IsObject()
+  homeContent?: Record<string, unknown>;
 
   /** Off = homemade food is "coming soon": browsable, not buyable (`common/food-orders.ts`). */
   @IsOptional()
