@@ -15,11 +15,17 @@ export const metadata: Metadata = pageMetadata({
   path: "/sell",
 });
 
-export default async function SellPage({ searchParams }: { searchParams: Promise<{ track?: string }> }) {
+export default async function SellPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ track?: string; invite?: string }>;
+}) {
   // `getSellerCategories()` is gone from this page (M22): the form no
   // longer asks applicants to file themselves as a maker/baker/artist
   // before saying what they make. The server derives it from specialties.
-  const [benefits, steps, { track }] = await Promise.all([getSellerBenefits(), getSellerSteps(), searchParams]);
+  const [benefits, steps, { track, invite }] = await Promise.all([getSellerBenefits(), getSellerSteps(), searchParams]);
+  // "Bring a maker" (2026-12-13): only something shaped like a code is carried; the server checks whose it is.
+  const inviteCode = invite && /^[A-Za-z0-9]{2,32}$/.test(invite) ? invite.toUpperCase() : undefined;
   // `?track=` from /become-a-home-entrepreneur ticks that track's
   // specialties (2026-11-29). An unknown value is the plain form.
   const chosen = trackById(track);
@@ -35,6 +41,7 @@ export default async function SellPage({ searchParams }: { searchParams: Promise
       steps={steps}
       initialSpecialties={chosen?.specialties}
       trackTitle={trackTitle}
+      inviteCode={inviteCode}
     />
   );
 }

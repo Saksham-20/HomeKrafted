@@ -360,6 +360,13 @@ export class VendorProfileService {
         detail: 'Just opened on Homekrafted',
       });
     }
+    if (profile?.communityMakerSince) {
+      earned.push({
+        key: 'community',
+        label: 'Community maker',
+        detail: 'Brought other home makers to Homekrafted',
+      });
+    }
     if (profile?.fssaiVerified) {
       earned.push({ key: 'fssai', label: 'FSSAI registered', detail: 'Food licence verified' });
     }

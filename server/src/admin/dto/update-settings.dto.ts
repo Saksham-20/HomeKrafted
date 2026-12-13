@@ -91,6 +91,15 @@ export class UpdateSettingsDto {
   @IsObject()
   homeContent?: Record<string, unknown>;
 
+  /**
+   * "Maker of the week" (2026-12-13): `{ vendorId, blurb, weekOf }`, or `{}`
+   * to clear. Checked by `common/maker-of-week.ts#sanitiseMakerOfTheWeek`;
+   * the vendor must exist.
+   */
+  @IsOptional()
+  @IsObject()
+  makerOfTheWeek?: Record<string, unknown>;
+
   /** Off = homemade food is "coming soon": browsable, not buyable (`common/food-orders.ts`). */
   @IsOptional()
   @BooleanField()

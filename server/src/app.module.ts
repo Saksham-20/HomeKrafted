@@ -12,6 +12,7 @@ import { UsersModule } from './users/users.module';
 import { CatalogModule } from './catalog/catalog.module';
 import { ReviewsModule } from './reviews/reviews.module';
 import { WishlistModule } from './wishlist/wishlist.module';
+import { MakerInvitesModule } from './maker-invites/maker-invites.module';
 import { CartModule } from './cart/cart.module';
 import { OrdersModule } from './orders/orders.module';
 import { ShippingModule } from './shipping/shipping.module';
@@ -69,6 +70,7 @@ import { AllExceptionsFilter } from './common/filters/all-exceptions.filter';
     CatalogModule,
     ReviewsModule,
     WishlistModule,
+    MakerInvitesModule,
     CartModule,
     OrdersModule,
     ShippingModule,

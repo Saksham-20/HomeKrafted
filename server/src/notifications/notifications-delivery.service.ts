@@ -179,6 +179,9 @@ export class NotificationsDeliveryService {
     if (input.refType === 'product' && input.refId) {
       return { label: 'See it', url: `${site}/product/${encodeURIComponent(input.refId)}` };
     }
+    if (input.refType === 'sellerInvites') {
+      return { label: 'Invite a maker', url: `${site}/seller/invite` };
+    }
     if (input.refType === 'review') {
       return { label: 'Read the review', url: `${site}/seller/reviews` };
     }

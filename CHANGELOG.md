@@ -1,5 +1,23 @@
 # Changelog
 
+## 2026-12-13 (bring a maker) — HomeKrafters invite makers, Maker of the week, a Monday email
+
+No cash (owner). Migration `20261213220000_bring_a_maker` (additive).
+- **Invites:** `/sell?invite=CODE` (the HomeKrafter's `User.referralCode`)
+  → `SellerApplication.invitedByCode` → `Seller.invitedBySellerId` at
+  approval. Portal **Invite a maker** (`/seller/invite`, `GET /seller/invites`)
+  with a WhatsApp share. `MakerInvitesModule` (own module: featuring is admin-only, never in `seller/`); `MakerInvitesService` (hourly): at 5 live listings
+  both shops get 7 free featured days (shared `catalog/featured-placement.ts`,
+  now also used by paid placements); 3 live friends → `communityMakerSince`
+  and a "Community maker" achievement.
+- **Maker of the week:** setting `makerOfTheWeek` (`common/maker-of-week.ts`),
+  admin `/admin/collections/maker` with a social caption to copy, home
+  `MakerOfWeekBand` above Bestsellers.
+- **Monday email** (`SellerWeeklyEmailService`, 10:00 IST, once a week):
+  orders, Maker of the week, invite link and progress; `account` category.
+- Tests: server unit +10, e2e `bring-a-maker` 7; client `maker-of-week` 3.
+  HomeKrafter walkthrough entry (`seller-whats-new.ts`) to add at deploy.
+
 ## 2026-12-13 (for you) — More like this, Picked for you, back-in-stock alerts, the app's shelves
 
 - **"More like this"** (`lib/similar-products.ts#similarProducts`,

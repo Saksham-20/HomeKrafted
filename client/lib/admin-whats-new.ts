@@ -51,6 +51,35 @@ export const SELLER_VISIBILITY_LABEL: Record<SellerVisibility, string> = {
 
 export const ADMIN_WHATS_NEW: AdminWhatsNewEntry[] = [
   {
+    id: "2026-12-13-bring-a-maker",
+    date: "2026-12-13",
+    title: "Bring a maker: HomeKrafters invite their friends",
+    summary:
+      "Every HomeKrafter has an invite link under “Invite a maker” in their portal, with a ready WhatsApp message. When a friend who applied with it has 5 products on sale, both get their best product featured for 7 days (no cash). Three such friends earn a “Community maker” badge on their shop page. Applications show the invite code they came with. Rewards appear under Paid placements at ₹0.",
+    audience: ["homekrafters", "admins"],
+    sellers: "visible",
+    link: { href: "/admin/catalog/placements", label: "See rewards in Paid placements" },
+  },
+  {
+    id: "2026-12-13-maker-of-the-week",
+    date: "2026-12-13",
+    title: "Maker of the week",
+    summary:
+      "Pick one HomeKrafter each week and write a line about them: they lead the home page, and the screen gives you a ready caption for Instagram, Facebook or a WhatsApp status. Community makers come first.",
+    audience: ["admins", "shoppers", "homekrafters"],
+    sellers: "visible",
+    link: { href: "/admin/collections/maker", label: "Open Maker of the week" },
+  },
+  {
+    id: "2026-12-13-weekly-maker-email",
+    date: "2026-12-13",
+    title: "A Monday email to every HomeKrafter",
+    summary:
+      "Every Monday at 10 am, each HomeKrafter gets “Your week on Homekrafted”: their orders that week, this week’s Maker of the week, and their invite link with how their friends are doing. It follows their notification settings and also lands in their portal notifications.",
+    audience: ["homekrafters"],
+    sellers: "visible",
+  },
+  {
     id: "2026-12-13-back-in-stock",
     date: "2026-12-13",
     title: "“It’s back” alerts for saved products",

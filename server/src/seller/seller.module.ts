@@ -120,6 +120,7 @@ import { SellerDeliveriesService } from './deliveries.service';
   // that drift. The import direction is one-way: `SellerModule` does not
   // import `AdminModule` (it takes `AdminAuditLogService` directly), so
   // this does not make a cycle.
-  exports: [SellerListingsService],
+  // `SellerService` for `MakerInvitesModule`'s `/seller/invites` (2026-12-13).
+  exports: [SellerListingsService, SellerService],
 })
 export class SellerModule {}

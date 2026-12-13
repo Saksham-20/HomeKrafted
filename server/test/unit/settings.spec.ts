@@ -86,6 +86,7 @@ describe('get', () => {
       'freeDeliveryThreshold',
       'giftWrapFee',
       'homeContent',
+      'makerOfTheWeek',
       'menuLockTime',
       'rider.companyUpiId',
       'rider.emergencyPhone',
@@ -253,6 +254,7 @@ describe('foodOrdersOpen (food "coming soon", 2026-09-15)', () => {
       expressDeliveryFee: 0,
       giftWrapFee: 40,
       homeContent: {},
+      makerOfTheWeek: null,
     });
   });
 });

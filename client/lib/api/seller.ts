@@ -1408,3 +1408,28 @@ export async function getSnackDashboard(seller: Seller): Promise<SnackDashboardS
       .reduce((sum, p) => sum + p.amount, 0),
   };
 }
+
+/** "Bring a maker" (2026-12-13) — `GET /seller/invites`. */
+export interface SellerInvites {
+  code: string;
+  link: string;
+  rewardDays: number;
+  liveListingsForReward: number;
+  communityMakerAt: number;
+  communityMaker: boolean;
+  friends: { name: string; joinedAt: string; liveListings: number; rewarded: boolean }[];
+}
+
+/** The HomeKrafter's invite link and the makers it brought. Not wrapped: a failed read is the screen's to show. */
+export async function getSellerInvites(): Promise<SellerInvites> {
+  if (!isMockMode()) return http.get<SellerInvites>("/seller/invites");
+  return {
+    code: "DEMO250",
+    link: "https://homekrafted.in/sell?invite=DEMO250",
+    rewardDays: 7,
+    liveListingsForReward: 5,
+    communityMakerAt: 3,
+    communityMaker: false,
+    friends: [],
+  };
+}

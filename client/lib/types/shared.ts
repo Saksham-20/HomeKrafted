@@ -629,6 +629,8 @@ export interface SellerApplication {
   fssaiNumber?: string;
   yearsMaking?: number;
   capacityPerDay?: number;
+  /** "Bring a maker" (2026-12-13): the invite code they applied with — whose link brought them. */
+  invitedByCode?: string;
   /** Set when an admin rejects or waitlists — shown back to the applicant. */
   decisionNote?: string;
   createdAt: ISODateString;

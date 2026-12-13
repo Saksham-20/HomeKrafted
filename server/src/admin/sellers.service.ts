@@ -1061,6 +1061,17 @@ export class AdminSellersService {
       // One role: an approved application always produces a full
       // HomeKrafter with a storefront and every module. What they said they
       // make becomes `specialties`, which is discovery metadata only.
+      // "Bring a maker" (2026-12-13): link the HomeKrafter whose invite this
+      // came through — an approved one, and never this person themselves.
+      const inviter = application.invitedByCode
+        ? await tx.user.findUnique({
+            where: { referralCode: application.invitedByCode },
+            select: { id: true, seller: { select: { id: true, status: true } } },
+          })
+        : null;
+      const invitedBySellerId =
+        inviter?.seller && inviter.seller.status === 'approved' && inviter.id !== user.id ? inviter.seller.id : null;
+
       const seller = await tx.seller.create({
         data: {
           userId: user.id,
@@ -1068,6 +1079,7 @@ export class AdminSellersService {
           vendorId: vendor.id,
           displayName: application.businessName,
           status: 'approved',
+          invitedBySellerId,
         },
       });
 

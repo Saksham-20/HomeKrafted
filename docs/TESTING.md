@@ -1483,6 +1483,24 @@ The **/sell** application also got shorter: Instagram, website, years
 making and daily capacity are folded behind one optional trigger. The
 FSSAI question still shows for anyone who says they make food.
 
+### Bring a maker, Maker of the week, the Monday email (2026-12-13)
+
+- **HomeKrafter portal → Invite a maker** (`/seller/invite`): your link, a
+  **Share on WhatsApp** button with a ready message, how it works, and the
+  makers you brought with "n of 5 products on sale".
+- Open the link signed out: `/sell` says "A HomeKrafter invited you". Apply;
+  in **Admin → HomeKrafters** the application shows "Invited with code …".
+  Approve it, then give the new shop 5 live products. Within an hour both
+  shops get a 7-day featured placement (Admin → Catalog → Paid placements,
+  ₹0) and a notification. Three such friends → "Community maker" on the
+  inviter's shop page.
+- **Admin → Collections → Maker of the week**: choose a maker, write a line,
+  Save. The home page shows "Maker of the week" above Bestsellers with up to
+  four of their products. The **Social post** card gives a caption to copy.
+  **Clear** removes it.
+- **Monday email:** every Monday from 10 am each HomeKrafter gets "Your week
+  on Homekrafted" (also in their notifications), once.
+
 ### More like this, Picked for you, back-in-stock alerts (2026-12-13)
 
 - **Product page → "More like this"** at the bottom: other makers' products

@@ -3,7 +3,7 @@ import clsx from "clsx";
 import styles from "./CatalogTabs.module.css";
 
 export interface CollectionsTabsProps {
-  active: "collections" | "occasions" | "promo" | "curations";
+  active: "collections" | "occasions" | "promo" | "curations" | "maker";
 }
 
 /**
@@ -38,6 +38,13 @@ export function CollectionsTabs({ active }: CollectionsTabsProps) {
         aria-current={active === "promo" ? "page" : undefined}
       >
         Home page words
+      </Link>
+      <Link
+        href="/admin/collections/maker"
+        className={clsx(styles.tab, active === "maker" && styles.tabActive)}
+        aria-current={active === "maker" ? "page" : undefined}
+      >
+        Maker of the week
       </Link>
       <Link
         href="/admin/collections/curations"

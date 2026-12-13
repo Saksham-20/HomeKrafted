@@ -27,6 +27,7 @@
  */
 
 import type { HomeContent } from "@/lib/home-content";
+import type { MakerOfTheWeek } from "@/lib/maker-of-week";
 import {
   adminWalletsByUser,
   adminWalletTransactionsByUser,
@@ -2162,6 +2163,8 @@ export interface PlatformSettings {
   expressDeliveryFee?: number;
   /** The home page's wording (2026-12-13) — sent whole on save; `lib/home-content.ts`. */
   homeContent?: HomeContent;
+  /** "Maker of the week" (2026-12-13). Read: the pick or `null`; write: the pick, or `{}` to clear. */
+  makerOfTheWeek?: MakerOfTheWeek | null | Record<string, never>;
 }
 
 export async function getPlatformSettings(): Promise<PlatformSettings | undefined> {

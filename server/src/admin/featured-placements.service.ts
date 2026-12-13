@@ -9,8 +9,10 @@ import {
 import { PrismaService } from '../prisma/prisma.service';
 import { AdminAuditLogService } from './audit-log.service';
 import { CreateFeaturedPlacementDto } from './dto/create-featured-placement.dto';
+import { recordFeaturedPlacement } from '../catalog/featured-placement';
 
-const DAY_MS = 24 * 60 * 60 * 1000;
+export { nextFeaturedUntil } from '../catalog/featured-placement';
+
 /** How often an ended placement is taken off the front. Buyers may see it up to this long past its end. */
 const EXPIRY_INTERVAL_MS = 5 * 60 * 1000;
 /** shortcut: newest 200 only, no paging — add paging when an admin needs older sales. */
@@ -97,7 +99,7 @@ export class FeaturedPlacementsService implements OnModuleInit, OnModuleDestroy 
   async create(adminUserId: string, dto: CreateFeaturedPlacementDto, now = new Date()) {
     const product = await this.prisma.product.findUnique({
       where: { id: dto.productId },
-      select: { id: true, vendorId: true, moderationStatus: true, featured: true, featuredUntil: true },
+      select: { id: true, vendorId: true, moderationStatus: true },
     });
     if (!product) throw new NotFoundException('No listing exists with that id.');
     // Selling a place on the front for a listing buyers cannot see takes money for nothing.
@@ -105,29 +107,20 @@ export class FeaturedPlacementsService implements OnModuleInit, OnModuleDestroy 
       throw new BadRequestException('This listing is not live. Approve it before selling it a featured placement.');
     }
 
-    const endsAt = new Date(now.getTime() + dto.days * DAY_MS);
-    const featuredUntil = nextFeaturedUntil(product.featured, product.featuredUntil, endsAt);
-
-    const placement = await this.prisma.$transaction(async (tx) => {
-      const created = await tx.featuredPlacement.create({
-        data: {
-          productId: product.id,
-          vendorId: product.vendorId,
-          startsAt: now,
-          endsAt,
-          amount: dto.amount,
-          reference: dto.reference?.trim() || null,
-          note: dto.note?.trim() || null,
-          createdById: adminUserId,
-        },
-      });
-      await tx.product.update({
-        where: { id: product.id },
-        data: { featured: true, featuredUntil },
-        select: { id: true },
-      });
-      return created;
-    });
+    const placement = await recordFeaturedPlacement(
+      this.prisma,
+      {
+        productId: product.id,
+        vendorId: product.vendorId,
+        days: dto.days,
+        amount: dto.amount,
+        reference: dto.reference,
+        note: dto.note,
+        createdById: adminUserId,
+      },
+      now,
+    );
+    const endsAt = placement.endsAt;
 
     await this.auditLog.log({
       actorId: adminUserId,
@@ -139,13 +132,6 @@ export class FeaturedPlacementsService implements OnModuleInit, OnModuleDestroy 
 
     return (await this.list(now)).items.find((item) => item.id === placement.id);
   }
-}
-
-/** An admin's open-ended feature stays open-ended; otherwise the later of the two ends wins. */
-export function nextFeaturedUntil(featured: boolean, current: Date | null, endsAt: Date): Date | null {
-  if (featured && current === null) return null;
-  if (featured && current && current > endsAt) return current;
-  return endsAt;
 }
 
 export function placementStatus(endsAt: Date, featured: boolean, now: Date): PlacementStatus {

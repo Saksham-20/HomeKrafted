@@ -1259,6 +1259,9 @@ model SellerApplication {
   /// `VendorProfile.capacityPerDay`, which is the number a meal plan's
   /// `maxSubscribers` and future capacity limits read.
   capacityPerDay   Int?
+  /// "Bring a maker" (2026-12-13): the inviting HomeKrafter's `User.referralCode`,
+  /// from `/sell?invite=`. Resolved to `Seller.invitedBySellerId` at approval.
+  invitedByCode    String?
   status           SellerApplicationStatus   @default(new)
   /// Set when an admin rejects or waitlists, shown back to the applicant.
   decisionNote     String?
@@ -1621,6 +1624,9 @@ model VendorProfile {
   addressVerified  Boolean   @default(false)
   /// When an admin last touched any of the three flags above, and why.
   verifiedAt       DateTime?
+  /// "Community maker" (2026-12-13): brought three makers whose shops went
+  /// live. Set by `MakerInvitesService`, shown as an achievement.
+  communityMakerSince DateTime?
   verificationNote String?
 
   // --- Social ------------------------------------------------------------
@@ -3014,6 +3020,12 @@ model Seller {
   createdAt   DateTime          @default(now())
   rating      Decimal?          @db.Decimal(2, 1)
   reviewCount Int?
+  /// "Bring a maker" (2026-12-13): the HomeKrafter whose invite link this
+  /// one applied through, set at approval (never self). No cash: rewards are
+  /// featured days and a badge (`MakerInvitesService`).
+  invitedBySellerId String?
+  /// When both got their featured days for this shop going live (5 listings).
+  inviteRewardedAt  DateTime?
 
   payouts         Payout[]
   laundryBookings LaundryBooking[]
@@ -3022,6 +3034,7 @@ model Seller {
   mealPlans       MealPlan[]
 
   @@index([status])
+  @@index([invitedBySellerId])
 }
 
 /// M16 (M5). Platform-wide settings an admin can change **without a

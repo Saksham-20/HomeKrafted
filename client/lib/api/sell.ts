@@ -113,6 +113,8 @@ export interface CreateSellerApplicationInput {
   /** Absent means "didn't say", which is not the same as zero. */
   yearsMaking?: number;
   capacityPerDay?: number;
+  /** "Bring a maker" (2026-12-13): the inviting HomeKrafter's code, from `/sell?invite=`. */
+  invitedBy?: string;
 }
 
 /**
@@ -160,6 +162,7 @@ export async function createSellerApplication(input: CreateSellerApplicationInpu
         fssaiNumber: input.fssaiNumber,
         yearsMaking: input.yearsMaking,
         capacityPerDay: input.capacityPerDay,
+        ...(input.invitedBy ? { invitedBy: input.invitedBy } : {}),
       },
       { auth: false },
     );

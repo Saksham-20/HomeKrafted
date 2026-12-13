@@ -203,6 +203,7 @@ export class SellerApplicationsService {
         fssaiNumber: clean.fssaiNumber,
         yearsMaking: dto.yearsMaking,
         capacityPerDay: dto.capacityPerDay,
+        invitedByCode: dto.invitedBy?.trim().toUpperCase() || null,
         // Derived when the client doesn't send it (M22 — the form stopped
         // asking). An older native app that still sends one is honoured.
         category: dto.category ?? categoryForSpecialties(dto.specialties),

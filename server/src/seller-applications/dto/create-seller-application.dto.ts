@@ -280,4 +280,15 @@ export class CreateSellerApplicationDto {
   @Min(1)
   @Max(1000)
   capacityPerDay?: number;
+
+  /**
+   * "Bring a maker" (2026-12-13): the inviting HomeKrafter's referral code,
+   * from `/sell?invite=CODE`. An unknown code is kept and simply links
+   * nobody at approval — a typo must not cost the applicant their form.
+   */
+  @IsOptional()
+  @IsString()
+  @MaxLength(32)
+  @Matches(/^[A-Za-z0-9]+$/, { message: 'An invite code is letters and numbers only' })
+  invitedBy?: string;
 }

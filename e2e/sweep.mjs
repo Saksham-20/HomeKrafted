@@ -165,6 +165,7 @@ const ROUTES = [
   ['/seller/analytics', 'seller'],
   // The walkthrough of portal changes (lib/seller-whats-new.ts).
   ['/seller/whats-new', 'seller'],
+  ['/seller/invite', 'seller'],
 
   ['/admin', 'admin'],
   ['/admin/sellers', 'admin'],
@@ -177,6 +178,7 @@ const ROUTES = [
   ['/admin/catalog/featured', 'admin'],
   ['/admin/catalog/placements', 'admin'],
   ['/admin/whats-new', 'admin'],
+  ['/admin/collections/maker', 'admin'],
   // G1 — the gift taxonomy screens.
   ['/admin/catalog/categories', 'admin'],
   ['/admin/catalog/attributes', 'admin'],

@@ -1,6 +1,7 @@
 import { BadRequestException, ForbiddenException, Injectable } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { HomeContent, parseStoredHomeContent, sanitiseHomeContent } from '../common/home-content';
+import { MakerOfTheWeek, parseStoredMakerOfTheWeek, sanitiseMakerOfTheWeek } from '../common/maker-of-week';
 import { AdminAuditLogService } from './audit-log.service';
 import { parseTimeLabel } from '../meals/meal-brackets';
 import { DEFAULT_MENU_LOCK_TIME } from '../meals/menu-lock';
@@ -129,6 +130,8 @@ export interface PlatformSettings {
    * (`common/home-content.ts`). `{}` = every default from the code.
    */
   homeContent: HomeContent;
+  /** "Maker of the week" (2026-12-13), or `null` when nobody is picked. */
+  makerOfTheWeek: MakerOfTheWeek | null;
   /**
    * The number the rider app's Help and SOS screens call for support (R4).
    * E.164; **blank = not set**, which hides the call button rather than
@@ -163,7 +166,10 @@ export interface PlatformSettings {
  * until it is named here, which is the direction that fails safe when
  * someone adds one and forgets this file.
  */
-export const PUBLIC_SETTING_KEYS = ['foodOrdersOpen', 'deliveryFee', 'freeDeliveryThreshold', 'expressDeliveryFee', 'giftWrapFee', 'homeContent'] as const satisfies readonly (keyof PlatformSettings)[];
+/** A settings write: `makerOfTheWeek` arrives as raw input and is checked in `update`. */
+export type SettingsPatch = Partial<Omit<PlatformSettings, 'makerOfTheWeek'>> & { makerOfTheWeek?: unknown };
+
+export const PUBLIC_SETTING_KEYS = ['foodOrdersOpen', 'deliveryFee', 'freeDeliveryThreshold', 'expressDeliveryFee', 'giftWrapFee', 'homeContent', 'makerOfTheWeek'] as const satisfies readonly (keyof PlatformSettings)[];
 
 export type PublicPlatformSettings = Pick<
   PlatformSettings,
@@ -184,6 +190,7 @@ export const DEFAULT_SETTINGS: PlatformSettings = {
   expressDeliveryFee: 0,
   giftWrapFee: 40,
   homeContent: {},
+  makerOfTheWeek: null,
   'rider.supportPhone': '',
   'rider.emergencyPhone': '',
   'rider.companyUpiId': '',
@@ -289,6 +296,7 @@ export class AdminSettingsService {
       expressDeliveryFee: numberOr(byKey.get('expressDeliveryFee'), DEFAULT_SETTINGS.expressDeliveryFee),
       giftWrapFee: numberOr(byKey.get('giftWrapFee'), DEFAULT_SETTINGS.giftWrapFee),
       homeContent: parseStoredHomeContent(byKey.get('homeContent')),
+      makerOfTheWeek: parseStoredMakerOfTheWeek(byKey.get('makerOfTheWeek')),
       'rider.supportPhone': (byKey.get('rider.supportPhone') ?? '').trim(),
       'rider.emergencyPhone': (byKey.get('rider.emergencyPhone') ?? '').trim(),
       'rider.companyUpiId': (byKey.get('rider.companyUpiId') ?? '').trim(),
@@ -329,12 +337,12 @@ export class AdminSettingsService {
    * keeps holding when the next one is added.
    */
   async getPublic(): Promise<PublicPlatformSettings> {
-    const { foodOrdersOpen, deliveryFee, freeDeliveryThreshold, expressDeliveryFee, giftWrapFee, homeContent } =
+    const { foodOrdersOpen, deliveryFee, freeDeliveryThreshold, expressDeliveryFee, giftWrapFee, homeContent, makerOfTheWeek } =
       await this.get();
-    return { foodOrdersOpen, deliveryFee, freeDeliveryThreshold, expressDeliveryFee, giftWrapFee, homeContent };
+    return { foodOrdersOpen, deliveryFee, freeDeliveryThreshold, expressDeliveryFee, giftWrapFee, homeContent, makerOfTheWeek };
   }
 
-  async update(adminUserId: string, patch: Partial<PlatformSettings>): Promise<PlatformSettings> {
+  async update(adminUserId: string, patch: SettingsPatch): Promise<PlatformSettings> {
     const before = await this.get();
 
     if (patch.commissionPct !== undefined) {
@@ -373,6 +381,17 @@ export class AdminSettingsService {
       const result = sanitiseHomeContent(patch.homeContent);
       if (!result.ok) throw new BadRequestException(result.error);
       homeContentJson = JSON.stringify(result.content);
+    }
+    // Maker of the week: the same gate-then-store rule, plus the maker must exist.
+    let makerJson: string | undefined;
+    if (patch.makerOfTheWeek !== undefined) {
+      const result = sanitiseMakerOfTheWeek(patch.makerOfTheWeek ?? {});
+      if (!result.ok) throw new BadRequestException(result.error);
+      if (result.value) {
+        const vendor = await this.prisma.vendor.findUnique({ where: { id: result.value.vendorId }, select: { id: true } });
+        if (!vendor) throw new BadRequestException('That HomeKrafter no longer exists. Choose another.');
+      }
+      makerJson = JSON.stringify(result.value ?? {});
     }
     if (patch.giftWrapFee !== undefined) {
       if (!Number.isFinite(patch.giftWrapFee) || patch.giftWrapFee < 0 || patch.giftWrapFee > 1000) {
@@ -451,7 +470,7 @@ export class AdminSettingsService {
     const writes = Object.entries(patch)
       .filter(([, value]) => value !== undefined)
       .map(([key, value]) => {
-        const stored = key === 'homeContent' ? homeContentJson! : String(value);
+        const stored = key === 'homeContent' ? homeContentJson! : key === 'makerOfTheWeek' ? makerJson! : String(value);
         return this.prisma.platformSetting.upsert({
           where: { key },
           create: { key, value: stored, updatedBy: adminUserId },

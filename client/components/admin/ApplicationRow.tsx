@@ -200,6 +200,7 @@ export function ApplicationRow({
           {application.capacityPerDay !== undefined && (
             <span>{application.capacityPerDay}/day</span>
           )}
+          {application.invitedByCode ? <span>Invited with code {application.invitedByCode}</span> : null}
         </span>
       </div>
       <span className={styles.badges}>

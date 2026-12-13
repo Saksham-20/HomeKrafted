@@ -23,6 +23,7 @@ export function mapSellerApplication(app: SellerApplication) {
     fssaiNumber: app.fssaiNumber ?? undefined,
     yearsMaking: app.yearsMaking ?? undefined,
     capacityPerDay: app.capacityPerDay ?? undefined,
+    invitedByCode: app.invitedByCode ?? undefined,
     status: app.status,
     decisionNote: app.decisionNote ?? undefined,
     createdAt: app.createdAt.toISOString(),

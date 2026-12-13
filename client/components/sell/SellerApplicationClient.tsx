@@ -39,6 +39,8 @@ export interface SellerApplicationClientProps {
   initialSpecialties?: SellerSpecialty[];
   /** The track's name, for the heading ("Apply as a Home Baker"). */
   trackTitle?: string;
+  /** "Bring a maker" (2026-12-13): the code from `/sell?invite=`, already checked to be a code. */
+  inviteCode?: string;
 }
 
 const EMPTY_FORM = {
@@ -96,6 +98,7 @@ export function SellerApplicationClient({
   steps,
   initialSpecialties,
   trackTitle,
+  inviteCode,
 }: SellerApplicationClientProps) {
   const [form, setForm] = useState(EMPTY_FORM);
   const [specialties, setSpecialties] = useState<SellerSpecialty[]>(initialSpecialties ?? ["homemade_food"]);
@@ -232,6 +235,7 @@ export function SellerApplicationClient({
         fssaiNumber: sellsFood && form.fssaiNumber.trim() ? form.fssaiNumber.trim() : undefined,
         yearsMaking: form.yearsMaking ? Number(form.yearsMaking) : undefined,
         capacityPerDay: form.capacityPerDay ? Number(form.capacityPerDay) : undefined,
+        invitedBy: inviteCode,
       };
       const created = await createSellerApplication(input);
       setApplication(created);
@@ -256,6 +260,12 @@ export function SellerApplicationClient({
           Tell us about what you make — our team reviews every application and reaches out once
           yours is approved.
         </p>
+        {inviteCode ? (
+          <p className={styles.subtitle}>
+            A HomeKrafter invited you. Once your shop has five products on sale, you both get a week of being
+            featured on Homekrafted.
+          </p>
+        ) : null}
         {/* Phones only: the form sits under eight blocks of pitch there,
             about a screen and a half down. */}
         {!application && (

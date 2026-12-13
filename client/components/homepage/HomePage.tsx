@@ -1,7 +1,7 @@
 import clsx from "clsx";
 import { getCategories, getCollections, getOccasions, getProducts, getPublicSettings, getVendors } from "@/lib/api";
 import { isPurchasable } from "@/lib/catalog-availability";
-import { newArrivalsRail, uncuratedRail } from "@/lib/home-rails";
+import { compareTopRated, newArrivalsRail, uncuratedRail } from "@/lib/home-rails";
 import { resolveHomeCopy } from "@/lib/home-content";
 import { interleave } from "@/lib/landing/register";
 import { SEASON, seasonDoorHref, type SeasonDoor } from "@/lib/season";
@@ -11,6 +11,7 @@ import { MoodTiles } from "./MoodTiles";
 import { EditBand } from "./EditBand";
 import { BestsellerRail } from "./BestsellerRail";
 import { ForYouRails } from "./ForYouRails";
+import { MakerOfWeekBand } from "./MakerOfWeekBand";
 import { PromoPair } from "./PromoPair";
 import { RecipientRow } from "./RecipientRow";
 import { AppSoon } from "./AppSoon";
@@ -97,6 +98,15 @@ export async function HomePage() {
     10,
   ).map((product) => ({ product, makerName: vendorNames.get(product.vendorId) ?? "" }));
 
+  // Maker of the week (2026-12-13): drawn only for a maker who still exists, with their buyable things.
+  const motw = settings?.makerOfTheWeek;
+  const motwVendor = motw ? vendors.find((vendor) => vendor.id === motw.vendorId) : undefined;
+  const motwProducts = motwVendor
+    ? allProducts
+        .filter((product) => product.vendorId === motwVendor.id && isLive(product) && (foodOpen || product.kind === "craft"))
+        .sort(compareTopRated)
+    : [];
+
   const withHref = (door: SeasonDoor) => ({ ...door, href: seasonDoorHref(door, liveShelves) });
 
   return (
@@ -124,6 +134,9 @@ export async function HomePage() {
         slotsOpen={slotsOpen}
         expressOffered={slotsOpen && (settings?.expressDeliveryFee ?? 0) > 0}
       />
+      {motw && motwVendor ? (
+        <MakerOfWeekBand vendor={motwVendor} blurb={motw.blurb} products={motwProducts} />
+      ) : null}
       {bestsellers.length > 0 && (
         <BestsellerRail title={copy.bestsellersTitle} more={SEASON.bestsellers.more} items={bestsellers} />
       )}

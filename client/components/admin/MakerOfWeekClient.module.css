@@ -1,0 +1,45 @@
+.wrap {
+  display: flex;
+  flex-direction: column;
+  gap: var(--hk-s4);
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--hk-s3);
+}
+
+.title {
+  font: var(--hk-card-title);
+  color: var(--hk-ink);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--hk-s3);
+}
+
+.caption {
+  white-space: pre-wrap;
+  font-family: inherit;
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--hk-ink);
+  background: var(--hk-bg);
+  border: 1px solid var(--hk-border);
+  border-radius: var(--hk-r-sm);
+  padding: var(--hk-s3);
+  margin: 0;
+}
+
+.link {
+  font-weight: 600;
+  color: var(--hk-pine);
+}
+
+.muted {
+  color: var(--hk-muted);
+}

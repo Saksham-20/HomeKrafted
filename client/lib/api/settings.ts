@@ -2,6 +2,7 @@ import { http, isMockMode } from "./http";
 import { mockFoodOrdersOpen } from "@/lib/food-launch";
 import { DEFAULT_DELIVERY_RULE, type DeliveryRule } from "@/lib/cart/pricing";
 import type { HomeContent } from "@/lib/home-content";
+import { parseMakerOfTheWeek, type MakerOfTheWeek } from "@/lib/maker-of-week";
 
 export interface PublicSettings extends DeliveryRule {
   /** Off = homemade food is "coming soon": browsable, not buyable (`lib/food-launch.ts`). */
@@ -19,6 +20,8 @@ export interface PublicSettings extends DeliveryRule {
   giftWrapFee: number;
   /** The admin's home-page wording (2026-12-13); `{}` = the season's defaults (`lib/home-content.ts`). */
   homeContent: HomeContent;
+  /** "Maker of the week" (2026-12-13), or `null` when nobody is picked. */
+  makerOfTheWeek: MakerOfTheWeek | null;
 }
 
 /** Mock mode offers express so it can be tried; the server default is off. */
@@ -37,6 +40,7 @@ export async function getPublicSettings(): Promise<PublicSettings> {
       expressDeliveryFee: MOCK_EXPRESS_FEE,
       giftWrapFee: 40,
       homeContent: {},
+      makerOfTheWeek: null,
     };
   }
   const settings = await http.get<Partial<PublicSettings>>("/settings/public", { auth: false });
@@ -51,5 +55,6 @@ export async function getPublicSettings(): Promise<PublicSettings> {
     expressDeliveryFee: typeof settings.expressDeliveryFee === "number" ? settings.expressDeliveryFee : 0,
     giftWrapFee: typeof settings.giftWrapFee === "number" ? settings.giftWrapFee : 0,
     homeContent: settings.homeContent && typeof settings.homeContent === "object" ? settings.homeContent : {},
+    makerOfTheWeek: parseMakerOfTheWeek(settings.makerOfTheWeek),
   };
 }
