@@ -25,6 +25,7 @@ import { AdminSellersService } from './sellers.service';
 import { SellerInviteService } from './seller-invite.service';
 import { AdminCatalogController } from './catalog.controller';
 import { AdminCatalogService } from './catalog.service';
+import { FeaturedPlacementsService } from './featured-placements.service';
 import { ModerationNotificationsService } from './moderation-notifications.service';
 import { AdminOrdersController } from './orders.controller';
 import { AdminOrdersService } from './orders.service';
@@ -157,6 +158,7 @@ import { RiderModule } from '../rider/rider.module';
     AdminSellersService,
     SellerInviteService,
     AdminCatalogService,
+    FeaturedPlacementsService,
     ModerationNotificationsService,
     AdminOrdersService,
     AdminPayoutsService,

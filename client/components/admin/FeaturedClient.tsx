@@ -21,6 +21,7 @@ import {
   setFeaturedProducts,
   type AdminProductSummary,
 } from "@/lib/api";
+import { formatShortDate } from "@/lib/format";
 import { isDirty } from "@/lib/portal/dirty";
 import { appendItem, canAppend, moveItem, removeItem } from "@/lib/portal/reorder";
 import styles from "./FeaturedClient.module.css";
@@ -434,6 +435,9 @@ export function FeaturedClient() {
                         <span className={styles.meta}>
                           {product ? `${product.vendorName} · ${product.categoryName}` : "Details unavailable"}
                         </span>
+                        {product?.featuredUntil ? (
+                          <span className={styles.meta}>Paid placement until {formatShortDate(product.featuredUntil)}</span>
+                        ) : null}
                         {/* Featuring is not publishing: say why a row will not
                             actually be seen, so it can be taken out. */}
                         {status !== "active" ? (

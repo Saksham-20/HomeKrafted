@@ -6,6 +6,7 @@ export interface CatalogTabsProps {
   active:
     | "products"
     | "featured"
+    | "placements"
     | "categories"
     | "attributes"
     | "recategorise"
@@ -46,6 +47,13 @@ export function CatalogTabs({ active, pendingSuggestions = 0 }: CatalogTabsProps
         aria-current={active === "featured" ? "page" : undefined}
       >
         Featured
+      </Link>
+      <Link
+        href="/admin/catalog/placements"
+        className={clsx(styles.tab, active === "placements" && styles.tabActive)}
+        aria-current={active === "placements" ? "page" : undefined}
+      >
+        Paid placements
       </Link>
       <Link
         href="/admin/catalog/categories"

@@ -1050,6 +1050,8 @@ export interface AdminProductSummary extends Product {
   vendorName: string;
   categoryName: string;
   orderCount?: number;
+  /** Featured list only: when a paid placement ends (`null` = no end). Admin-only. */
+  featuredUntil?: string | null;
 }
 
 /** Filters for `GET /admin/catalog/products` — applied server-side in real mode. */
@@ -1382,6 +1384,83 @@ function mockFeaturedItems(): AdminProductSummary[] {
         (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)
       );
     });
+}
+
+// Paid featured placements (`/admin/catalog/placements`, 2026-12-13) — a
+// HomeKrafter paid off the site to have a listing featured for a period.
+// Admin-only: nothing here is shown to HomeKrafters yet.
+
+export type FeaturedPlacementStatus = "running" | "ended" | "removed";
+
+export interface FeaturedPlacement {
+  id: string;
+  productId: string;
+  productName: string;
+  vendorId: string;
+  vendorName: string;
+  startsAt: string;
+  endsAt: string;
+  /** Rupees received, GST included. */
+  amount: number;
+  reference: string | null;
+  note: string | null;
+  createdAt: string;
+  status: FeaturedPlacementStatus;
+}
+
+export interface FeaturedPlacementList {
+  items: FeaturedPlacement[];
+  totalAmount: number;
+}
+
+export interface NewFeaturedPlacement {
+  productId: string;
+  days: number;
+  amount: number;
+  reference?: string;
+  note?: string;
+}
+
+/** Mirrors `MAX_PLACEMENT_DAYS` in `server/src/admin/dto/create-featured-placement.dto.ts`. */
+export const MAX_PLACEMENT_DAYS = 90;
+
+const mockPlacements: FeaturedPlacement[] = [];
+
+export async function getFeaturedPlacements(): Promise<FeaturedPlacementList> {
+  if (!isMockMode()) return http.get<FeaturedPlacementList>("/admin/catalog/placements");
+  const now = Date.now();
+  const items = mockPlacements.map((placement) => {
+    const product = products.find((p) => p.id === placement.productId);
+    const status: FeaturedPlacementStatus =
+      Date.parse(placement.endsAt) <= now ? "ended" : product?.featured ? "running" : "removed";
+    return { ...placement, status };
+  });
+  return { items, totalAmount: items.reduce((sum, item) => sum + item.amount, 0) };
+}
+
+/** Record a paid placement and feature the listing until it ends. Refusals reach the screen (the M36 rule). */
+export async function createFeaturedPlacement(input: NewFeaturedPlacement): Promise<FeaturedPlacement> {
+  if (!isMockMode()) return http.post<FeaturedPlacement>("/admin/catalog/placements", input);
+  const product = products.find((p) => p.id === input.productId);
+  if (!product) throw new Error("No listing exists with that id.");
+  const now = new Date();
+  const placement: FeaturedPlacement = {
+    id: `fp${mockPlacements.length + 1}`,
+    productId: product.id,
+    productName: product.name,
+    vendorId: product.vendorId,
+    vendorName: getVendorById(product.vendorId)?.name ?? "Unknown maker",
+    startsAt: now.toISOString(),
+    endsAt: new Date(now.getTime() + input.days * 86_400_000).toISOString(),
+    amount: input.amount,
+    reference: input.reference?.trim() || null,
+    note: input.note?.trim() || null,
+    createdAt: now.toISOString(),
+    status: "running",
+  };
+  product.featured = true;
+  mockPlacements.unshift(placement);
+  return placement;
 }
 
 /** Every featured listing, in the order buyers see it — including one that is no longer live, so it can be taken out. */

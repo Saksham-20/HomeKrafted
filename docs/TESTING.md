@@ -1483,6 +1483,23 @@ The **/sell** application also got shorter: Instagram, website, years
 making and daily capacity are folded behind one optional trigger. The
 FSSAI question still shows for anyone who says they make food.
 
+### Paid featured placements (2026-12-13)
+
+**Admin → Catalog → Paid placements** (`/admin/catalog/placements`) records a
+HomeKrafter paying to be featured. HomeKrafters see none of this.
+
+- Find a live listing, choose it, enter days (1–90) and the amount received,
+  press **Record and feature**. It appears under **Sales** as *Running* and on
+  the **Featured** tab with "Paid placement until …" (at the end of the list
+  until you move it up).
+- A hidden or pending listing is refused with a sentence.
+- Take it out on the Featured tab and save: the sale now reads *Taken off
+  early*. After the paid days run out it drops off the front by itself
+  (within 5 minutes) and reads *Ended*.
+- A listing you had already featured with no end stays featured after its
+  paid days end.
+- Sign in as that HomeKrafter: nothing about the placement shows anywhere.
+
 ### Featured listings and badges (2026-09-19)
 
 **Admin → Catalog → Featured** (a new tab beside Products, at

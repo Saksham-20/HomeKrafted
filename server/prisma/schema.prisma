@@ -2223,6 +2223,13 @@ model Product {
   /// NULLS LAST, rating DESC, ...`), which is why the browse index below
   /// carries it.
   featuredRank        Int?
+  /// When a paid placement (`FeaturedPlacement`) stops featuring this
+  /// listing (2026-12-13). NULL while featured means "featured until an
+  /// admin takes it out". `FeaturedPlacementsService` unfeatures a listing
+  /// once this passes; every unfeature clears it. Admin-only: never mapped
+  /// to a buyer or a HomeKrafter.
+  featuredUntil       DateTime?
+  featuredPlacements  FeaturedPlacement[]
   /// M18 — "this listing is a ready-made gift hamper", set by the
   /// HomeKrafter who lists it.
   ///
@@ -4159,4 +4166,29 @@ model RiderDevice {
   createdAt  DateTime @default(now())
 
   @@index([riderId])
+}
+
+/// A paid featured placement (owner, 2026-12-13): a HomeKrafter paid
+/// Homekrafted, outside the site, to have one listing featured for a period.
+/// Admin-only — HomeKrafters see nothing of it yet. The row is the money
+/// record (what was paid, for which listing, when, on whose say); the
+/// listing's own `featured`/`featuredUntil` is what buyers' ordering reads.
+model FeaturedPlacement {
+  id          String   @id @default(cuid())
+  productId   String
+  product     Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  /// The maker at the time of sale, kept even if the listing later moves.
+  vendorId    String
+  startsAt    DateTime @default(now())
+  endsAt      DateTime
+  /// Rupees received, GST included. 0 is a free trial placement.
+  amount      Decimal  @db.Decimal(12, 2)
+  /// UPI / bank / invoice reference for the payment.
+  reference   String?
+  note        String?
+  createdById String
+  createdAt   DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([vendorId])
 }

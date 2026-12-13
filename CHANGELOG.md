@@ -1,5 +1,18 @@
 # Changelog
 
+## 2026-12-13 (paid placements) — Featured placement a HomeKrafter can pay for, admin-only
+
+- **Admin → Catalog → Paid placements.** An admin records a sale (listing,
+  days 1–90, amount, payment reference) and the listing is featured until
+  the period ends, then drops off by itself (`FeaturedPlacementsService`,
+  every 5 minutes). Sales list with status and a running total. The
+  Featured tab shows "Paid placement until …".
+- **Hidden from HomeKrafters for now** (owner): no seller screen, endpoint
+  or payload carries placements or `featuredUntil`; payment is taken off
+  the site.
+- Migration `20261213180000_featured_placements` (additive: `Product.featuredUntil`,
+  table `FeaturedPlacement`). Tests: unit 5, e2e 6.
+
 ## 2026-12-13 (late night) — Security headers, Indian rules, home-page ranking, a real home-page editor
 
 **Security.** The website sent no security headers (the API did): every page

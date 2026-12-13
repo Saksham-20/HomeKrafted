@@ -16,6 +16,8 @@ import { ProductKind } from '@prisma/client';
 import { AdminRecategoriseService } from './recategorise.service';
 import { ApplyRecategorisationDto } from './dto/recategorise.dto';
 import { SetFeaturedDto } from './dto/set-featured.dto';
+import { FeaturedPlacementsService } from './featured-placements.service';
+import { CreateFeaturedPlacementDto } from './dto/create-featured-placement.dto';
 
 /** Unscoped catalog + review moderation — any vendor's products, any target's reviews. */
 @Controller('admin/catalog')
@@ -25,7 +27,20 @@ export class AdminCatalogController {
   constructor(
     private readonly catalogService: AdminCatalogService,
     private readonly recategorise: AdminRecategoriseService,
+    private readonly placements: FeaturedPlacementsService,
   ) {}
+
+  /** Paid featured placements, newest first, with what each one brought in. Admin-only. */
+  @Get('placements')
+  listPlacements() {
+    return this.placements.list();
+  }
+
+  /** Record a paid placement and feature the listing until it ends (`FeaturedPlacementsService`). */
+  @Post('placements')
+  createPlacement(@CurrentUser() admin: RequestUser, @Body() dto: CreateFeaturedPlacementDto) {
+    return this.placements.create(admin.userId, dto);
+  }
 
   /**
    * G1 — where each live listing probably belongs

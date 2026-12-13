@@ -208,13 +208,14 @@ export function moderationDecision(
   moderatedAt?: Date;
   featured?: boolean;
   featuredRank?: number | null;
+  featuredUntil?: Date | null;
 } {
   // `feature` leaves the rank alone — NULL is "featured, not yet placed",
   // which sorts after every ranked listing. `unfeature` clears it, so a
   // listing that leaves the set does not carry a stale place back in the
   // next time somebody features it.
   if (action === 'feature') return { featured: true };
-  if (action === 'unfeature') return { featured: false, featuredRank: null };
+  if (action === 'unfeature') return { featured: false, featuredRank: null, featuredUntil: null };
 
   const moderationStatus: ProductModerationStatus =
     action === 'reject'

@@ -484,6 +484,8 @@ export class AdminCatalogService {
     return {
       items: rows.map((p) => ({
         ...mapProduct(p, rate),
+        // Admin-only: when a paid placement ends. Never on a buyer's or maker's payload.
+        featuredUntil: p.featuredUntil?.toISOString() ?? null,
         vendorName: vendorNameById.get(p.vendorId) ?? 'Unknown vendor',
         categoryName: categoryNameById.get(p.categoryId) ?? 'Uncategorised',
       })),
@@ -577,7 +579,7 @@ export class AdminCatalogService {
         // "feature nothing".
         await tx.product.updateMany({
           where: { featured: true, id: { notIn: ids } },
-          data: { featured: false, featuredRank: null },
+          data: { featured: false, featuredRank: null, featuredUntil: null },
         });
         for (const [index, id] of ids.entries()) {
           await tx.product.update({
