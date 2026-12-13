@@ -19,11 +19,17 @@ jest.mock("@/components/dock", () => ({ useDockPadding: () => 0 }));
 jest.mock("expo-router", () => ({ router: { push: jest.fn(), replace: jest.fn() } }));
 
 const mockState = {
+  recentIds: [] as string[],
   products: [] as Product[],
   vendors: [] as Vendor[],
   occasions: [] as Occasion[],
   collections: [] as Collection[],
 };
+
+// The phone's "You looked at these" list (AsyncStorage + a focus hook in the real module).
+jest.mock("@/recently-viewed", () => ({
+  useRecentlyViewed: () => ({ ids: mockState.recentIds, clear: jest.fn() }),
+}));
 
 jest.mock("@/query/catalogue", () => ({
   coordsKey: () => null,
@@ -95,6 +101,7 @@ const source = readFileSync(path.resolve(__dirname, "../app/(tabs)/index.tsx"), 
   .replace(/(^|[^:])\/\/.*$/gm, "$1");
 
 beforeEach(() => {
+  mockState.recentIds = [];
   mockState.products = [];
   mockState.vendors = [{ id: "vd1", name: "Dadi's Kitchen" } as unknown as Vendor];
   mockState.occasions = [];
@@ -182,4 +189,23 @@ test("a new craft catalogue still fills the gifts rail, featured first", () => {
   const out = textOf(render());
   expect(out).toContain("Artisan Creations");
   expect(out.indexOf("Featured tote")).toBeLessThan(out.indexOf("Plain coaster"));
+});
+
+test("what this phone looked at comes back, newest first, and only while it can be bought", () => {
+  mockState.products = [
+    product({ id: "old", name: "Older look" }),
+    product({ id: "new", name: "Newer look" }),
+    product({ id: "gone", name: "Sold out look", weightOptions: [{ sku: "s", label: "One", price: 1, mrp: 1, stock: 0 }] } as Partial<Product>),
+  ];
+  mockState.recentIds = ["new", "gone", "old"];
+  const out = textOf(render());
+  expect(out).toContain("You looked at these");
+  expect(out.indexOf("Newer look")).toBeLessThan(out.indexOf("Older look"));
+  expect(out).not.toContain("Sold out look");
+});
+
+test("one look is not a shelf", () => {
+  mockState.products = [product({ id: "only", name: "Single look" })];
+  mockState.recentIds = ["only"];
+  expect(textOf(render())).not.toContain("You looked at these");
 });

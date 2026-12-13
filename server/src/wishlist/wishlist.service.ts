@@ -45,10 +45,12 @@ export class WishlistService {
     }
 
     const wishlist = await this.getOrCreate(userId);
+    // Saved while sold out: they hear when it is back (`BackInStockService`).
+    const inStock = (await this.prisma.weightOption.count({ where: { productId, stock: { gt: 0 } } })) > 0;
     await this.prisma.wishlistItem.upsert({
       where: { wishlistId_productId: { wishlistId: wishlist.id, productId } },
       update: {},
-      create: { wishlistId: wishlist.id, productId },
+      create: { wishlistId: wishlist.id, productId, awaitingRestock: !inStock },
     });
     return this.get(userId);
   }

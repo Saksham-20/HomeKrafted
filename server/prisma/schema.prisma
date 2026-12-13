@@ -2491,6 +2491,10 @@ model WishlistItem {
   productId  String
   product    Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
   addedAt    DateTime @default(now())
+  /// Back-in-stock alert (2026-12-13): true while the listing is out of
+  /// stock, so the shopper is told once when it can be bought again
+  /// (`BackInStockService`). Cleared when the message is sent.
+  awaitingRestock Boolean @default(false)
 
   @@unique([wishlistId, productId])
   // M37 perf pass — `productId` is not the leading column of the unique above.

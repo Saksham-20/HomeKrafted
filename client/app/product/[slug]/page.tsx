@@ -1,3 +1,5 @@
+import { SimilarProducts } from "@/components/product/SimilarProducts";
+import { similarProducts } from "@/lib/similar-products";
 import { RememberViewed } from "@/components/product/RememberViewed";
 import Link from "next/link";
 import clsx from "clsx";
@@ -12,8 +14,9 @@ import {
   getCategoryById,
   getProduct,
   getProductReviews,
-  getProductsByVendor,
+  getProducts,
   getVendorById,
+  getVendors,
 } from "@/lib/api";
 import { isPurchasable } from "@/lib/catalog-availability";
 import { absoluteUrl, jsonLdProps, pageMetadata, SITE_NAME } from "@/lib/seo";
@@ -63,12 +66,16 @@ export default async function ProductPage({ params }: ProductPageProps) {
   const product = await getProduct(slug);
   if (!product) notFound();
 
-  const [vendor, category, reviews, vendorProducts] = await Promise.all([
-    getVendorById(product.vendorId),
+  const [vendors, category, reviews, catalogue] = await Promise.all([
+    getVendors(),
     getCategoryById(product.categoryId),
     getProductReviews(product.id),
-    getProductsByVendor(product.vendorId),
+    getProducts(),
   ]);
+  const vendorProducts = catalogue.filter((p) => p.vendorId === product.vendorId);
+  const similar = similarProducts(product, catalogue);
+  const vendor = vendors.find((v) => v.id === product.vendorId);
+  const makerNames = Object.fromEntries(vendors.map((v) => [v.id, v.name]));
 
   const crossSells = vendorProducts
     .filter(
@@ -194,6 +201,8 @@ export default async function ProductPage({ params }: ProductPageProps) {
           seller={vendor ? [vendor.name, vendor.location].filter(Boolean).join(", ") : undefined}
         />
       </section>
+
+      <SimilarProducts products={similar} makerNames={makerNames} />
     </>
   );
 }

@@ -1,5 +1,26 @@
 # Changelog
 
+## 2026-12-13 (for you) — More like this, Picked for you, back-in-stock alerts, the app's shelves
+
+- **"More like this"** (`lib/similar-products.ts#similarProducts`,
+  `components/product/SimilarProducts.tsx`): same shelf, other makers,
+  buyable, same delivery reach, ranked like the home rails, two per maker.
+  The product page now reads the catalogue and the maker list once (was
+  `getProductsByVendor` + `getVendorById`, each a full read).
+- **"Picked for you"** (`#pickedForYou`) beside "You looked at these" in
+  `ForYouRails` (was `RecentlyViewedRail`), from the latest three shelves
+  looked at (`getProductsInCategories`); four or more. **Clear** forgets the
+  device list. `BestsellerRail` gained a `footer` slot and its arrows name
+  the rail instead of always saying "bestsellers".
+- **Back in stock** (`wishlist/back-in-stock.service.ts`): a 15-minute
+  sweep marks wishlist items whose listing ran out and sends one `account`
+  notification ("X is back", email + in-app; button → the product) once it
+  is buyable again. Migration `20261213200000_wishlist_back_in_stock`
+  (additive, `WishlistItem.awaitingRestock`). e2e 4.
+- **App:** home tab "You looked at these" (AsyncStorage, `src/recently-viewed.ts`,
+  Clear) and "Picked for you"; product screen "More like this" and
+  remembering the view. `test/home-screen.spec.tsx` +2.
+
 ## 2026-12-13 (what's new) — Admin "What's new", and "You looked at these" for shoppers
 
 - **Admin → What's new** (`/admin/whats-new`, `client/lib/admin-whats-new.ts`):

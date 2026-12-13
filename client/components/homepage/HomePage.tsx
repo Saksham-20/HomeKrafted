@@ -10,7 +10,7 @@ import { SplitHero } from "./SplitHero";
 import { MoodTiles } from "./MoodTiles";
 import { EditBand } from "./EditBand";
 import { BestsellerRail } from "./BestsellerRail";
-import { RecentlyViewedRail } from "./RecentlyViewedRail";
+import { ForYouRails } from "./ForYouRails";
 import { PromoPair } from "./PromoPair";
 import { RecipientRow } from "./RecipientRow";
 import { AppSoon } from "./AppSoon";
@@ -127,10 +127,11 @@ export async function HomePage() {
       {bestsellers.length > 0 && (
         <BestsellerRail title={copy.bestsellersTitle} more={SEASON.bestsellers.more} items={bestsellers} />
       )}
-      <RecentlyViewedRail
-        title={SEASON.recentlyViewed.title}
-        more={SEASON.recentlyViewed.more}
+      <ForYouRails
+        recent={SEASON.recentlyViewed}
+        picked={SEASON.pickedForYou}
         makerNames={Object.fromEntries(vendorNames)}
+        foodOpen={foodOpen}
       />
       {justAdded.length >= 4 && (
         <BestsellerRail

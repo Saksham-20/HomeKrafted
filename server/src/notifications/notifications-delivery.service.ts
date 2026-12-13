@@ -176,6 +176,9 @@ export class NotificationsDeliveryService {
     if (input.refType === 'mealSubscription' && input.refId) {
       return { label: 'View your meal plan', url: `${site}/account/subscriptions` };
     }
+    if (input.refType === 'product' && input.refId) {
+      return { label: 'See it', url: `${site}/product/${encodeURIComponent(input.refId)}` };
+    }
     if (input.refType === 'review') {
       return { label: 'Read the review', url: `${site}/seller/reviews` };
     }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import clsx from "clsx";
 import { ArrowLeft, ArrowRight } from "lucide-react";
 import { ProductGridCard } from "@/components/product/ProductGridCard";
@@ -16,6 +16,8 @@ export interface BestsellerRailProps {
   items: { product: Product; makerName: string }[];
   /** The heading's id — unique per rail, so two rails on one page each keep their label. */
   headingId?: string;
+  /** Under the cards, inside the band — e.g. "You looked at these"'s Clear button. */
+  footer?: ReactNode;
 }
 
 /**
@@ -28,7 +30,7 @@ export interface BestsellerRailProps {
  * arrows are a convenience for a mouse: they page by what is visible and
  * each one hides when there is nothing further that way.
  */
-export function BestsellerRail({ title, more, items, headingId = "hp-best-title" }: BestsellerRailProps) {
+export function BestsellerRail({ title, more, items, headingId = "hp-best-title", footer }: BestsellerRailProps) {
   const trackRef = useRef<HTMLUListElement>(null);
   const [edges, setEdges] = useState({ start: true, end: false });
 
@@ -88,7 +90,7 @@ export function BestsellerRail({ title, more, items, headingId = "hp-best-title"
               type="button"
               className={clsx(styles.arrow, styles.arrowPrev)}
               onClick={() => page(-1)}
-              aria-label="Show earlier bestsellers"
+              aria-label={`Show earlier in ${title}`}
             >
               <ArrowLeft size={20} strokeWidth={1.8} aria-hidden="true" />
             </button>
@@ -98,12 +100,13 @@ export function BestsellerRail({ title, more, items, headingId = "hp-best-title"
               type="button"
               className={clsx(styles.arrow, styles.arrowNext)}
               onClick={() => page(1)}
-              aria-label="Show more bestsellers"
+              aria-label={`Show more in ${title}`}
             >
               <ArrowRight size={20} strokeWidth={1.8} aria-hidden="true" />
             </button>
           )}
         </div>
+        {footer}
       </div>
     </section>
   );

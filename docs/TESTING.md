@@ -1483,6 +1483,22 @@ The **/sell** application also got shorter: Instagram, website, years
 making and daily capacity are folded behind one optional trigger. The
 FSSAI question still shows for anyone who says they make food.
 
+### More like this, Picked for you, back-in-stock alerts (2026-12-13)
+
+- **Product page → "More like this"** at the bottom: other makers' products
+  on the same shelf, best rated first, never this maker's own (those sit
+  beside the price), no sold-out ones. Hidden with fewer than two.
+- **Home → "Picked for you"**, under "You looked at these": after opening
+  products on a shelf or two, more from those shelves that you have not
+  opened yet. Needs four to show. **Clear** under "You looked at these"
+  forgets the list and hides both.
+- **Back in stock:** save a sold-out product to your wishlist (or save one
+  and have an admin set its stock to 0). Within 15 minutes of it being back
+  in stock you get "… is back" by email and in Notifications, once. Nothing
+  while the maker has paused it or their shop is on a break.
+- **Phone app:** the home tab shows "You looked at these" (with Clear) and
+  "Picked for you"; a product screen ends with "More like this".
+
 ### Admin What's new, and "You looked at these" (2026-12-13)
 
 **Admin → What's new** (`/admin/whats-new`, under Overview; every admin

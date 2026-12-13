@@ -1,0 +1,23 @@
+.title {
+  font: var(--hk-card-title);
+  font-size: 22px;
+  color: var(--hk-ink);
+  margin: var(--hk-s6, 32px) 0 var(--hk-s3);
+}
+
+.rail {
+  gap: var(--hk-s4);
+  padding: 6px 2px var(--hk-s3);
+  scroll-snap-type: x mandatory;
+}
+
+.item {
+  flex: 0 0 220px;
+  scroll-snap-align: start;
+}
+
+@media (max-width: 560px) {
+  .item {
+    flex-basis: 170px;
+  }
+}

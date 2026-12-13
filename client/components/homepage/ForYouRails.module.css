@@ -1,0 +1,9 @@
+.footer {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: var(--hk-s3);
+  font-size: 13px;
+  color: var(--hk-muted);
+  margin-top: var(--hk-s2);
+}

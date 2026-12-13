@@ -25,7 +25,8 @@
  * three things that looked like controls and did nothing.
  */
 import { useLocalSearchParams, router } from "expo-router";
-import { ScrollView, StyleSheet, View } from "react-native";
+import { useEffect, useMemo } from "react";
+import { ScrollView, StyleSheet, View, useWindowDimensions } from "react-native";
 
 import { addToCartErrorMessage } from "@shared/cart/add-error";
 import { dietOf } from "@shared/diet";
@@ -39,6 +40,11 @@ import { MakerPortrait } from "@/components/MakerPortrait";
 import { Notice } from "@/components/Notice";
 import { PurchasePanel } from "@/components/PurchasePanel";
 import { productSpecs } from "@shared/product/specs";
+import { similarProducts } from "@shared/similar-products";
+import { ProductCard } from "@/components/ProductCard";
+import { useLocation } from "@/location/LocationContext";
+import { useAllProducts, useVendors } from "@/query/catalogue";
+import { rememberViewedProduct } from "@/recently-viewed";
 import { Skeleton, SkeletonBlock } from "@/components/Skeleton";
 import { Text } from "@/components/Text";
 import { useCart } from "@/cart/CartContext";
@@ -60,6 +66,22 @@ export default function ProductScreen() {
   const query = useProduct(slug);
   const product = query.data;
   const vendor = useVendorById(product?.vendorId).data;
+  const { width } = useWindowDimensions();
+  const { coords } = useLocation();
+  const all = useAllProducts(coords);
+  const vendors = useVendors();
+
+  // "You looked at these" on the home tab, kept on this phone only.
+  useEffect(() => {
+    if (product?.id) void rememberViewedProduct(product.id);
+  }, [product?.id]);
+
+  // The web's "More like this" (`@shared/similar-products`).
+  const similar = useMemo(
+    () => (product ? similarProducts(product, all.data ?? []) : []),
+    [product, all.data],
+  );
+  const makerName = (vendorId: string) => (vendors.data ?? []).find((v) => v.id === vendorId)?.name ?? "";
 
   if (query.isPending) {
     return (
@@ -197,6 +219,23 @@ export default function ProductScreen() {
           ))}
         </View>
       ) : null}
+
+      {similar.length >= 2 ? (
+        <View style={styles.group}>
+          <Eyebrow>More like this</Eyebrow>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.similarRail}>
+            {similar.map((item) => (
+              <ProductCard
+                key={item.id}
+                product={item}
+                makerName={makerName(item.vendorId)}
+                width={Math.min(180, Math.floor((width - space.s4 * 3) / 2))}
+                onOpen={() => router.push(`/product/${item.slug}`)}
+              />
+            ))}
+          </ScrollView>
+        </View>
+      ) : null}
     </ScrollView>
   );
 }
@@ -217,6 +256,7 @@ const styles = StyleSheet.create({
   makerWho: { gap: 2, flexShrink: 1 },
   group: { gap: space.s2 },
   specRow: { flexDirection: "row", gap: space.s3 },
+  similarRail: { gap: space.s3 },
   specKey: { width: 120 },
   specValue: { flex: 1 },
 });

@@ -4,6 +4,7 @@ import {
   getProductBySlug,
   products,
 } from "@/lib/data/products";
+import { categories } from "@/lib/data/categories";
 import { http, isMockMode } from "./http";
 
 /**
@@ -97,6 +98,20 @@ export async function getProductsByIds(ids: string[]): Promise<Product[]> {
       ).items ?? [];
   const byId = new Map(found.map((p) => [p.id, p]));
   return ids.map((id) => byId.get(id)).filter((p): p is Product => Boolean(p));
+}
+
+/** Buyable listings on these shelves (category **slugs**), default order — "Picked for you" (2026-12-13). */
+export async function getProductsInCategories(slugs: string[], pageSize = 40): Promise<Product[]> {
+  if (slugs.length === 0) return [];
+  if (isMockMode()) {
+    const ids = new Set(categories.filter((c) => slugs.includes(c.slug)).map((c) => c.id));
+    return products.filter((p) => ids.has(p.categoryId) && isBrowsable(p)).slice(0, pageSize);
+  }
+  const page = await http.get<ProductsPage>("/products", {
+    auth: false,
+    query: { category: slugs.join(","), pageSize },
+  });
+  return page.items ?? [];
 }
 
 /** Lookup by id — the cart store only persists `productId`, so it needs this to resolve a line. No dedicated by-id endpoint; resolves from the full catalog fetch. */

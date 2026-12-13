@@ -129,6 +129,11 @@ export const SEASON = {
     title: "You looked at these",
     more: { label: "Keep browsing", href: "/gifts" },
   },
+  /** Other listings from the shelves they looked at (`ForYouRails`), at four or more. */
+  pickedForYou: {
+    title: "Picked for you",
+    more: { label: "See all gifts", href: "/gifts" },
+  },
 
   promos: [
     {

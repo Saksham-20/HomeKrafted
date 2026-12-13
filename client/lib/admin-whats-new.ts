@@ -51,11 +51,29 @@ export const SELLER_VISIBILITY_LABEL: Record<SellerVisibility, string> = {
 
 export const ADMIN_WHATS_NEW: AdminWhatsNewEntry[] = [
   {
+    id: "2026-12-13-back-in-stock",
+    date: "2026-12-13",
+    title: "“It’s back” alerts for saved products",
+    summary:
+      "When a product on a shopper’s wishlist sells out and later comes back, they get one message saying it can be ordered again, by email and in their notifications (as their settings allow; not on WhatsApp). It waits until the product can really be bought: in stock, not paused, shop not on a break. Checked every 15 minutes.",
+    audience: ["shoppers"],
+    sellers: "not-theirs",
+  },
+  {
+    id: "2026-12-13-more-like-this",
+    date: "2026-12-13",
+    title: "“More like this” and “Picked for you”",
+    summary:
+      "Every product page now ends with similar products from other makers on the same shelf. Shoppers who have looked at a few products also get “Picked for you” on the home page: more from the shelves they browsed. The phone app has both, and “You looked at these”.",
+    audience: ["shoppers"],
+    sellers: "not-theirs",
+  },
+  {
     id: "2026-12-13-recently-viewed",
     date: "2026-12-13",
     title: "“You looked at these” on the home page",
     summary:
-      "A shopper who has opened two or more products sees them again on the home page, newest first, so they can get back to something they liked. It is kept on their own phone or computer only. Sold-out, paused and hidden products are left out.",
+      "A shopper who has opened two or more products sees them again on the home page, newest first, so they can get back to something they liked. It is kept on their own phone or computer only, and a Clear button forgets it. Sold-out, paused and hidden products are left out.",
     audience: ["shoppers"],
     sellers: "not-theirs",
     link: { href: "/", label: "Open the home page" },

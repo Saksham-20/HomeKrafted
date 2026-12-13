@@ -17,6 +17,9 @@ import { countdownLabel, currentSeasonalOccasion } from "@shared/occasions";
 import { buildKitchens, sortKitchens } from "@shared/kitchens";
 import { isPurchasable } from "@shared/catalog-availability";
 import { compareTopRated, diversifyByMaker, uncuratedRail } from "@shared/home-rails";
+import { pickedForYou } from "@shared/similar-products";
+import type { Product } from "@shared/types";
+import { useRecentlyViewed } from "@/recently-viewed";
 
 import { Card } from "@/components/Card";
 import { Eyebrow } from "@/components/Eyebrow";
@@ -97,6 +100,15 @@ export default function HomeScreen() {
       ),
     [products.data],
   );
+
+  // The web's "You looked at these" and "Picked for you" (`ForYouRails`):
+  // ids from this phone, resolved against the catalogue already loaded.
+  const recent = useRecentlyViewed();
+  const { viewed, picked } = useMemo(() => {
+    const byId = new Map((products.data ?? []).map((p) => [p.id, p]));
+    const all = recent.ids.map((id) => byId.get(id)).filter((p): p is Product => Boolean(p));
+    return { viewed: all.filter(isPurchasable), picked: pickedForYou(all, products.data ?? [], RAIL) };
+  }, [recent.ids, products.data]);
 
   // Grouped kitchens for Zomato-style restaurant feed
   const kitchens = useMemo(() => {
@@ -255,6 +267,61 @@ export default function HomeScreen() {
                 key={product.id}
                 product={product}
                 bestseller
+                makerName={vendorNameById.get(product.vendorId) ?? ""}
+                width={cardWidth}
+                onOpen={() => router.push(`/product/${product.slug}`)}
+              />
+            ))}
+          </ScrollView>
+        </View>
+      ) : null}
+
+      {viewed.length >= 2 ? (
+        <View style={styles.section}>
+          <View style={styles.sectionHeader}>
+            <View style={styles.sectionTitles}>
+              <Text variant="h3">You looked at these</Text>
+              <Text variant="small" color="muted">
+                {"Only kept on this phone"}
+              </Text>
+            </View>
+            <Pressable
+              onPress={recent.clear}
+              accessibilityRole="button"
+              accessibilityLabel="Clear the products you looked at"
+              style={styles.seeAllBtn}
+            >
+              <Text variant="small" color="pine" style={styles.seeAllText}>
+                Clear
+              </Text>
+            </Pressable>
+          </View>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.rail}>
+            {viewed.map((product) => (
+              <ProductCard
+                key={product.id}
+                product={product}
+                makerName={vendorNameById.get(product.vendorId) ?? ""}
+                width={cardWidth}
+                onOpen={() => router.push(`/product/${product.slug}`)}
+              />
+            ))}
+          </ScrollView>
+        </View>
+      ) : null}
+
+      {picked.length >= 4 ? (
+        <View style={styles.section}>
+          <View style={styles.sectionHeader}>
+            <View style={styles.sectionTitles}>
+              <Text variant="h3">Picked for you</Text>
+            </View>
+          </View>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.rail}>
+            {picked.map((product) => (
+              <ProductCard
+                key={product.id}
+                product={product}
                 makerName={vendorNameById.get(product.vendorId) ?? ""}
                 width={cardWidth}
                 onOpen={() => router.push(`/product/${product.slug}`)}
