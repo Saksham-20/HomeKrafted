@@ -1,5 +1,6 @@
 "use client";
 
+import { productSpecs } from "@/lib/product/specs";
 import { useState } from "react";
 import Link from "next/link";
 import clsx from "clsx";
@@ -35,34 +36,7 @@ export function ProductTabs({ product, reviews: initialReviews, seller }: Produc
   // this page is a Server Component render and won't refetch on its own.
   const [reviews, setReviews] = useState(initialReviews);
 
-  function formatPrepNotice(mins: number): string {
-    if (mins < 60) return `${mins} mins`;
-    if (mins < 60 * 24) {
-      const hours = Math.round(mins / 60);
-      return `${hours} ${hours === 1 ? "hour" : "hours"}`;
-    }
-    const days = Math.round(mins / (60 * 24));
-    return `${days} ${days === 1 ? "day" : "days"}`;
-  }
-
-  const specs: { k: string; v: string }[] = [
-    product.dimensions && { k: "Dimensions", v: product.dimensions },
-    product.material && { k: "Material", v: product.material },
-    product.ingredients && { k: "Ingredients", v: product.ingredients },
-    product.shelfLife && { k: "Shelf life", v: product.shelfLife },
-    product.storageInstructions && { k: "Storage", v: product.storageInstructions },
-    product.careInstructions && { k: "Care", v: product.careInstructions },
-    product.prepTimeMins && { k: "Prep notice", v: formatPrepNotice(product.prepTimeMins) },
-    product.madeIn && { k: "Made in", v: product.madeIn },
-    // What the label would say (Legal Metrology), shown only as the maker stated it.
-    product.genericName && { k: "Product", v: product.genericName },
-    product.netQuantity !== undefined && {
-      k: "Net quantity",
-      v: `${product.netQuantity}${product.netQuantityUnit ? ` ${product.netQuantityUnit}` : ""}`,
-    },
-    product.countryOfOrigin && { k: "Country of origin", v: product.countryOfOrigin },
-    seller && { k: "Sold by", v: seller },
-  ].filter((row): row is { k: string; v: string } => Boolean(row));
+  const specs = productSpecs(product, seller);
 
   return (
     <div className={styles.wrap}>

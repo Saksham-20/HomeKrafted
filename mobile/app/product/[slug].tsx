@@ -38,6 +38,7 @@ import { ImageSlot } from "@/components/ImageSlot";
 import { MakerPortrait } from "@/components/MakerPortrait";
 import { Notice } from "@/components/Notice";
 import { PurchasePanel } from "@/components/PurchasePanel";
+import { productSpecs } from "@shared/product/specs";
 import { Skeleton, SkeletonBlock } from "@/components/Skeleton";
 import { Text } from "@/components/Text";
 import { useCart } from "@/cart/CartContext";
@@ -95,6 +96,7 @@ export default function ProductScreen() {
   }
 
   const diet = dietOf(product);
+  const specs = productSpecs(product, vendor ? [vendor.name, vendor.location].filter(Boolean).join(", ") : undefined);
   const image = product.images[0];
 
   return (
@@ -177,6 +179,24 @@ export default function ProductScreen() {
           <Text variant="body">{product.description}</Text>
         </View>
       ) : null}
+
+      {/* The web's Details list, same rows (`@shared/product/specs`) — label
+          declarations and who sells it, as the E-Commerce Rules ask. */}
+      {specs.length > 0 ? (
+        <View style={styles.group}>
+          <Eyebrow>Details</Eyebrow>
+          {specs.map((row) => (
+            <View key={row.k} style={styles.specRow}>
+              <Text variant="small" color="muted" style={styles.specKey}>
+                {row.k}
+              </Text>
+              <Text variant="body" style={styles.specValue}>
+                {row.v}
+              </Text>
+            </View>
+          ))}
+        </View>
+      ) : null}
     </ScrollView>
   );
 }
@@ -196,4 +216,7 @@ const styles = StyleSheet.create({
   },
   makerWho: { gap: 2, flexShrink: 1 },
   group: { gap: space.s2 },
+  specRow: { flexDirection: "row", gap: space.s3 },
+  specKey: { width: 120 },
+  specValue: { flex: 1 },
 });

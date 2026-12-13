@@ -187,6 +187,10 @@ export function PurchasePanel({ product, onAdd }: PurchasePanelProps) {
         {discountPct > 0 ? <Badge tone="terracotta">{`${discountPct}% off`}</Badge> : null}
         {preOrder ? <Badge tone="pine">{preOrder}</Badge> : null}
       </View>
+      {/* Legal Metrology: the price shown is the whole price. */}
+      <Text variant="small" color="muted">
+        Inclusive of all taxes
+      </Text>
 
       {product.weightOptions.length > 1 ? (
         <View style={styles.group}>

@@ -38,6 +38,12 @@ headline and sentence, launch banner, both row titles, both promo banners.
 Each field shows the season's wording as its placeholder and a blank keeps
 it; links must be paths on this site.
 
+**App parity.** The app's product screen now says "Inclusive of all taxes"
+and shows the same Details list as the web — ingredients, shelf life,
+storage, net quantity, country of origin, "Sold by" — from one shared
+function (`client/lib/product/specs.ts`), so the two can't drift. Contrast
+sweep: 248 page visits, no contrast failures.
+
 ## 2026-12-13 (night) — Personalisation, ₹40 gift wrap, shop breaks, account deletion
 
 Owner's picks after the marketplace research. **Carries a production
