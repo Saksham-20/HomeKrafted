@@ -176,6 +176,7 @@ const ROUTES = [
   // 2026-09-19 — which listings lead the default browse, and in what order.
   ['/admin/catalog/featured', 'admin'],
   ['/admin/catalog/placements', 'admin'],
+  ['/admin/whats-new', 'admin'],
   // G1 — the gift taxonomy screens.
   ['/admin/catalog/categories', 'admin'],
   ['/admin/catalog/attributes', 'admin'],

@@ -1,5 +1,19 @@
 # Changelog
 
+## 2026-12-13 (what's new) — Admin "What's new", and "You looked at these" for shoppers
+
+- **Admin → What's new** (`/admin/whats-new`, `client/lib/admin-whats-new.ts`):
+  every feature since 2026-11-21 in plain words — date, who it is for,
+  whether HomeKrafters can see it, and live or waiting, from one
+  `LAST_RELEASED` date moved at deploy (`docs/DEPLOY.md`). Shown to every
+  admin (nav items may now omit `scope`). Add an entry with every feature
+  (CLAUDE.md, Docs upkeep).
+- **"You looked at these"** on the home page: the products a shopper opened,
+  newest first, kept in their own browser (`lib/recently-viewed.ts`,
+  `RememberViewed` on the product page, `RecentlyViewedRail`); shown at two
+  or more still buyable. `GET /products?ids=` (max 24) serves it. Web only;
+  the app does not have it yet.
+
 ## 2026-12-13 (paid placements) — Featured placement a HomeKrafter can pay for, admin-only
 
 - **Admin → Catalog → Paid placements.** An admin records a sale (listing,

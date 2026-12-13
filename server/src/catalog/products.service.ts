@@ -26,6 +26,9 @@ const DEFAULT_PAGE_SIZE = 20;
  * phase-one select to satisfy a type: the default option's price, falling
  * back to the first, and 0 for a listing with no options at all.
  */
+
+/** Most ids one `?ids=` request may name — a shelf, not a catalogue export. */
+export const MAX_IDS_FILTER = 24;
 @Injectable()
 export class ProductsService {
   constructor(
@@ -119,6 +122,9 @@ export class ProductsService {
     }
     if (query.featured !== undefined) {
       where.featured = query.featured;
+    }
+    if (query.ids) {
+      where.id = { in: splitCsv(query.ids).slice(0, MAX_IDS_FILTER) };
     }
     if (query.isHamper !== undefined) {
       where.isHamper = query.isHamper;

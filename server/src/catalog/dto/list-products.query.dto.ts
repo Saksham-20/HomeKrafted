@@ -112,6 +112,17 @@ export class ListProductsQueryDto {
   recipient?: string;
 
   /**
+   * Only these listings, as `?ids=a,b,c` (2026-12-13) — the shopper's
+   * "Recently viewed" shelf, whose ids live on their own device. Still the
+   * public browse: a listing that is no longer live simply is not returned.
+   * The first `MAX_IDS_FILTER` are used.
+   */
+  @IsOptional()
+  @IsString()
+  @MaxLength(2000)
+  ids?: string;
+
+  /**
    * `ready_to_ship` or `made_to_order` (`Product.fulfilment`).
    *
    * A listing that never answered matches **neither** — absence is not an

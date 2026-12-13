@@ -124,6 +124,11 @@ export const SEASON = {
     title: "Just added by our makers",
     more: { label: "See everything new", href: "/gifts" },
   },
+  /** Drawn only for a shopper who has opened at least two listings still on sale (`RecentlyViewedRail`). */
+  recentlyViewed: {
+    title: "You looked at these",
+    more: { label: "Keep browsing", href: "/gifts" },
+  },
 
   promos: [
     {

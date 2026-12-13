@@ -233,6 +233,7 @@ same commit:
 | Any endpoint added/changed/removed | `docs/API.md` |
 | Anything a tester can see or click | `docs/TESTING.md` |
 | Anything a HomeKrafter can see, once it is live | an entry in `client/lib/seller-whats-new.ts` (their walkthrough) |
+| Any feature at all | an entry in `client/lib/admin-whats-new.ts` (admin What's new: who it's for, hidden from HomeKrafters or not); move `LAST_RELEASED` at deploy |
 | Env vars, services, deploy steps, rate limits | `docs/DEPLOY.md` |
 | A gap you fixed that the audit listed | mark it ✅ in `docs/PRODUCTION-AUDIT.md` |
 | A milestone's worth of work | `CHANGELOG.md` (one entry per milestone) |

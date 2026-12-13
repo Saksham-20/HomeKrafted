@@ -28,6 +28,7 @@ import {
   Truck,
   Users,
   Wallet,
+  Sparkles,
 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { useAuth } from "@/lib/auth/AuthContext";
@@ -88,7 +89,8 @@ interface AdminNavItem {
    * disagrees with the server, the cost is a visible link that 403s with
    * a sentence — never access.
    */
-  scope: AdminScope;
+  /** Omitted: every admin sees it (What's new is about the panel itself, not a section). */
+  scope?: AdminScope;
   /** The waiting count shown beside the label, when this screen is a queue. */
   queue?: QueueKey;
 }
@@ -96,6 +98,8 @@ interface AdminNavItem {
 const NAV: AdminNavItem[] = [
   { label: "Dashboard", href: "/admin", icon: LayoutGrid, group: "Overview", scope: "analytics" },
   { label: "Analytics", href: "/admin/analytics", icon: BarChart3, group: "Overview", scope: "analytics" },
+  // 2026-12-13 — every feature added, and whether HomeKrafters can see it (`lib/admin-whats-new.ts`).
+  { label: "What's new", href: "/admin/whats-new", icon: Sparkles, group: "Overview" },
   { label: "Users", href: "/admin/users", icon: Users, group: "People", scope: "users" },
   { label: "HomeKrafters", href: "/admin/sellers", icon: Store, group: "People", scope: "sellers", queue: "applications" },
   { label: "Orders", href: "/admin/orders", icon: ShoppingBag, group: "Orders & money", scope: "orders" },
@@ -210,7 +214,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
    * a link that 403s with a sentence saying which section to ask for.
    */
   const scopes = user?.adminScopes;
-  const nav = scopes ? NAV.filter((item) => scopes.includes(item.scope)) : NAV;
+  const nav = scopes ? NAV.filter((item) => !item.scope || scopes.includes(item.scope)) : NAV;
   const canReadQueues = !scopes || scopes.includes("analytics");
 
   useEffect(() => {
@@ -290,7 +294,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
     .filter((item) => item.href !== "/admin" && pathname.startsWith(item.href))
     .sort((a, b) => b.href.length - a.href.length)[0];
   const blockedSection =
-    scopes && currentSection && !scopes.includes(currentSection.scope) ? currentSection : undefined;
+    scopes && currentSection?.scope && !scopes.includes(currentSection.scope) ? currentSection : undefined;
 
   const counts = queueCounts(snapshot);
 

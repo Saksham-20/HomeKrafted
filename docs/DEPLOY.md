@@ -74,6 +74,11 @@ believing anything is actually broken.
 
 ## Updating the site
 
+**Before pushing, move `LAST_RELEASED` in `client/lib/admin-whats-new.ts`
+to today's date** (2026-12-13): the admin panel's What's new marks every
+entry dated after it "Waiting for release". Add `client/lib/seller-whats-new.ts`
+entries for anything HomeKrafters will now see.
+
 Push to `main`, then on the box:
 
 ```bash

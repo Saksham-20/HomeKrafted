@@ -1,3 +1,4 @@
+import { RememberViewed } from "@/components/product/RememberViewed";
 import Link from "next/link";
 import clsx from "clsx";
 import { Star } from "lucide-react";
@@ -182,6 +183,7 @@ export default async function ProductPage({ params }: ProductPageProps) {
           </div>
 
           <ProductPurchasePanel product={product} crossSells={crossSells} />
+          <RememberViewed productId={product.id} />
         </div>
       </section>
 

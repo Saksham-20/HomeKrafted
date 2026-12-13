@@ -1483,6 +1483,19 @@ The **/sell** application also got shorter: Instagram, website, years
 making and daily capacity are folded behind one optional trigger. The
 FSSAI question still shows for anyone who says they make food.
 
+### Admin What's new, and "You looked at these" (2026-12-13)
+
+**Admin → What's new** (`/admin/whats-new`, under Overview; every admin
+sees it, whatever their sections) lists each feature newest first: date,
+who it is for, whether HomeKrafters can see it ("Hidden from HomeKrafters"
+is marked), and "On the live site" or "Waiting for release".
+
+**Home page, "You looked at these":** open two or three products, go back
+to the home page. They appear newest first, after Bestsellers. With only
+one product opened, nothing shows. A product that sells out or is hidden
+drops out. Kept in this browser only: a private window or another device
+starts empty.
+
 ### Paid featured placements (2026-12-13)
 
 **Admin → Catalog → Paid placements** (`/admin/catalog/placements`) records a
