@@ -61,7 +61,7 @@ export function LocationBar({ onPress }: { onPress: () => void }) {
       accessibilityLabel={
         ready
           ? source === "none"
-            ? "Showing every kitchen. Set your area."
+            ? "Showing every HomeKrafter. Set your area."
             : `${label}. Change your area.`
           : "Loading your area"
       }

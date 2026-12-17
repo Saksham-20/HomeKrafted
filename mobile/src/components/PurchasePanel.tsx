@@ -223,7 +223,9 @@ export function PurchasePanel({ product, onAdd }: PurchasePanelProps) {
         // kitchen's own switch and is a different sentence from "sold
         // out" — one of them comes back tomorrow.
         <Notice tone="info">
-          {"This kitchen isn't making this today. Follow them to hear when it's back."}
+          {product.kind === "craft"
+            ? "This maker isn't taking orders for this today. Follow them to hear when it's back."
+            : "This kitchen isn't making this today. Follow them to hear when it's back."}
         </Notice>
       ) : soldOut ? (
         <Notice tone="info">

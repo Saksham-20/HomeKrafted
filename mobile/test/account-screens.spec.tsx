@@ -111,7 +111,7 @@ describe("a failed read says so — never the empty state, never a hang", () => 
   test("following", async () => {
     set({ following: { isError: true } });
     const text = textOf(await mount(<FollowingScreen />));
-    expect(text).toMatch(/could not load the kitchens you follow/i);
+    expect(text).toMatch(/could not load the HomeKrafters you follow/i);
     expect(text).not.toMatch(/aren.t following anyone yet/i);
   });
 

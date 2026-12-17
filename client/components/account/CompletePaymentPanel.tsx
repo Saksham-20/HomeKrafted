@@ -81,7 +81,7 @@ export function CompletePaymentPanel({ order, onUpdated, onReturned }: CompleteP
         {pending && !reporting && !settling && (
           <p className={styles.copy}>
             Nothing has been charged and the maker hasn&rsquo;t started it yet. Your items are held on
-            this order — finish paying and it goes straight to their kitchen, or put them back in your
+            this order — finish paying and it goes straight to them, or put them back in your
             basket.
           </p>
         )}

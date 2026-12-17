@@ -131,7 +131,7 @@ export class SellerInviteService {
               input.email as string,
               'Your Homekrafted HomeKrafter account is ready',
               {
-                heading: 'Your kitchen is approved',
+                heading: 'Your shop is approved',
                 greeting: `Hi ${input.displayName},`,
                 paragraphs: [
                   'Your application to sell on Homekrafted has been approved, and your storefront is live.',

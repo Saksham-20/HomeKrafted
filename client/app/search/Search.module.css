@@ -77,9 +77,16 @@
   color: var(--hk-ink-3);
 }
 
+.emptyActions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--hk-s3);
+  margin-top: var(--hk-s5);
+}
+
 .emptyCta {
   display: inline-block;
-  margin-top: var(--hk-s5);
   background: var(--hk-pine);
   color: #ffffff;
   border-radius: var(--hk-r-control);

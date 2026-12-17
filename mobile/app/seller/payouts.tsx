@@ -104,7 +104,7 @@ export default function SellerPayoutsScreen() {
       <Notice tone="info">
         {`Platform fee: ${commissionPct}% ${
           commissionEnabled ? "take rate" : "(promotional 0% currently applied)"
-        }. HomeKrafted deducts only the agreed platform fee and GST, passing the rest straight to your kitchen.`}
+        }. HomeKrafted deducts only the agreed platform fee and GST, passing the rest straight to you.`}
       </Notice>
 
       {/* Historical Payout Ledger */}

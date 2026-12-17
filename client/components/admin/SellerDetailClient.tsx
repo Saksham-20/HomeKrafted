@@ -17,7 +17,7 @@ import { useAuth } from "@/lib/auth/AuthContext";
 import { apiErrorMessage, getAdminSellerDetail, setSellerStatus } from "@/lib/api";
 import { ApiError } from "@/lib/api/http";
 import { formatCurrency, formatDate } from "@/lib/format";
-import { SPECIALTY_LABELS, type AdminSellerDetail } from "@/lib/types";
+import { makesFood, SPECIALTY_LABELS, type AdminSellerDetail } from "@/lib/types";
 import styles from "./SellerDetailClient.module.css";
 
 export interface SellerDetailClientProps {
@@ -145,6 +145,8 @@ export function SellerDetailClient({ sellerId }: SellerDetailClientProps) {
   }
 
   const { seller, vendor, contact, signIn, activity, application } = detail;
+  const foodSeller = makesFood(seller.specialties);
+  const applicationSpecialties = application?.specialties?.map((specialty) => SPECIALTY_LABELS[specialty]).join(" · ");
   const suspended = seller.status === "suspended";
   // Same three-way split the list uses: `awaiting` (details issued,
   // unused) and `no_credentials` (none exist) are both "has not arrived",
@@ -256,7 +258,7 @@ export function SellerDetailClient({ sellerId }: SellerDetailClientProps) {
         <FormSection
           id="hk-activity"
           title="Activity"
-          description="Sales are this kitchen's line-item share, not the order total — an order can span several kitchens."
+          description="Sales reflect this HomeKrafter’s share of each order. An order can include items from several HomeKrafters."
         >
           <div className={styles.grid}>
             <Fact
@@ -268,15 +270,17 @@ export function SellerDetailClient({ sellerId }: SellerDetailClientProps) {
                   : undefined
               }
             />
-            <Fact label="Snacks" value={String(activity.snacks)} />
-            <Fact label="Meal plans" value={String(activity.mealPlans)} />
+            {(foodSeller || activity.snacks > 0) && <Fact label="Snacks" value={String(activity.snacks)} />}
+            {(foodSeller || activity.mealPlans > 0) && <Fact label="Meal plans" value={String(activity.mealPlans)} />}
             <Fact label="Orders" value={String(activity.orderCount)} />
             <Fact label="Units sold" value={String(activity.unitsSold)} />
             <Fact label="Their share of sales" value={formatCurrency(activity.revenue)} />
-            <Fact
-              label="Snack orders"
-              value={`${activity.snackOrderCount} · ${formatCurrency(activity.snackRevenue)}`}
-            />
+            {(foodSeller || activity.snackOrderCount > 0) && (
+              <Fact
+                label="Snack orders"
+                value={`${activity.snackOrderCount} · ${formatCurrency(activity.snackRevenue)}`}
+              />
+            )}
             <Fact
               label="Payouts waiting"
               value={
@@ -294,7 +298,7 @@ export function SellerDetailClient({ sellerId }: SellerDetailClientProps) {
           title="Verification"
           description="The badges a buyer sees. Only this screen can set them — a HomeKrafter never sets their own."
         >
-          <SellerVerificationPanel sellerId={seller.id} />
+          <SellerVerificationPanel sellerId={seller.id} specialties={seller.specialties} />
         </FormSection>
 
         <FormSection id="hk-application" title="What they applied with">
@@ -302,6 +306,7 @@ export function SellerDetailClient({ sellerId }: SellerDetailClientProps) {
             <>
               <div className={styles.grid}>
                 <Fact label="Business name" value={application.businessName} />
+                {applicationSpecialties && <Fact label="Specialties" value={applicationSpecialties} />}
                 <Fact label="Contact" value={application.contactName} />
                 <Fact label="City" value={application.city} />
                 {/* Pincode since M36; the older two survive for rows filed

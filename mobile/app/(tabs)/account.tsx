@@ -109,12 +109,12 @@ export default function AccountTab() {
         </View>
       </Card>
 
-      {/* HomeKrafter / Chef Mode Portal Entry */}
+      {/* HomeKrafter Portal Entry */}
       {role === "seller" ? (
         <Card
           style={[styles.section, styles.chefCard]}
           onPress={() => router.push("/seller" as never)}
-          label="Enter HomeKrafter Kitchen Portal"
+          label="Enter HomeKrafter Portal"
         >
           <View style={styles.chefHeader}>
             <View style={styles.chefBadge}>
@@ -128,7 +128,7 @@ export default function AccountTab() {
             {"Manage incoming orders, what's in stock, and your earnings."}
           </Text>
           <View style={styles.walletRow}>
-            <Text variant="small" color="pine">{"Open Kitchen Dashboard →"}</Text>
+            <Text variant="small" color="pine">{"Open Seller Dashboard →"}</Text>
             <ChevronRight size={18} color={colors.pine} strokeWidth={1.8} />
           </View>
         </Card>
@@ -138,7 +138,7 @@ export default function AccountTab() {
           <LinkList>
             <LinkRow
               first
-              label="Cook & sell on HomeKrafted"
+              label="Make &amp; sell on HomeKrafted"
               icon={<UtensilsCrossed size={18} color={colors.ink2} strokeWidth={1.7} />}
               onPress={() => router.push("/seller" as never)}
             />
@@ -178,7 +178,7 @@ export default function AccountTab() {
             onPress={() => router.push("/account/wishlist")}
           />
           <LinkRow
-            label="Kitchens you follow"
+            label="HomeKrafters you follow"
             icon={<UtensilsCrossed size={18} color={colors.ink2} strokeWidth={1.7} />}
             onPress={() => router.push("/account/following")}
           />

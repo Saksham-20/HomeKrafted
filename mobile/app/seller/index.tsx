@@ -47,7 +47,7 @@ export default function SellerDashboardScreen() {
   if (sellerQuery.isPending || dashboard.isPending) {
     return (
       <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
-        <PageHeader eyebrow="HomeKrafter" title="Today's Kitchen" lead="Loading today's numbers..." />
+        <PageHeader eyebrow="HomeKrafter" title="Today's Shop" lead="Loading today's numbers..." />
         <View style={styles.statsGrid}>
           <SkeletonBlock height={80} style={styles.statCardSkeleton} />
           <SkeletonBlock height={80} style={styles.statCardSkeleton} />
@@ -64,7 +64,7 @@ export default function SellerDashboardScreen() {
     return (
       <View style={styles.centred}>
         <EmptyState
-          title="Kitchen not found"
+          title="Shop not found"
           body="We couldn't load your HomeKrafter dashboard. Please check your internet connection and try again."
           action={{ label: "Retry", onPress: onRefresh }}
         />
@@ -85,8 +85,8 @@ export default function SellerDashboardScreen() {
     >
       <PageHeader
         eyebrow="HomeKrafter"
-        title={seller.displayName || user?.name || "Your Kitchen"}
-        lead="Here is how your home kitchen is running today."
+        title={seller.displayName || user?.name || "Your Shop"}
+        lead="Here is how your shop is running today."
       />
 
       {/* Urgent / Awaiting Confirmation Strip (Zomato/Swiggy alert) */}
@@ -130,7 +130,7 @@ export default function SellerDashboardScreen() {
             {formatCurrency(snap?.todayRevenue ?? 0)}
           </Text>
           <Text variant="small" color="muted">
-            Kitchen share
+            Your share
           </Text>
         </Card>
 

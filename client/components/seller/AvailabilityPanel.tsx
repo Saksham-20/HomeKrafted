@@ -40,7 +40,7 @@ interface Row {
  * fails. A cook standing in a kitchen shouldn't wait on a round-trip to see
  * whether the thing they just sold out of is off the site.
  */
-export function AvailabilityPanel() {
+export function AvailabilityPanel({ food }: { food: boolean }) {
   const { ready, seller } = useAuth();
   const [rows, setRows] = useState<Row[]>([]);
   const [loading, setLoading] = useState(true);
@@ -61,7 +61,8 @@ export function AvailabilityPanel() {
         const FAILED = "__failed__" as const;
         const [listings, menu] = await Promise.all([
           getSellerListings(seller.vendorId).catch(() => FAILED),
-          getSellerMenu(seller.id).catch(() => FAILED),
+          // A gift-only maker has no WhatsApp menu to show or fail on.
+          food ? getSellerMenu(seller.id).catch(() => FAILED) : Promise.resolve([]),
         ]);
         if (cancelled) return;
         const failures: string[] = [];
@@ -93,7 +94,7 @@ export function AvailabilityPanel() {
     return () => {
       cancelled = true;
     };
-  }, [ready, seller, reloadToken]);
+  }, [ready, seller, reloadToken, food]);
 
   async function toggle(row: Row) {
     if (!seller) return;
@@ -137,7 +138,7 @@ export function AvailabilityPanel() {
     <Card className={styles.card}>
       <div className={styles.head}>
         <div>
-          <h2 className={styles.title}>Today&rsquo;s menu</h2>
+          <h2 className={styles.title}>{food ? <>Today&rsquo;s menu</> : "Your products"}</h2>
           <p className={styles.sub}>
             {rows.length === 0
               ? failedSources.length > 0
@@ -179,8 +180,17 @@ export function AvailabilityPanel() {
       {rows.length === 0 ? (
         failedSources.length > 0 ? null : (
           <p className={styles.empty}>
-            Add your first dish or jar from <Link href="/seller/listings/new">Listings</Link>, or
-            put today&rsquo;s specials on your <Link href="/seller/menu/new">WhatsApp menu</Link>.
+            {food ? (
+              <>
+                Add your first dish or jar from <Link href="/seller/listings/new">Products</Link>, or
+                put today&rsquo;s specials on your <Link href="/seller/menu/new">WhatsApp menu</Link>.
+              </>
+            ) : (
+              <>
+                Add your first product from <Link href="/seller/listings/new">Products</Link> &mdash; a
+                photo and a price is enough to start.
+              </>
+            )}
           </p>
         )
       ) : (
@@ -191,7 +201,7 @@ export function AvailabilityPanel() {
               <li key={`${row.kind}-${row.id}`} className={styles.row}>
                 <span className={styles.name}>
                   {row.name}
-                  <span className={styles.kind}>{row.kind === "menu" ? "Menu" : "Storefront"}</span>
+                  {food && <span className={styles.kind}>{row.kind === "menu" ? "Menu" : "Storefront"}</span>}
                   {row.canonicalState !== "live" && row.canonicalState !== "paused" && (
                     <span
                       className={clsx(

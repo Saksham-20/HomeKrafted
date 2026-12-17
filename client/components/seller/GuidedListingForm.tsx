@@ -199,8 +199,8 @@ export function GuidedListingForm({
 
   /**
    * Which half's shelves are on screen — a view filter, not a stored
-   * answer. Defaults to whatever `kind` the listing already has (food on
-   * a fresh form); switching it never touches `values` by itself. Only
+   * answer. Starts from the listing’s current `kind`; switching it
+   * never touches `values` by itself. Only
    * `setCategory`, below, commits anything — so browsing the Gifts side
    * out of curiosity and then picking a food shelf after all costs
    * nothing.
@@ -1076,7 +1076,7 @@ export function GuidedListingForm({
               promise, not a guessed one.
             */}
             <fieldset className={styles.choiceSet}>
-              <legend className={styles.question}>Ready to ship, or made to order?</legend>
+              <legend className={styles.question}>When is it available?</legend>
               <div className={styles.choices}>
                 <button
                   type="button"
@@ -1084,7 +1084,7 @@ export function GuidedListingForm({
                   onClick={() => set("fulfilment", "ready_to_ship")}
                   aria-pressed={values.fulfilment === "ready_to_ship"}
                 >
-                  <span className={styles.choiceTitle}>Ready to ship</span>
+                  <span className={styles.choiceTitle}>{isCraft ? "Ready to ship" : "Available now"}</span>
                   <span className={styles.choiceHint}>You already have it, no special notice needed</span>
                 </button>
                 <button
@@ -1095,7 +1095,7 @@ export function GuidedListingForm({
                 >
                   <span className={styles.choiceTitle}>Made to order</span>
                   <span className={styles.choiceHint}>
-                    {isCraft ? "You make each one once it's bought" : "You need advance notice to cook it"}
+                    You need advance notice to make it
                   </span>
                 </button>
               </div>

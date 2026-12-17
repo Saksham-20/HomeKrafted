@@ -141,7 +141,7 @@ export default function HomeScreen() {
         : "Near you"
       : source === "area" && area
         ? `Delivering to ${area.label}`
-        : "Showing all kitchens";
+        : "Showing everything";
 
   return (
     <ScrollView
@@ -167,7 +167,7 @@ export default function HomeScreen() {
               <ChevronDown size={14} color={colors.ink} />
             </View>
             <Text variant="small" color="muted" numberOfLines={1}>
-              {source === "none" ? "Tap to set delivery address" : "Tricity Home Kitchens"}
+              {source === "none" ? "Tap to set delivery address" : "Tricity Makers & Kitchens"}
             </Text>
           </View>
         </Pressable>

@@ -345,7 +345,7 @@ function OrderDetail({
                   // nothing to give back — and "anything you paid goes back
                   // to your wallet" invites the question of what was paid.
                   "This order has not been paid for, so nothing was charged and there is nothing to refund."
-                : "The kitchen is told, and anything you paid goes back to your wallet."
+                : "The maker is told, and anything you paid goes back to your wallet."
               : "This does not move any money — it records what happened and a person reads it. We will be in touch."}
           </Text>
           <Field

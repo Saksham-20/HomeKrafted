@@ -84,6 +84,13 @@ critical: a tablist may only contain tabs), and forty-one places said
   page**, Payouts → **Earnings & payouts**. Routes and code names are
   unchanged (`/seller/listings`, `ListingsClient`), same reasoning as the
   HomeKrafter/seller split.
+- **Food vs gifts (2026-12-18, owner):** the HomeKrafter nav lists
+  Snacks menu and Meal plans only when `showsFoodTools(seller.specialties)`
+  (any food specialty, or none on record); the dashboard says "shop" and
+  "Your products" for a gift-only maker. **Hidden, never blocked** — the
+  routes still resolve for anyone with a plan or menu in flight. Admin
+  badges refresh after any `/admin` write (`onWriteSucceeded` in
+  `lib/api/http.ts`) and every minute while the tab is visible.
 
 ## Sub-admins (M47) — sections, not permissions
 

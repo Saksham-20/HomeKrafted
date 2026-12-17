@@ -135,7 +135,7 @@ export function LocationPrompt() {
           Where should we deliver?
         </h2>
         <p className={styles.copy}>
-          Discover home kitchens cooking near you. Tell us your area and we&rsquo;ll only show food that can actually reach you fresh.
+          Discover HomeKrafters and local makers near you. Tell us your area and we&rsquo;ll show what can deliver to your doorstep.
         </p>
 
         {error && <p className={styles.error}>{error}</p>}

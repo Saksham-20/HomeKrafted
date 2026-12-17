@@ -17,9 +17,15 @@ export interface DeliverNotificationInput {
   refId?: string;
   /** Used for SMS/WhatsApp only when the account itself has no phone — e.g. an email-only buyer's own delivery-address phone. */
   fallbackPhone?: string;
+  /**
+   * Only these channels (each still gated by the user's preference).
+   * For a message whose external copy another path already sent — the
+   * approval welcome went out as a second email beside the invite.
+   */
+  channels?: ChannelKey[];
 }
 
-type ChannelKey = 'sms' | 'whatsapp' | 'email' | 'inapp';
+export type ChannelKey = 'sms' | 'whatsapp' | 'email' | 'inapp';
 
 /**
  * Turns a notification "event" into actual per-channel deliveries, gated
@@ -76,6 +82,7 @@ export class NotificationsDeliveryService {
     const created = [];
     for (const channel of channels) {
       if (!channel.enabled) continue;
+      if (input.channels && !input.channels.includes(channel.key)) continue;
 
       const sent = await this.sendOnChannel(channel.key, user, input);
       if (!sent) continue;
@@ -172,6 +179,11 @@ export class NotificationsDeliveryService {
     const site = this.siteUrl();
     if (input.refType === 'order' && input.refId) {
       return { label: 'Track your order', url: `${site}/account/orders/${input.refId}` };
+    }
+    // A HomeKrafter's copy of an order (new / cancelled / status) — it used
+    // to say "Track your order" and open the *buyer's* order page.
+    if (input.refType === 'sellerOrder' && input.refId) {
+      return { label: 'Open the order', url: `${site}/seller/orders/${input.refId}` };
     }
     if (input.refType === 'mealSubscription' && input.refId) {
       return { label: 'View your meal plan', url: `${site}/account/subscriptions` };

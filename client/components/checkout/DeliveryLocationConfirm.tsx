@@ -59,7 +59,7 @@ export function DeliveryLocationConfirm({ hasSelectedAddress }: DeliveryLocation
           <span className={styles.text}>
             Which area are we delivering to?
             <span className={styles.muted}>
-              Kitchens only accept orders inside their delivery range.
+              Makers only accept local orders inside their delivery range.
             </span>
           </span>
           {/* Six digits, not a list of hand-written sectors — see

@@ -4,6 +4,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { UpdateNotificationPreferenceDto } from './dto/update-notification-preference.dto';
 import { mapNotification, mapNotificationPreference } from './notifications.mapper';
 import { defaultChannelsFor } from './notifications-delivery.service';
+import { collapseDeliveries, siblingIds } from './inbox-collapse';
 
 const ALL_CATEGORIES: NotificationCategory[] = [
   'order',
@@ -128,14 +129,15 @@ export class NotificationsService {
   }
 
   async listInbox(userId: string) {
-    // Latest 50 (M37) — the inbox only grows, and every order status
-    // change writes a row per channel. The client captions the cut.
+    // Latest 50 events (M37) — the inbox only grows. Every event writes a
+    // row per channel, so read enough rows to fill 50 after collapsing
+    // those copies into one entry each. The client captions the cut.
     const rows = await this.prisma.notification.findMany({
       where: { userId },
       orderBy: { createdAt: 'desc' },
-      take: 50,
+      take: 200,
     });
-    return rows.map(mapNotification);
+    return collapseDeliveries(rows).slice(0, 50).map(mapNotification);
   }
 
   /** Owner-scoped: 404s when the notification exists but belongs to someone else. */
@@ -143,7 +145,24 @@ export class NotificationsService {
     const existing = await this.prisma.notification.findUnique({ where: { id } });
     if (!existing || existing.userId !== userId) throw new NotFoundException('Notification not found');
 
-    const updated = await this.prisma.notification.update({ where: { id }, data: { read } });
-    return mapNotification(updated);
+    // The inbox shows one row per event (`collapseDeliveries`); marking it
+    // marks every channel's copy, or the email copy would resurface unread.
+    const window = 60_000;
+    const candidates = await this.prisma.notification.findMany({
+      where: {
+        userId,
+        category: existing.category,
+        title: existing.title,
+        createdAt: {
+          gte: new Date(existing.createdAt.getTime() - window),
+          lte: new Date(existing.createdAt.getTime() + window),
+        },
+      },
+    });
+    await this.prisma.notification.updateMany({
+      where: { id: { in: siblingIds(existing, candidates) } },
+      data: { read },
+    });
+    return mapNotification({ ...existing, read });
   }
 }

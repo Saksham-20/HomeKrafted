@@ -17,23 +17,23 @@ interface TrustItem {
 const ITEMS: TrustItem[] = [
   {
     icon: Award,
-    title: "100% Home Kitchens",
-    subtitle: "Verified local home chefs",
+    title: "Real Home Makers",
+    subtitle: "Verified kitchens & artisans",
   },
   {
     icon: Clock,
-    title: "Cooked to Order",
-    subtitle: "Fresh batches, zero storage",
+    title: "Made to Order",
+    subtitle: "Small batches, zero warehouse",
   },
   {
     icon: Leaf,
-    title: "Zero Preservatives",
-    subtitle: "Pure wholesome ingredients",
+    title: "Thoughtful Craft",
+    subtitle: "Wholesome & handmade materials",
   },
   {
     icon: Sparkles,
-    title: "Handmade with Care",
-    subtitle: "Authentic family recipes",
+    title: "Packed with Care",
+    subtitle: "From real homes across India",
   },
 ];
 
@@ -42,7 +42,7 @@ export function TrustBanner() {
     <View
       style={styles.card}
       accessibilityRole="summary"
-      accessibilityLabel="HomeKrafted quality guarantee: 100% home kitchens, cooked to order, zero preservatives, handmade with care."
+      accessibilityLabel="HomeKrafted quality guarantee: real home makers, made to order, thoughtful craft, packed with care."
     >
       <View style={styles.grid}>
         {ITEMS.map((item, index) => {

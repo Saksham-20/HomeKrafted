@@ -306,7 +306,7 @@ export function ListingForm({
           <Input
             value={values.name}
             onChange={(event) => set("name", event.target.value)}
-            placeholder="e.g. Mango Thokku Pickle"
+            placeholder={isCraft ? "e.g. Handmade brass earrings" : "e.g. Mango Thokku Pickle"}
           />
         </Field>
         <FieldGrid>
@@ -418,7 +418,7 @@ export function ListingForm({
           label="Description"
           error={errors?.description}
           id={listingFieldId("description")}
-          hint="What makes it worth buying — ingredients, process, story."
+          hint="Tell buyers what you make, how you make it and what makes it yours."
         >
           <TextArea
             rows={4}
@@ -863,18 +863,18 @@ export function ListingForm({
           jeweller and a cook would each actually reach for).
         */}
         <Fieldset
-          legend="Ready to ship, or made to order?"
+          legend="When is it available?"
           hint="Changes what buyers are promised, and whether a “Pre-order” badge shows on the card."
         >
           <ChoiceCards
-            label="Ready to ship, or made to order?"
+            label="When is it available?"
             value={values.fulfilment}
             onChange={(next) => set("fulfilment", next)}
             options={[
               {
                 value: "ready_to_ship",
-                title: "Ready to ship",
-                hint: "You already have it, or it's cooked when ordered with no special notice.",
+                title: isCraft ? "Ready to ship" : "Available now",
+                hint: "It’s in stock or can be prepared without advance notice.",
               },
               {
                 value: "made_to_order",

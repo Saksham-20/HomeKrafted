@@ -106,7 +106,7 @@ export async function Footer() {
 
         <div className={styles.col}>
           <h2 className={styles.colTitle}>Stay in the loop</h2>
-          <p className={styles.loopText}>Seasonal edits, new kitchens and gifting ideas — first on Instagram.</p>
+          <p className={styles.loopText}>Seasonal edits, new makers and gifting ideas — first on Instagram.</p>
           <a
             className={styles.loopLink}
             href={SOCIAL_LINKS[0].href}

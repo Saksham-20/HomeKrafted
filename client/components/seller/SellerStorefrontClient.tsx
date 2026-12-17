@@ -313,7 +313,7 @@ export function SellerStorefrontClient() {
               label="Shop name"
               hint={
                 <>
-                  On every listing and order. Another kitchen may have the same name. Your storefront
+                  On every listing and order. Another shop may have the same name. Your storefront
                   address stays <code>/storefront/{vendor.slug}</code>, so links you have already shared
                   keep working.
                 </>

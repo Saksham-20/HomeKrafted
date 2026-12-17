@@ -209,7 +209,7 @@ export default function CartScreen() {
           <EmptyState
             icon={<ShoppingBag size={30} color={colors.muted} strokeWidth={1.5} />}
             title="Nothing here yet"
-            body="Add something from a kitchen near you and it will show up here."
+            body="Add something from a HomeKrafter and it will show up here."
             action={{ label: "Browse food", onPress: () => router.push("/(tabs)/food") }}
             /* Both halves, because an empty cart says nothing about which
                of the two somebody came for. */

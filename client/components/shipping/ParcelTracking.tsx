@@ -24,13 +24,13 @@ const LABEL: Record<ConsignmentStatus, string | null> = {
   pending: null,
   failed: null,
   booked: "A rider has been booked",
-  "out-for-pickup": "The rider is on the way to the kitchen",
-  picked: "Collected from the kitchen",
+  "out-for-pickup": "The rider is on the way to the maker",
+  picked: "Collected from the maker",
   "in-transit": "On its way to you",
   "out-for-delivery": "Out for delivery",
   delivered: "Delivered",
   exception: "Delayed — we're on it",
-  returned: "On its way back to the kitchen",
+  returned: "On its way back to the maker",
   cancelled: "This delivery was called off",
 };
 

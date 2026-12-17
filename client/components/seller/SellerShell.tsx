@@ -23,6 +23,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { useAuth } from "@/lib/auth/AuthContext";
+import { showsFoodTools } from "@/lib/types";
 import { FOCUSABLE, trapTab } from "@/lib/focus-trap";
 import styles from "./SellerShell.module.css";
 
@@ -42,6 +43,8 @@ interface SellerNavItem {
   group: SellerNavGroup;
   /** The phone dock's label, where the full one will not fit under an icon. */
   short?: string;
+  /** A food-only module: hidden for a maker who sells no food (`showsFoodTools`). */
+  food?: true;
 }
 
 /**
@@ -54,8 +57,10 @@ type SellerNavGroup = "Overview" | "What you sell" | "Your shop" | "Money";
 const NAV_GROUPS: SellerNavGroup[] = ["Overview", "What you sell", "Your shop", "Money"];
 
 /**
- * The one HomeKrafter nav — every module, shown to every HomeKrafter
- * regardless of their `Seller.type`.
+ * The one HomeKrafter nav. Every module's route works for every
+ * HomeKrafter, but the `food` modules are only *listed* for one who sells
+ * food (2026-12-18, owner) — a gift-only maker was lost among a Snacks
+ * menu and Meal plans they would never use.
  *
  * This replaced the three per-type nav sets M10a/M10b shipped
  * (`MAKER_NAV`/`LAUNDRY_NAV`/`SNACK_NAV`, each hiding the other types'
@@ -77,13 +82,13 @@ const HOMEKRAFTER_NAV: SellerNavItem[] = [
   // The snack menu is ordered over WhatsApp, never checked out on the
   // site (`lib/channel.ts`), and beside "Products" the bare word "Menu"
   // read as a second name for the same screen.
-  { label: "Snacks menu", href: "/seller/menu", icon: UtensilsCrossed, group: "What you sell" },
+  { label: "Snacks menu", href: "/seller/menu", icon: UtensilsCrossed, group: "What you sell", food: true },
   // M20. Sits with the other catalogue screens rather than under Orders:
   // a plan is something a kitchen offers, and the meals it owes hang off
   // it. Every HomeKrafter gets it, like every other module here — a plan
   // is no longer tied to being a meal, so "do you cook?" is not a
   // question this nav needs to answer.
-  { label: "Meal plans", href: "/seller/meal-plans", icon: CalendarClock, group: "What you sell" },
+  { label: "Meal plans", href: "/seller/meal-plans", icon: CalendarClock, group: "What you sell", food: true },
   { label: "Orders", href: "/seller/orders", icon: ShoppingBag, group: "Overview" },
   // Pickups removed in M19 with the rest of laundry. The ROUTE still
   // resolves on purpose: `POST /laundry/bookings` is now gone (410), so no
@@ -241,7 +246,7 @@ export function SellerShell({ children }: { children: ReactNode }) {
           <span className={styles.eyebrow}>HomeKrafter portal</span>
           <h1 className={styles.gateTitle}>We couldn&rsquo;t load your kitchen</h1>
           <p className={styles.gateCopy}>
-            Your account is fine &mdash; we just couldn&rsquo;t reach your kitchen&rsquo;s record
+            Your account is fine &mdash; we just couldn&rsquo;t reach your shop&rsquo;s record
             just now. Try again in a moment.
           </p>
           <Button variant="primary" onClick={retrySellerRecord}>
@@ -288,8 +293,12 @@ export function SellerShell({ children }: { children: ReactNode }) {
 
   // The grouped list, drawn twice: the desktop sidebar (every page) and the
   // phone's "More" sheet (the pages the dock lacks). Only one is displayed.
-  const navGroups = (items: SellerNavItem[], onNavigate?: () => void) =>
-    NAV_GROUPS.filter((group) => items.some((item) => item.group === group)).map((group) => (
+  // Food modules wait for the record: listing them and then pulling them
+  // away would flash a Snacks menu at every gift maker on sign-in.
+  const foodTools = seller ? showsFoodTools(seller.specialties) : false;
+  const navGroups = (allItems: SellerNavItem[], onNavigate?: () => void) => {
+    const items = allItems.filter((item) => !item.food || foodTools);
+    return NAV_GROUPS.filter((group) => items.some((item) => item.group === group)).map((group) => (
       <div key={group} className={styles.navGroup}>
         {/* A heading for the rows under it. `aria-hidden` — the group is
             announced through the nav's own structure. */}
@@ -319,6 +328,7 @@ export function SellerShell({ children }: { children: ReactNode }) {
         })}
       </div>
     ));
+  };
 
   return (
     <div className={styles.shell}>

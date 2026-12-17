@@ -180,7 +180,7 @@ export function OrderDetailClient({ id }: OrderDetailClientProps) {
           <div className={styles.actionsText}>
             <span className={styles.cardTitle}>How was it?</span>
             <p className={styles.actionsBody}>
-              Your review is what the next buyer reads before trusting a home kitchen.
+              Your review is what the next buyer reads before trusting a HomeKrafter.
             </p>
           </div>
           <div className={styles.actionsButtons}>

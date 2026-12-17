@@ -278,7 +278,7 @@ export class VendorProfileService {
         label: 'Identity verified',
         earned: profile?.identityVerified ?? false,
         detail: profile?.identityVerified
-          ? 'Homekrafted has checked who runs this kitchen'
+          ? 'Homekrafted has checked who runs this shop'
           : 'Not checked yet',
         weight: 15,
       },
@@ -286,7 +286,7 @@ export class VendorProfileService {
         key: 'address',
         label: 'Address verified',
         earned: profile?.addressVerified ?? false,
-        detail: profile?.addressVerified ? 'Kitchen address confirmed' : 'Not confirmed yet',
+        detail: profile?.addressVerified ? 'Pickup address confirmed' : 'Not confirmed yet',
         weight: 10,
       },
       {
@@ -356,7 +356,7 @@ export class VendorProfileService {
     if (stats.monthsActive < 1 && stats.ordersDelivered < 10) {
       earned.push({
         key: 'new',
-        label: 'New kitchen',
+        label: 'New shop',
         detail: 'Just opened on Homekrafted',
       });
     }
@@ -391,7 +391,7 @@ export class VendorProfileService {
       earned.push({
         key: 'loved',
         label: 'Local favourite',
-        detail: `${stats.followerCount} people follow this kitchen`,
+        detail: `${stats.followerCount} people follow this shop`,
       });
     }
     if (stats.monthsActive >= 12) {
@@ -399,7 +399,7 @@ export class VendorProfileService {
       earned.push({
         key: 'tenure',
         label: `${years} year${years === 1 ? '' : 's'} on Homekrafted`,
-        detail: 'Still cooking',
+        detail: 'Making on Homekrafted',
       });
     }
 
@@ -441,13 +441,13 @@ export class VendorProfileService {
         // which buyers can find the kitchen at all — so "confirm where
         // you actually are" is named as a gap until a person (the
         // kitchen's own GPS fix, or an admin) has vouched for the pin.
-        label: 'Pin your kitchen’s exact spot',
+        label: 'Pin your exact location',
         done: pinConfirmed,
         weight: 10,
       },
       { key: 'tagline', label: 'A one-line tagline', done: Boolean(profile?.tagline), weight: 10 },
       { key: 'story', label: 'Your story', done: Boolean(profile?.story), weight: 20 },
-      { key: 'photos', label: 'Kitchen photos', done: photoCount > 0, weight: 15 },
+      { key: 'photos', label: 'Photos of where you make things', done: photoCount > 0, weight: 15 },
       {
         key: 'knownFor',
         label: 'What you are known for',
@@ -468,7 +468,7 @@ export class VendorProfileService {
       },
       {
         key: 'hygiene',
-        label: 'How you handle hygiene and packaging',
+        label: makesFood ? 'How you handle hygiene and packaging' : 'How you pack orders',
         done: Boolean(profile?.hygieneNote) || Boolean(profile?.packagingNote),
         weight: 10,
       },

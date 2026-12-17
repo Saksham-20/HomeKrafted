@@ -361,7 +361,7 @@ export class OrderNotificationsService {
             body:
               `${count} item${count === 1 ? '' : 's'}: ${lines.join(', ')}. ` +
               `Confirm and start packing: ${portal}`,
-            refType: 'order',
+            refType: 'sellerOrder',
             refId: order.id,
           }),
         ),
@@ -393,7 +393,7 @@ export class OrderNotificationsService {
             category: 'order',
             title: `Order ${order.orderNumber} was cancelled`,
             body: 'Stop work on this one if you had started. Nothing is owed for it.',
-            refType: 'order',
+            refType: 'sellerOrder',
             refId: order.id,
           }),
         ),
@@ -429,7 +429,7 @@ export class OrderNotificationsService {
             category: 'order',
             title: message.title,
             body: `${message.body} ${this.siteUrl()}/seller/orders`,
-            refType: 'order',
+            refType: 'sellerOrder',
             refId: order.id,
           }),
         ),

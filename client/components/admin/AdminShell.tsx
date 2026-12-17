@@ -34,7 +34,8 @@ import { Button } from "@/components/ui/Button";
 import { useAuth } from "@/lib/auth/AuthContext";
 import { getAdminDashboard, type AdminDashboardSnapshot } from "@/lib/api";
 import type { AdminScope } from "@/lib/types";
-import { shouldRefetchQueues } from "@/lib/portal/queue-poll";
+import { QUEUE_STALE_MS, shouldRefetchQueues } from "@/lib/portal/queue-poll";
+import { onWriteSucceeded } from "@/lib/api/http";
 import { useScrollActiveIntoView } from "@/lib/useScrollActiveIntoView";
 import styles from "./AdminShell.module.css";
 
@@ -172,8 +173,8 @@ function queueCounts(snapshot: AdminDashboardSnapshot | undefined): Record<Queue
  * their waiting count in the nav, read from the same
  * `GET /admin/dashboard` the front page uses — so "is anything waiting
  * on me" is answered from any screen, not only the dashboard. Fetched
- * once on mount and again when the window regains focus after a minute;
- * never on every navigation. A sub-admin without `analytics` cannot read
+ * once on mount, after every admin write (so working a queue updates its
+ * badge at once), and every minute while the tab is visible. A sub-admin without `analytics` cannot read
  * it and simply gets no badges — the counts are a courtesy, the queues
  * themselves say what is in them.
  *
@@ -238,9 +239,22 @@ export function AdminShell({ children }: { children: ReactNode }) {
       if (shouldRefetchQueues({ now: Date.now(), lastPollAt: lastPollAt.current, visible })) load();
     };
     window.addEventListener("focus", onFocus);
+    // Badges used to move only on a focus a minute later, so an approval
+    // left "HomeKrafters 6" on screen. Now: any admin write refreshes them
+    // (debounced, so a bulk action is one fetch), and an open tab polls.
+    let writeTimer: ReturnType<typeof setTimeout> | undefined;
+    const stopWrites = onWriteSucceeded((path) => {
+      if (!path.startsWith("/admin")) return;
+      clearTimeout(writeTimer);
+      writeTimer = setTimeout(load, 400);
+    });
+    const poll = setInterval(onFocus, QUEUE_STALE_MS / 2); // fires the fetch once the last is a minute old
     return () => {
       cancelled = true;
       window.removeEventListener("focus", onFocus);
+      stopWrites();
+      clearTimeout(writeTimer);
+      clearInterval(poll);
     };
   }, [ready, isSignedIn, role, canReadQueues]);
 

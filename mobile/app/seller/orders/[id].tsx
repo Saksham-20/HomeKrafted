@@ -27,10 +27,10 @@ import { colors, space } from "@/theme";
 
 const FULFILLMENT_STAGES: { status: OrderStatus; label: string }[] = [
   { status: "placed", label: "Order Placed" },
-  { status: "confirmed", label: "Kitchen Confirmed & Cooking" },
+  { status: "confirmed", label: "Confirmed & Preparing" },
   { status: "packed", label: "Packed & Ready" },
   { status: "shipped", label: "Dispatched / Handed Over" },
-  { status: "delivered", label: "Delivered to Customer" },
+  { status: "delivered", label: "Delivered to Buyer" },
 ];
 
 export default function SellerOrderDetailScreen() {

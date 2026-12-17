@@ -84,12 +84,14 @@ export function CartPageClient() {
             <ShoppingBag size={40} strokeWidth={1.4} />
             <p className={styles.emptyTitle}>Your cart is empty</p>
             <p className={styles.emptyCopy}>
-              Browse the shop to get started — small-batch pickles, bakes and
-              ready-made gift hampers.
+              Browse handcrafted gifts, homemade food and ready-made gift hampers to get started.
             </p>
             <div className={styles.emptyActions}>
-              <Button variant="primary" onClick={() => router.push("/shop")}>
-                Continue shopping
+              <Button variant="primary" onClick={() => router.push("/gifts")}>
+                Browse gifts
+              </Button>
+              <Button variant="secondary" onClick={() => router.push("/shop")}>
+                Browse food
               </Button>
               <Button variant="secondary" onClick={() => router.push("/hamper")}>
                 Gift hampers

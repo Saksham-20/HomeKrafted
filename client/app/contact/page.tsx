@@ -50,12 +50,12 @@ export default function ContactPage() {
       <Detail label="Phone" value={LEGAL_ENTITY.supportPhone} />
       <Detail label="Hours" value={LEGAL_ENTITY.supportHours} />
 
-      <h2>Cooking, and want to sell here?</h2>
+      <h2>Making something at home, and want to sell here?</h2>
       <p>
         Apply at <Link href="/sell">Sell on Homekrafted</Link>. We read every
         application and reply either way. You do not need a company, a
-        commercial kitchen, or a website &mdash; you need to cook something
-        well and be able to make it repeatedly.
+        commercial space, or a website &mdash; you need to make something
+        well and be able to craft or cook it repeatedly.
       </p>
 
       <h2>Grievance officer</h2>

@@ -5,13 +5,13 @@ import type { ModeratableKind } from '../catalog/moderation';
 
 /**
  * Where the HomeKrafter goes to act on the decision. Named per kind
- * because "edit it in your Listings tab" is wrong advice for a snack —
- * they would go to Listings, not find it, and conclude the message was
+ * because "edit it in your Products tab" is wrong advice for a snack —
+ * they would go to Products, not find it, and conclude the message was
  * about something else.
  */
 const TAB_FOR_KIND: Record<ModeratableKind, string> = {
-  product: 'Listings',
-  snack: 'Menu',
+  product: 'Products',
+  snack: 'Snacks menu',
   mealPlan: 'Meal plans',
 };
 
@@ -56,7 +56,7 @@ export class ModerationNotificationsService {
   /**
    * `kind` defaults to `product` so the pre-M28 call site reads unchanged.
    * It is not optional in spirit — a snack decision that arrives telling
-   * somebody to check their Listings tab sends them to the wrong screen.
+   * somebody to check their Products tab sends them to the wrong screen.
    */
   async productDecided(input: {
     userId: string;
@@ -107,7 +107,7 @@ export class ModerationNotificationsService {
       case 'active':
         return {
           title: `"${name}" is live`,
-          body: `Your ${noun} has been approved and is now on Homekrafted. Buyers can find it in the shop, on your storefront and in search.`,
+          body: `Your ${noun} has been approved and is now live on Homekrafted.`,
         };
       case 'rejected':
         return {

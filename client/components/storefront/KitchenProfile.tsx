@@ -98,7 +98,7 @@ export function KitchenProfile({
     profile.workingDays.length > 0 && {
       key: "days",
       Icon: Utensils,
-      label: "Cooks on",
+      label: "Open on",
       value:
         formatDays(profile.workingDays) +
         (profile.opensAt && profile.closesAt ? `, ${profile.opensAt}–${profile.closesAt}` : ""),
@@ -213,15 +213,15 @@ export function KitchenProfile({
 
       {profile.photos.length > 0 && (
         <section className={styles.section}>
-          <h2 className={styles.title}>Inside the kitchen</h2>
+          <h2 className={styles.title}>Behind the scenes</h2>
           <ul className={styles.photos}>
             {profile.photos.map((photo) => (
               <li key={photo.id} className={styles.photo}>
                 <ImageSlot
                   ratio="4/3"
                   src={photo.url}
-                  label={photo.caption ?? `${vendorName} kitchen photo`}
-                  alt={photo.caption ?? `Inside ${vendorName}'s kitchen`}
+                  label={photo.caption ?? `${vendorName} workspace photo`}
+                  alt={photo.caption ?? `Inside ${vendorName}'s workspace`}
                   sizes="(max-width: 640px) 100vw, 300px"
                   compact
                 />

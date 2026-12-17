@@ -18,9 +18,9 @@ export function AppInstallPanel({ className }: AppInstallPanelProps) {
       </div>
 
       <div className={styles.copy}>
-        <h3 className={styles.title}>Order homemade food on the go</h3>
+        <h3 className={styles.title}>Shop homemade food &amp; gifts on the go</h3>
         <p className={styles.subtitle}>
-          Fully responsive mobile web experience with fast checkout, live order tracking, and chef stories.
+          Fully responsive mobile web experience with fast checkout, live order tracking, and maker stories.
         </p>
         <div className={styles.actionsWrap}>
           <Link href="/shop" className={styles.mobileActionBtn}>

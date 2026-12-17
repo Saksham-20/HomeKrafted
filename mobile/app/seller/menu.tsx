@@ -8,6 +8,7 @@ import { useMemo, useState } from "react";
 import { RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 
 import { formatCurrency } from "@shared/format";
+import { makesFood } from "@shared/types";
 
 import { useAuth } from "@/auth/AuthContext";
 import { Card } from "@/components/Card";
@@ -68,7 +69,7 @@ export default function SellerMenuScreen() {
   if (sellerQuery.isPending || availQuery.isPending) {
     return (
       <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
-        <PageHeader eyebrow="HomeKrafter" title="Menu Availability" lead="Loading inventory..." />
+        <PageHeader eyebrow="HomeKrafter" title="Stock &amp; Availability" lead="Loading inventory..." />
         <SkeletonBlock height={44} />
         <SkeletonBlock height={80} />
         <SkeletonBlock height={80} />
@@ -80,14 +81,15 @@ export default function SellerMenuScreen() {
     return (
       <View style={styles.centred}>
         <EmptyState
-          title="Couldn't load menu items"
-          body="There was an error loading your menu and inventory."
+          title="Couldn't load listings"
+          body="There was an error loading your listings and inventory."
           action={{ label: "Retry", onPress: onRefresh }}
         />
       </View>
     );
   }
 
+  const sellsFood = makesFood(seller.specialties);
   const liveCount = rawItems.filter((i) => i.available).length;
   const soldOutCount = rawItems.filter((i) => !i.available).length;
 
@@ -98,8 +100,8 @@ export default function SellerMenuScreen() {
       refreshControl={<RefreshControl refreshing={availQuery.isRefetching} onRefresh={onRefresh} tintColor={colors.pine} />}
     >
       <PageHeader
-        eyebrow="What am I making today?"
-        title="Menu &amp; Availability"
+        eyebrow="What's available today?"
+        title="Stock &amp; Availability"
         lead="Turn off items you have sold out of today. Switch back on anytime."
       />
 
@@ -121,11 +123,13 @@ export default function SellerMenuScreen() {
           {`All (${rawItems.length})`}
         </Chip>
         <Chip selected={filter === "listing"} onPress={() => setFilter("listing")}>
-          {"Storefront Dishes"}
+          {"Storefront Listings"}
         </Chip>
-        <Chip selected={filter === "menu"} onPress={() => setFilter("menu")}>
-          {"Snacks & WhatsApp"}
-        </Chip>
+        {sellsFood ? (
+          <Chip selected={filter === "menu"} onPress={() => setFilter("menu")}>
+            {"Snacks & WhatsApp"}
+          </Chip>
+        ) : null}
         <Chip selected={filter === "soldout"} onPress={() => setFilter("soldout")}>
           {`Sold Out (${soldOutCount})`}
         </Chip>
@@ -137,7 +141,7 @@ export default function SellerMenuScreen() {
           <SlidersHorizontal size={32} color={colors.muted} strokeWidth={1.5} />
           <Text variant="cardTitle">No items in this filter</Text>
           <Text variant="small" color="muted">
-            All your menu items are currently listed and configured.
+            All your items are currently listed and configured.
           </Text>
         </Card>
       ) : (
@@ -147,7 +151,7 @@ export default function SellerMenuScreen() {
               <View style={styles.itemMeta}>
                 <View style={styles.badgeRow}>
                   <Text variant="small" color={item.kind === "listing" ? "pine" : "terracotta"}>
-                    {item.kind === "listing" ? "Storefront Dish" : "Snacks Menu"}
+                    {item.kind === "listing" ? "Storefront Listing" : "Snacks Menu"}
                   </Text>
                   <Text variant="small" color="muted">
                     {formatCurrency(item.price)}

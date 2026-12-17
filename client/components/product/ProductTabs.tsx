@@ -106,7 +106,11 @@ export function ProductTabs({ product, reviews: initialReviews, seller }: Produc
 
           <ReviewList
             reviews={reviews}
-            emptyLabel="No reviews yet — be the first verified buyer to review this dish and help your neighborhood home chef!"
+            emptyLabel={
+              product.kind === "craft"
+                ? "No reviews yet — be the first verified buyer to review this piece and help your local maker!"
+                : "No reviews yet — be the first verified buyer to review this dish and help your neighborhood home chef!"
+            }
           />
         </div>
       )}

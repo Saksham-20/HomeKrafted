@@ -55,9 +55,9 @@ const PRIORITY_CARDS = 5;
 export const dynamic = "force-dynamic";
 
 export const metadata = pageMetadata({
-  title: "Gift hampers from home kitchens",
+  title: "Gift hampers from HomeKrafters",
   description:
-    "Ready-made gift hampers put together by home kitchens across Chandigarh, Mohali, Panchkula and Zirakpur — festive boxes, sweet and savoury mixes, and curated gifting sets.",
+    "Ready-made gift hampers put together by HomeKrafters across Chandigarh, Mohali, Panchkula and Zirakpur — festive boxes, sweet and savoury mixes, and curated gifting sets.",
   path: "/hamper",
 });
 
@@ -82,7 +82,7 @@ export default async function HamperPage() {
           </span>
           <h1 className={styles.title}>Gift hampers</h1>
           <p className={styles.description}>
-            Put together by the kitchens that make what&rsquo;s inside them.
+            Put together by the makers who craft what&rsquo;s inside them.
             Every hamper below is assembled, wrapped and priced by one
             HomeKrafter, so what arrives is what they&rsquo;d send their own
             family.
@@ -104,7 +104,7 @@ export default async function HamperPage() {
             <p className={styles.emptyLead}>No hampers listed right now.</p>
             <p className={styles.emptyBody}>
               Hampers come and go with the season. In the meantime, the full
-              catalogue is open — or tell a kitchen what you have in mind and
+              catalogue is open — or tell a maker what you have in mind and
               they&rsquo;ll usually put something together.
             </p>
             <a href="/shop" className={styles.emptyLink}>

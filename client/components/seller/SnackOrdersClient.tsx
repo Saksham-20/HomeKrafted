@@ -152,7 +152,7 @@ export function SnackOrdersClient() {
       ) : (
         <div className={styles.list}>
           {filtered.map((order) => (
-            <SnackOrderRow key={order.id} order={order} href={`/seller/orders/${order.id}`} />
+            <SnackOrderRow key={order.id} order={order} href={`/seller/orders/${order.id}?kind=snack`} />
           ))}
         </div>
       )}

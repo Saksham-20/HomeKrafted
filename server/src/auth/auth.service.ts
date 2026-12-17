@@ -1347,7 +1347,7 @@ export class AuthService {
         heading: 'Welcome to Homekrafted',
         greeting: `Hi ${user.name.split(' ')[0]},`,
         paragraphs: [
-          'Your account is ready. Homekrafted is home-cooked food and handmade gifts from real home kitchens around Chandigarh, Mohali, Panchkula and Zirakpur — everything here is made by a person, to order.',
+          'Your account is ready. Homekrafted is homemade food and handmade gifts from independent makers around Chandigarh, Mohali, Panchkula and Zirakpur — everything here is made by a person, to order.',
           'Tell us your area when you browse and we will only show you kitchens that deliver to you. Nothing is hidden if you would rather not say.',
         ],
         facts: [

@@ -275,7 +275,7 @@ export function SettingsClient() {
           id="settings-delivery"
           layout="annotated"
           title="Delivery"
-          description="Where buyers are told we deliver, and the radius a new kitchen starts with. Neither affects who can apply or be approved — HomeKrafters can join from anywhere in India, because supply has to exist somewhere before it is worth opening delivery there."
+          description="Set the delivery area shown to buyers and the starting radius for new HomeKrafters. HomeKrafters can apply from anywhere in India."
         >
           <div className={styles.controls}>
             <div className={styles.numberRow}>
@@ -319,7 +319,7 @@ export function SettingsClient() {
             <Field
               label="Default delivery radius"
               className={styles.number}
-              hint="Given to a newly approved HomeKrafter whose application didn't state one. Existing kitchens keep whatever they already have — a starting value, not a cap."
+              hint="Starting radius for newly approved HomeKrafters who left it blank on their application."
             >
               <Input
                 inputMode="numeric"

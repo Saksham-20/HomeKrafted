@@ -38,7 +38,7 @@ export interface FieldProblem {
  */
 export function checkBusinessName(value: string): string | null {
   const trimmed = value.trim();
-  if (trimmed.length < 2) return 'Tell us what your kitchen or studio is called — at least 2 characters.';
+  if (trimmed.length < 2) return 'Enter your shop name using at least 2 characters.';
   if (trimmed.length > 80) return 'That is longer than 80 characters. Use the name buyers will see.';
   if (LOOKS_LIKE_EMAIL.test(trimmed)) {
     return 'That looks like an email address. This is the name buyers will see on your storefront — your email goes in the box below.';
@@ -103,7 +103,7 @@ export function normalizeInstagram(value: string): { url: string } | { error: st
   const asUrl = raw.match(/^(?:https?:\/\/)?(?:www\.)?instagram\.com\/([^/?#\s]+)/i);
   const handle = asUrl ? asUrl[1] : raw;
   if (!/^[A-Za-z0-9._]{1,30}$/.test(handle)) {
-    return { error: 'Enter your Instagram handle, e.g. @your.kitchen.' };
+    return { error: 'Enter your Instagram handle, e.g. @your.shop.' };
   }
   return { url: `https://instagram.com/${handle}` };
 }

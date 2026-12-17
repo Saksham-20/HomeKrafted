@@ -7,6 +7,8 @@
 import { useState } from "react";
 import { RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 
+import { makesFood } from "@shared/types";
+
 import { useAuth } from "@/auth/AuthContext";
 import { AvatarPicker } from "@/components/AvatarPicker";
 import { Button } from "@/components/Button";
@@ -57,7 +59,7 @@ export default function SellerProfileScreen() {
     setErrorMessage(null);
 
     if (!name.trim()) {
-      setErrorMessage("Kitchen name cannot be empty.");
+      setErrorMessage("Shop name cannot be empty.");
       return;
     }
 
@@ -71,16 +73,16 @@ export default function SellerProfileScreen() {
           avatarSrc: avatarSrc || undefined,
         },
       });
-      setStatusMessage("Kitchen profile updated successfully!");
+      setStatusMessage("Shop profile updated successfully!");
     } catch {
-      setErrorMessage("Could not update kitchen profile. Please try again.");
+      setErrorMessage("Could not update shop profile. Please try again.");
     }
   };
 
   if (sellerQuery.isPending || vendorQuery.isPending) {
     return (
       <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
-        <PageHeader eyebrow="Storefront" title="Kitchen Profile" lead="Loading settings..." />
+        <PageHeader eyebrow="Storefront" title="Shop Profile" lead="Loading settings..." />
         <SkeletonBlock height={120} />
         <SkeletonBlock height={200} />
       </ScrollView>
@@ -92,12 +94,14 @@ export default function SellerProfileScreen() {
       <View style={styles.centred}>
         <EmptyState
           title="Profile unavailable"
-          body="There was an error loading your kitchen storefront settings."
+          body="There was an error loading your shop storefront settings."
           action={{ label: "Retry", onPress: () => void vendorQuery.refetch() }}
         />
       </View>
     );
   }
+
+  const sellsFood = makesFood(seller.specialties);
 
   return (
     <ScrollView
@@ -107,18 +111,18 @@ export default function SellerProfileScreen() {
     >
       <PageHeader
         eyebrow="HomeKrafter Storefront"
-        title="Kitchen Profile &amp; Bio"
-        lead="Your culinary story and chef persona as seen by hungry customers."
+        title="Shop Profile &amp; Bio"
+        lead="Your maker story and storefront persona as seen by buyers."
       />
 
       {statusMessage ? <Notice tone="info">{statusMessage}</Notice> : null}
       {errorMessage ? <Notice tone="danger">{errorMessage}</Notice> : null}
 
-      {/* Chef Avatar Picker */}
+      {/* Avatar Picker */}
       <Card style={styles.section}>
-        <Eyebrow color="pine">Chef Portrait</Eyebrow>
+        <Eyebrow color="pine">Maker Portrait</Eyebrow>
         <Text variant="small" color="muted">
-          Choose a hand-drawn chef character or upload your own portrait photo.
+          Choose a hand-drawn character or upload your own portrait photo.
         </Text>
         <AvatarPicker
           value={avatarSrc}
@@ -127,15 +131,15 @@ export default function SellerProfileScreen() {
         />
       </Card>
 
-      {/* Kitchen Identity & Story */}
+      {/* Shop Identity & Story */}
       <Card style={styles.section}>
-        <Eyebrow color="pine">Kitchen Identity</Eyebrow>
+        <Eyebrow color="pine">Shop Identity</Eyebrow>
         <Field
-          label="Kitchen / Business Name"
+          label="Shop / Business Name"
           value={name}
           onChangeText={setName}
-          example="e.g. Dadi's Rasoi"
-          help="The public name of your kitchen shown on cards and storefronts."
+          example={sellsFood ? "e.g. Dadi's Rasoi" : "e.g. Wax & Wick Studio"}
+          help="The public name of your shop shown on cards and storefronts."
         />
 
         <Field
@@ -143,34 +147,40 @@ export default function SellerProfileScreen() {
           value={location}
           onChangeText={setLocation}
           example="e.g. Sector 35, Chandigarh"
-          help="Your general neighborhood (customers see this rounded to 1 km)."
+          help="Your general neighborhood (buyers see this rounded to 1 km)."
         />
 
         <Field
-          label="Chef's Story &amp; Cooking Philosophy"
+          label="Maker Story &amp; Bio"
           value={bio}
           onChangeText={setBio}
-          example="e.g. Cooking authentic small-batch Punjabi food using family heritage recipes..."
+          example={
+            sellsFood
+              ? "e.g. Cooking authentic small-batch Punjabi food using family heritage recipes..."
+              : "e.g. Hand-poured soy candles and small-batch ceramic gifts made at home..."
+          }
           multiline
           numberOfLines={4}
-          help="Share your culinary background, specialty spices, and hygiene approach."
+          help="Share how you make your products, your materials or ingredients, and your care approach."
         />
       </Card>
 
-      {/* Credentials & Hygiene */}
-      <Card style={styles.section}>
-        <View style={styles.fssaiHeader}>
-          <ShieldCheck size={18} color={colors.pine} strokeWidth={2} />
-          <Eyebrow color="pine">Hygiene &amp; License</Eyebrow>
-        </View>
-        <Field
-          label="FSSAI Registration Number"
-          value={fssaiNumber}
-          onChangeText={setFssaiNumber}
-          example="e.g. 20824003000123"
-          help="14-digit FSSAI food registration number. Displays a verified badge on your menu."
-        />
-      </Card>
+      {/* Credentials & Hygiene (food makers only) */}
+      {sellsFood ? (
+        <Card style={styles.section}>
+          <View style={styles.fssaiHeader}>
+            <ShieldCheck size={18} color={colors.pine} strokeWidth={2} />
+            <Eyebrow color="pine">Hygiene &amp; License</Eyebrow>
+          </View>
+          <Field
+            label="FSSAI Registration Number"
+            value={fssaiNumber}
+            onChangeText={setFssaiNumber}
+            example="e.g. 20824003000123"
+            help="14-digit FSSAI food registration number. Displays a verified badge on your storefront."
+          />
+        </Card>
+      ) : null}
 
       {/* Save Button */}
       <Button
@@ -178,7 +188,7 @@ export default function SellerProfileScreen() {
         onPress={() => void handleSave()}
         disabled={updateMutation.isPending}
       >
-        {updateMutation.isPending ? "Saving changes..." : "Save Kitchen Profile"}
+        {updateMutation.isPending ? "Saving changes..." : "Save Shop Profile"}
       </Button>
     </ScrollView>
   );

@@ -335,10 +335,9 @@ export function SellersClient() {
             <p>
               Pincode {placementWarning.pincode} ({placementWarning.label}) covers a wide area — its
               post offices are up to {Math.round(placementWarning.spreadKm)} km apart, so we may have
-              placed this kitchen that far from where it really is. That decides which buyers can see
-              them at all. They can fix it themselves — their profile asks them to pin the kitchen
-              from where they stand, and it is listed as a gap until they do. If they do not sign
-              in, open their record and set the exact spot.
+              placed this shop that far from its actual location. The location determines which
+              buyers see the shop. The HomeKrafter can pin their exact location from their profile.
+              If they do not sign in, open their record to set the pin.
             </p>
           </Notice>
         )}

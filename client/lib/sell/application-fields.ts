@@ -81,7 +81,7 @@ export function instagramError(value: string): string | null {
   if (!raw) return null;
   const asUrl = raw.match(/^(?:https?:\/\/)?(?:www\.)?instagram\.com\/([^/?#\s]+)/i);
   const handle = asUrl ? asUrl[1] : raw;
-  return /^[A-Za-z0-9._]{1,30}$/.test(handle) ? null : "Enter your handle, e.g. @your.kitchen.";
+  return /^[A-Za-z0-9._]{1,30}$/.test(handle) ? null : "Enter your handle, e.g. @your.shop.";
 }
 
 export function websiteError(value: string): string | null {

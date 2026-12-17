@@ -36,7 +36,7 @@ export default function HamperScreen() {
   return (
     <ProductGridScreen
       title="Gift hampers"
-      lead="Put together by one kitchen, packed as one box."
+      lead="Put together by one HomeKrafter, packed as one box."
       noun={{ one: "hamper", many: "hampers" }}
       surface="hamper"
       products={products.data ?? []}
@@ -46,7 +46,7 @@ export default function HamperScreen() {
       loading={!ready || products.isPending || vendors.isPending || categories.isPending}
       error={products.error ?? vendors.error ?? categories.error ?? occasions.error}
       onRetry={() => void products.refetch()}
-      emptyBody="No kitchen near you has a hamper listed yet. Change your area, or browse gifts one at a time."
+      emptyBody="No HomeKrafter near you has a hamper listed yet. Change your area, or browse gifts one at a time."
     />
   );
 }

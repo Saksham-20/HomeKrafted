@@ -134,7 +134,7 @@ export default function GuideScreen() {
       ListEmptyComponent={
         <EmptyState
           title="Nothing in this guide reaches you"
-          body="Every pick here is from a kitchen that does not deliver to your area yet. Widening it may find some."
+          body="Every pick here is from a HomeKrafter that does not deliver to your area yet. Widening it may find some."
           action={{ label: "Browse gifts", onPress: () => router.push("/(tabs)/gifts") }}
         />
       }

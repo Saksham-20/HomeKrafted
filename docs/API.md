@@ -958,8 +958,8 @@ seam every event-producing module (currently `AdminWalletService.adjust`/
 |---|---|---|
 | `GET /notifications/preferences` | any authed role | `NotificationPreference[]`, one per `NotificationCategory` (6) — lazily backfills any missing category row. **M18**: the backfill uses `defaultChannelsFor(category)`, not the schema's column defaults. Transactional categories (order, laundry, snacks, wallet, account) default to **WhatsApp + email + in-app**; `promo` stays in-app only, because opting somebody into marketing on WhatsApp is how a sender gets blocked — and a block is per-sender, so one promo costs every future order update to that person. SMS stays off everywhere but OTP. |
 | `PATCH /notifications/preferences/:category` | any authed role | Partial patch: `{ sms?, whatsapp?, email?, inapp? }`. Upserts. |
-| `GET /notifications` | any authed role | Inbox, newest first, **latest 50** (M37 — capped, not paged; the client captions the cut). One row per channel actually delivered for a given event (M9) — e.g. a wallet event with both `sms` and `email` enabled produces two rows. |
-| `PATCH /notifications/:id/read` | any authed role | Body: `{ read?: boolean }` (defaults `true`). Owner-scoped — `404` if it exists but isn't mine. |
+| `GET /notifications` | any authed role | Inbox, newest first, **latest 50** (M37 — capped, not paged; the client captions the cut). **One entry per event** (2026-12-18): the database still keeps a row per channel delivered (M9), but the inbox collapses an event's copies (`collapseDeliveries`) and shows the in-app one, unread if any copy is — an order emailed, WhatsApped and sent in-app used to be three unread entries. |
+| `PATCH /notifications/:id/read` | any authed role | Body: `{ read?: boolean }` (defaults `true`). Owner-scoped — `404` if it exists but isn't mine. Marks every channel's copy of that event. |
 
 ### Support (`server/src/support/`)
 
@@ -1087,9 +1087,9 @@ Reads the user's `NotificationPreference` for that category (lazily
 creating a default row if none exists, same convention as
 `NotificationsService.getPreferences`) and, **for each enabled channel**,
 calls that channel's provider then persists one `Notification` row per
-channel actually delivered — so `GET /notifications` reflects exactly
-what went out (two rows for a category with both `sms` and `email` on,
-zero for `whatsapp` if that one's off). `inapp` never calls an external
+channel actually delivered (two rows for a category with both `sms` and
+`email` on, zero for `whatsapp` if that one's off) — `GET /notifications`
+shows those copies as one entry per event. `inapp` never calls an external
 provider; being "delivered" *is* the persisted row. A channel with no
 contact info on file (no `phone` for sms/whatsapp, no `email` for email)
 is skipped; a provider throwing is caught and logged per-channel — never

@@ -210,7 +210,7 @@ export function renderEmail(content: EmailContent): RenderedEmail {
     footnote +
     `</td></tr>` +
     `<tr><td style="padding:16px 28px 22px;background:${CANVAS};font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:${MUTED};">` +
-    `Homekrafted — home-cooked food and handmade gifts from real home kitchens across Chandigarh, Mohali, Panchkula and Zirakpur.` +
+    `Homekrafted — homemade food and handmade gifts from independent makers across Chandigarh, Mohali, Panchkula and Zirakpur.` +
     `</td></tr>` +
     `</table></td></tr></table></body></html>`;
 

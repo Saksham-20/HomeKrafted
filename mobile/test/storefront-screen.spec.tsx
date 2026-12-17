@@ -136,13 +136,13 @@ test("a failed listings read is its own notice, and the profile still renders", 
   mockState.productsError = new Error("timeout");
   const out = textOf(render());
   expect(out).toContain("Dadi's Kitchen");
-  expect(out).toContain("could not load this kitchen's listings");
+  expect(out).toContain("could not load this shop's listings");
   // Never the empty state over a failed read.
   expect(out).not.toContain("Nothing listed yet");
 });
 
-test("no reviews is New kitchen, never 0.0 out of five", () => {
-  expect(textOf(render())).toContain("New kitchen");
+test("no reviews is New HomeKrafter, never 0.0 out of five", () => {
+  expect(textOf(render())).toContain("New HomeKrafter");
   expect(textOf(render())).not.toContain("0.0");
 });
 
@@ -190,7 +190,7 @@ test("a kitchen's reply to a review is shown to the buyer reading it", () => {
     } as unknown as Review,
   ];
   const out = textOf(render());
-  expect(out).toContain("Reply from the kitchen");
+  expect(out).toContain("Reply from the maker");
   expect(out).toContain("that means a lot");
 });
 

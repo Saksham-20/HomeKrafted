@@ -530,7 +530,7 @@ export function SellerProfileClient() {
     try {
       const updated = await updateSellerProfile(input);
       if (!updated) {
-        setError("That did not save. Check the FSSAI number is 14 digits and any links start with https://.");
+        setError("Couldn’t save your profile. Check your details and try again.");
         return;
       }
       setProfile(updated);
@@ -547,7 +547,7 @@ export function SellerProfileClient() {
       setError(
         apiErrorMessage(
           err,
-          "That did not save. Check the FSSAI number is 14 digits and any links start with https://.",
+          "Couldn’t save your profile. Check your details and try again.",
         ),
       );
     } finally {
@@ -763,13 +763,13 @@ export function SellerProfileClient() {
           id="story"
           title="Your story"
           status={statusFor("story")}
-          description="Who is cooking, and why somebody should trust it. This is the first thing a buyer reads on your storefront."
+          description="Introduce yourself and what you make. This is the first thing buyers read on your storefront."
         >
           <Field label="Tagline" hint="One line about what you make and why.">
             <Input
               value={form.tagline}
               maxLength={120}
-              placeholder="Andhra pickles the way my grandmother made them"
+              placeholder={sellsFood ? "Andhra pickles the way my grandmother made them" : "Hand-poured candles made in small batches"}
               onChange={(event) => set("tagline", event.target.value)}
             />
           </Field>
@@ -789,7 +789,7 @@ export function SellerProfileClient() {
             <Field label="Known for" hint="Comma separated.">
               <Input
                 value={form.knownFor}
-                placeholder="Mango thokku, Punjabi thali"
+                placeholder={sellsFood ? "Mango thokku, Punjabi thali" : "Soy candles, ceramic candle holders"}
                 onChange={(event) => set("knownFor", event.target.value)}
               />
             </Field>
@@ -822,7 +822,7 @@ export function SellerProfileClient() {
           id="hours"
           title="How you work"
           status={statusFor("hours")}
-          description="Your days, hours and lead time decide which delivery slots a buyer is offered. Nothing here is a commitment to cook more than you can."
+          description="Your working days, hours and lead time determine the delivery slots buyers see."
         >
           <Fieldset legend={sellsFood ? "Days you cook" : "Days you work"}>
             <div className={styles.days}>
@@ -961,14 +961,16 @@ export function SellerProfileClient() {
           id="policies"
           title={sellsFood ? "Hygiene, packaging and policies" : "Packaging and policies"}
           status={statusFor("policies")}
-          description={`Answer the questions a careful buyer would ask before ordering from a home ${sellsFood ? "kitchen" : "maker"}. Two or three sentences each is plenty.`}
+          description="Tell buyers how you handle orders. Two or three sentences per answer is plenty."
         >
-          <Field
-            label="How you handle hygiene"
-            hint="The most asked question about home food. Answer it in your own words."
-          >
-            <TextArea rows={2} autoGrow value={form.hygieneNote} onChange={(event) => set("hygieneNote", event.target.value)} />
-          </Field>
+          {sellsFood && (
+            <Field
+              label="How you handle hygiene"
+              hint="Tell buyers how you prepare and handle food safely."
+            >
+              <TextArea rows={2} autoGrow value={form.hygieneNote} onChange={(event) => set("hygieneNote", event.target.value)} />
+            </Field>
+          )}
           <Field label="How you pack an order">
             <TextArea rows={2} autoGrow value={form.packagingNote} onChange={(event) => set("packagingNote", event.target.value)} />
           </Field>

@@ -12,7 +12,7 @@ import { ModuleUnavailable, isForbidden } from "./ModuleUnavailable";
 import { useAuth } from "@/lib/auth/AuthContext";
 import { apiErrorMessage, deleteSellerMenuItem, getSellerMenu } from "@/lib/api";
 import { kitchenLoading, MAKER_LOADING } from "@/lib/kitchen-copy";
-import type { Snack } from "@/lib/types";
+import { showsFoodTools, type Snack } from "@/lib/types";
 import styles from "./SellerMenuClient.module.css";
 import { Notice } from "@/components/portal/Notice";
 
@@ -127,6 +127,7 @@ export function SellerMenuClient() {
   }
 
   const deleteTarget = confirmDeleteId ? snacks.find((item) => item.id === confirmDeleteId) : undefined;
+  const foodSeller = showsFoodTools(seller?.specialties ?? []);
 
   return (
     <div>
@@ -163,8 +164,12 @@ export function SellerMenuClient() {
       {snacks.length === 0 ? (
         <EmptyState
           title="No snacks on the menu yet."
-          body="Snacks are ordered over WhatsApp — a buyer picks from this menu and the order lands in your chat. Add the first one; it takes a name, a price and a photo."
-          action={{ href: "/seller/menu/new", label: "Add your first snack" }}
+          body={
+            foodSeller
+              ? "Buyers order snacks from this menu over WhatsApp. Add a snack with a name, a price and a photo."
+              : "This menu is for homemade snacks ordered over WhatsApp. List handmade gifts under Products."
+          }
+          action={{ href: "/seller/menu/new", label: "Add a snack" }}
         />
       ) : (
         <div className={styles.list}>

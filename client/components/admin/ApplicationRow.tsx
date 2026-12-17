@@ -7,7 +7,7 @@ import { Select } from "@/components/portal/Field";
 import { StatusPill } from "./StatusPill";
 import { formatDate } from "@/lib/format";
 import { areaById, areasByCity } from "@/lib/geo";
-import type { SellerApplication } from "@/lib/types";
+import { SPECIALTY_LABELS, type SellerApplication } from "@/lib/types";
 import styles from "./ApplicationRow.module.css";
 
 const CATEGORY_LABEL: Record<SellerApplication["category"], string> = {
@@ -83,7 +83,8 @@ export function ApplicationRow({
       <div className={styles.body}>
         <span className={styles.title}>{application.businessName}</span>
         <span className={styles.meta}>
-          {CATEGORY_LABEL[application.category]} · {application.city}
+          {application.specialties?.map((specialty) => SPECIALTY_LABELS[specialty]).join(" · ") ||
+            CATEGORY_LABEL[application.category]} · {application.city}
           {/* Where they actually are (M36) — an admin ringing somebody in
               Faridabad should know that before they pick up, and the city
               alone no longer says it now that applications are national. */}

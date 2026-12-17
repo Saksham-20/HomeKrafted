@@ -101,7 +101,7 @@ export function SellerApplicationClient({
   inviteCode,
 }: SellerApplicationClientProps) {
   const [form, setForm] = useState(EMPTY_FORM);
-  const [specialties, setSpecialties] = useState<SellerSpecialty[]>(initialSpecialties ?? ["homemade_food"]);
+  const [specialties, setSpecialties] = useState<SellerSpecialty[]>(initialSpecialties ?? []);
   const [radiusOpen, setRadiusOpen] = useState(false);
   const [extrasOpen, setExtrasOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -338,6 +338,7 @@ export function SellerApplicationClient({
             onClick={() => {
               setApplication(null);
               setForm(EMPTY_FORM);
+              setSpecialties(initialSpecialties ?? []);
             }}
           >
             Submit another application
@@ -367,10 +368,8 @@ export function SellerApplicationClient({
           */}
           {alreadySelling && (
             <p className={styles.alreadySelling}>
-              You already sell on Homekrafted. To add gifting or another category, don&rsquo;t
-              apply again — open{" "}
-              <Link href="/seller/profile">what you make, in your profile</Link>. It is the same
-              account, and it takes effect straight away.
+              You already sell on Homekrafted. You can add or change what you make in{" "}
+              <Link href="/seller/profile">your HomeKrafter profile</Link>.
             </p>
           )}
 
@@ -587,7 +586,7 @@ export function SellerApplicationClient({
               >
                 {form.deliveryRadiusKm
                   ? `Delivering up to ${form.deliveryRadiusKm} km · Change`
-                  : "Set a delivery distance (optional)"}
+                  : "Set a local delivery distance (optional)"}
               </button>
               <div id="delivery-radius-panel" hidden={!radiusOpen}>
                 <select
@@ -603,7 +602,7 @@ export function SellerApplicationClient({
                   ))}
                 </select>
                 <span className={styles.fieldHelp}>
-                  Leave this alone and we&rsquo;ll set a sensible distance for your area. You can
+                  Leave this blank to use the default distance for local deliveries. You can
                   change it later from your storefront settings.
                 </span>
               </div>
@@ -622,8 +621,7 @@ export function SellerApplicationClient({
             <div className={clsx(styles.field, styles.fieldWide)}>
               <span className={styles.fieldLabel}>What do you make?</span>
               <span className={styles.fieldHelp}>
-                Pick everything that applies — it&rsquo;s how buyers find you. You can sell
-                anything homemade here, and you can change this later.
+                Pick at least one specialty to help buyers find you. You can change your choices later.
               </span>
               {APPLY_SPECIALTY_GROUPS.map((group) => (
                 <div key={group.label} className={styles.specialtyGroup}>
@@ -686,7 +684,7 @@ export function SellerApplicationClient({
           <div className={styles.formGrid}>
             <TextField
               label="Instagram"
-              placeholder="@your.kitchen"
+              placeholder="@your.shop"
               help="The fastest way for us to see what you make."
               value={form.instagramUrl}
               onChange={(v) => set("instagramUrl", v)}

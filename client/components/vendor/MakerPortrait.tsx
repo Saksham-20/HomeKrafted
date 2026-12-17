@@ -77,7 +77,7 @@ export function MakerPortrait({ vendor, size = 68, alt }: MakerPortraitProps) {
           ratio="1/1"
           shape="circle"
           label={vendor.avatarPlaceholder}
-          alt={alt ?? `${vendor.name}, a home kitchen in ${vendor.location}`}
+          alt={alt ?? `${vendor.name}, a HomeKrafter in ${vendor.location}`}
           src={src}
           sizes={`${size}px`}
           compact

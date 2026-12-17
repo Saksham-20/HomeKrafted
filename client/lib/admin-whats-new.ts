@@ -51,6 +51,15 @@ export const SELLER_VISIBILITY_LABEL: Record<SellerVisibility, string> = {
 
 export const ADMIN_WHATS_NEW: AdminWhatsNewEntry[] = [
   {
+    id: "2026-12-18-food-or-gifts",
+    date: "2026-12-18",
+    title: "Gift makers no longer see a kitchen",
+    summary:
+      "A HomeKrafter who makes only handmade things no longer sees Snacks menu, Meal plans, a kitchen status or a “Today’s menu” — their dashboard says shop and products. Approval now sends one email, not two; the welcome waits in their portal inbox. Applications show what each person makes, FSSAI checks appear only for food makers, and the sidebar counts update as soon as you work a queue.",
+    audience: ["homekrafters", "admins"],
+    sellers: "visible",
+  },
+  {
     id: "2026-12-13-bring-a-maker",
     date: "2026-12-13",
     title: "Bring a maker: HomeKrafters invite their friends",

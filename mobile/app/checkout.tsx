@@ -790,7 +790,7 @@ export default function CheckoutScreen() {
           {cartError ? <Notice tone="danger">{cartError}</Notice> : null}
           {addressList.length === 0 ? (
             <Text variant="small" color="muted">
-              {"Add an address below — a kitchen needs somewhere to send this."}
+              {"Add an address below — the maker needs somewhere to send this."}
             </Text>
           ) : null}
 
@@ -1070,14 +1070,14 @@ function Confirmation({ order, confirmed }: { order: Order; confirmed: boolean }
         <Text variant="h1">{confirmed ? "That is on its way" : "Order placed"}</Text>
         <Text variant="body" color="muted">
           {confirmed
-            ? "The kitchen has it. You will hear from us as it moves."
+            ? "The maker has it. You will hear from us as it moves."
             : "We are still confirming your payment with the bank. Your order is saved either way — it will show as paid in your orders shortly."}
         </Text>
         <SummaryLine label="Total" value={formatCurrency(order.total)} strong />
         <Button variant="primary" onPress={() => router.replace("/(tabs)/orders")}>
           Track this order
         </Button>
-        <Button variant="secondary" onPress={() => router.replace("/(tabs)/food")}>
+        <Button variant="secondary" onPress={() => router.replace("/(tabs)")}>
           Keep browsing
         </Button>
       </View>

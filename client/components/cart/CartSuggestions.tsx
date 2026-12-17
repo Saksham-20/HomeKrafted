@@ -183,7 +183,7 @@ export function CartSuggestions() {
         <div className={styles.titleRow}>
           <Sparkles className={styles.sparkleIcon} size={15} aria-hidden="true" />
           <h2 className={styles.title}>
-            {kitchenName ? `More from ${kitchenName}` : "More from this kitchen"}
+            {kitchenName ? `More from ${kitchenName}` : "More from this HomeKrafter"}
           </h2>
         </div>
         {availableTabs.length > 1 && (

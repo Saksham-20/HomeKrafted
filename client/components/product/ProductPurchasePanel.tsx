@@ -81,11 +81,12 @@ export function ProductPurchasePanel({ product, crossSells = [] }: ProductPurcha
   );
 
   const isMealPlan =
-    product.categoryId === "meals" ||
-    product.slug.includes("meal") ||
-    product.slug.includes("tiffin") ||
-    product.name.toLowerCase().includes("meal") ||
-    product.name.toLowerCase().includes("tiffin");
+    product.kind !== "craft" &&
+    (product.categoryId === "meals" ||
+      product.slug.includes("meal") ||
+      product.slug.includes("tiffin") ||
+      product.name.toLowerCase().includes("meal") ||
+      product.name.toLowerCase().includes("tiffin"));
   /**
    * The size the CARD would add, not the listing's stated default.
    *

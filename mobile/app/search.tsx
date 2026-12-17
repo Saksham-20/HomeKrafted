@@ -78,7 +78,7 @@ export default function SearchScreen() {
         label="Search"
         value={query}
         onChangeText={setQuery}
-        example="mango pickle, Dadi's Kitchen"
+        example="mango pickle, soy candle, Dadi's Kitchen"
         autoCorrect={false}
         autoFocus
         returnKeyType="search"
@@ -91,7 +91,7 @@ export default function SearchScreen() {
 
       {results.data && results.data.vendors.length > 0 ? (
         <View style={styles.group}>
-          <Eyebrow>Kitchens</Eyebrow>
+          <Eyebrow>HomeKrafters</Eyebrow>
           {results.data.vendors.map((vendor) => (
             <Card key={vendor.id} style={styles.vendorRow}>
               {/* MakerPortrait, never `avatarSrc` — pre-M28 rows share one
@@ -108,7 +108,7 @@ export default function SearchScreen() {
                 <Text variant="small" color="muted">
                   {vendor.reviewCount > 0
                     ? `★ ${vendor.rating.toFixed(1)} (${vendor.reviewCount}) · ${vendor.location}`
-                    : `New kitchen · ${vendor.location}`}
+                    : `New HomeKrafter · ${vendor.location}`}
                 </Text>
               </View>
             </Card>
@@ -143,7 +143,7 @@ export default function SearchScreen() {
             <View style={styles.suggest}>
               <Eyebrow>Try a shelf</Eyebrow>
               <Text variant="small" color="muted">
-                {"A dish, a kitchen, or the thing you ordered last time."}
+                {"A gift, a dish, a maker, or the thing you ordered last time."}
               </Text>
               {/*
                 The live category table, so a shelf an admin adds turns up
@@ -173,8 +173,9 @@ export default function SearchScreen() {
           ) : results.data && results.data.total === 0 ? (
             <EmptyState
               title={`Nothing matched "${query.trim()}"`}
-              body="Try fewer words, or browse the catalogue — there may be a kitchen near you making something close."
+              body="Try fewer words, or browse the catalogue — there may be a HomeKrafter near you making something close."
               action={{ label: "Browse food", onPress: () => router.push("/(tabs)/food") }}
+              secondaryAction={{ label: "Browse gifts", onPress: () => router.push("/(tabs)/gifts") }}
             />
           ) : null
         }

@@ -186,7 +186,7 @@ export interface Notification {
   body: string;
   read: boolean;
   createdAt: ISODateString;
-  refType?: "order" | "laundryBooking" | "walletTransaction" | "support";
+  refType?: "order" | "sellerOrder" | "laundryBooking" | "walletTransaction" | "support";
   refId?: ID;
 }
 
@@ -559,12 +559,23 @@ export function categoryForSpecialties(
  * licence is not a cosmetic wrong: it reads as a requirement they cannot
  * meet, on the screen that decides whether they finish setting up.
  *
- * This is the **only** legitimate thing to branch on a specialty for.
- * It decides what a form *asks*, never what a HomeKrafter may *access* —
- * one supply role, every portal module, for everyone (`CLAUDE.md`, M12).
+ * It decides what a form *asks* and (2026-12-18, owner) what the portal
+ * *shows* — never what a HomeKrafter may *access*: every module's route
+ * still resolves, so a maker with a meal plan in flight can finish it.
  */
 export function makesFood(specialties: SellerSpecialty[]): boolean {
   return specialties.some((s) => SPECIALTY_GROUPS[0].values.includes(s));
+}
+
+/**
+ * Should the HomeKrafter portal show its food tools (Snacks menu, Meal
+ * plans, "kitchen" wording)? A gift-only maker was shown a kitchen status,
+ * a "Today's menu" and two food modules, and was confused by all of it
+ * (2026-12-18). No specialties on record means we do not know, so the
+ * food tools stay — hiding a cook's menu is the worse mistake.
+ */
+export function showsFoodTools(specialties: SellerSpecialty[]): boolean {
+  return specialties.length === 0 || makesFood(specialties);
 }
 
 export interface SellerApplication {

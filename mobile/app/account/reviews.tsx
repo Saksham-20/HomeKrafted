@@ -123,7 +123,7 @@ export default function ReviewsScreen() {
         <PageHeader
           eyebrow="Account"
           title="Your reviews"
-          lead={"What you thought, and what a kitchen is still waiting to hear."}
+          lead={"What you thought, and what a HomeKrafter is still waiting to hear."}
         />
       </View>
 
@@ -235,7 +235,7 @@ export default function ReviewsScreen() {
               {review.sellerReply ? (
                 <View style={styles.reply}>
                   <Text variant="small" color="ink2">
-                    The kitchen replied
+                    Reply from the maker
                   </Text>
                   <Text variant="body">{review.sellerReply.body}</Text>
                 </View>

@@ -44,8 +44,8 @@ export default function FollowingScreen() {
     return (
       <View style={styles.centred}>
         <EmptyState
-          title="Sign in to follow kitchens"
-          body="Following a kitchen puts its new listings in front of you and keeps it one tap away."
+          title="Sign in to follow HomeKrafters"
+          body="Following a HomeKrafter puts their new listings in front of you and keeps them one tap away."
           action={{ label: "Sign in", onPress: () => router.push("/login") }}
         />
       </View>
@@ -55,7 +55,7 @@ export default function FollowingScreen() {
   if (following.isPending) {
     return (
       <View style={styles.screen}>
-        <Skeleton surface="following" own="the kitchens you follow">
+        <Skeleton surface="following" own="the HomeKrafters you follow">
           <SkeletonBlock height={84} />
           <SkeletonBlock height={84} style={styles.gap} />
         </Skeleton>
@@ -67,7 +67,7 @@ export default function FollowingScreen() {
     return (
       <View style={styles.screen}>
         <Notice tone="danger" onRetry={() => void following.refetch()}>
-          {"We could not load the kitchens you follow. That is on us, not your connection — you are still following every one of them."}
+          {"We could not load the HomeKrafters you follow. That is on us, not your connection — you are still following every one of them."}
         </Notice>
       </View>
     );
@@ -105,7 +105,7 @@ export default function FollowingScreen() {
             title="Following"
           />
           <Text variant="body" color="muted">
-            {rows.length === 1 ? "1 kitchen" : `${rows.length} kitchens`}
+            {rows.length === 1 ? "1 HomeKrafter" : `${rows.length} HomeKrafters`}
           </Text>
           {error ? <Notice tone="danger">{error}</Notice> : null}
         </View>
@@ -114,10 +114,10 @@ export default function FollowingScreen() {
         <Card style={styles.empty}>
           <Text variant="h3">You aren&rsquo;t following anyone yet</Text>
           <Text variant="body" color="muted">
-            {"Follow a kitchen from its shop page and its new listings turn up here."}
+            {"Follow a HomeKrafter from their shop page and their new listings turn up here."}
           </Text>
-          <Button variant="secondary" onPress={() => router.push("/(tabs)/food")}>
-            Browse kitchens
+          <Button variant="secondary" onPress={() => router.push("/(tabs)")}>
+            Browse HomeKrafted
           </Button>
         </Card>
       }
@@ -143,7 +143,7 @@ export default function FollowingScreen() {
             <Text variant="small" color="muted">
               {item.reviewCount > 0
                 ? `${item.rating.toFixed(1)} · ${item.reviewCount} ${item.reviewCount === 1 ? "review" : "reviews"}`
-                : "New kitchen"}
+                : "New HomeKrafter"}
             </Text>
           </View>
           <Button

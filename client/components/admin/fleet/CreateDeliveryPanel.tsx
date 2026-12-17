@@ -92,7 +92,7 @@ export function CreateDeliveryPanel({ onCreated }: CreateDeliveryPanelProps) {
         setVendorId("");
       }
     } catch {
-      setLookupNote("We could not look this order’s kitchens up to offer a choice here. Try again in a moment.");
+      setLookupNote("We couldn’t load the makers for this order. Try again in a moment.");
     }
   }
 
@@ -136,7 +136,7 @@ export function CreateDeliveryPanel({ onCreated }: CreateDeliveryPanelProps) {
     <Card className={styles.panel}>
       <h2 className={styles.title}>Create a delivery from an order</h2>
       <p className={styles.lead}>
-        Sends one kitchen’s parcel of an order to the queue by hand. It needs the Orders permission as well as Riders.
+        Add one maker’s parcel to the delivery queue. You need both Orders and Riders permissions.
       </p>
 
       <form className={styles.findRow} onSubmit={handleSubmit}>
@@ -173,12 +173,12 @@ export function CreateDeliveryPanel({ onCreated }: CreateDeliveryPanelProps) {
         {choice ? (
           <div className={styles.result}>
             <Field
-              label="Which kitchen’s parcel?"
+              label="Which maker’s parcel?"
               className={styles.kitchenField}
-              hint={`${choice.orderNumber} has parcels from more than one kitchen. A delivery carries one kitchen’s parcel, so choose it; create another for the rest.`}
+              hint={`${choice.orderNumber} includes parcels from multiple makers. Create one delivery per maker.`}
             >
               <Select value={vendorId} onChange={(event) => setVendorId(event.target.value)}>
-                <option value="">Choose the kitchen…</option>
+                <option value="">Choose the maker…</option>
                 {choice.kitchens.map((kitchen) => (
                   <option key={kitchen.id} value={kitchen.id}>
                     {kitchenLabel(kitchen, choice.kitchens)}

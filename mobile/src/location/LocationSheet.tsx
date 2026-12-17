@@ -44,7 +44,7 @@ export function LocationSheet({ open, onClose }: { open: boolean; onClose: () =>
     <Sheet open={open} onClose={onClose} title="Where are we delivering?">
       <Text variant="body" color="muted" style={styles.lead}>
         {
-          "We use it to show kitchens that deliver to you and how far away they are. Skip it and you'll see everything."
+          "We use it to show HomeKrafters that deliver to you and how far away they are. Skip it and you'll see everything."
         }
       </Text>
 

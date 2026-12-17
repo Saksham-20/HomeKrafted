@@ -124,7 +124,7 @@ export function DespatchQueueClient() {
       ) : rows.length === 0 ? (
         <EmptyState
           title="Nothing here."
-          body="Every parcel in this state is accounted for. A parcel lands in the queue when a kitchen marks an order packed."
+          body="A parcel enters the queue when a HomeKrafter marks an order packed."
         />
       ) : (
         <ul className={styles.list}>
@@ -161,7 +161,7 @@ export function DespatchQueueClient() {
                           autoFocus
                           value={reason}
                           onChange={(event) => setReason(event.target.value)}
-                          placeholder="e.g. Kitchen will hand it over themselves."
+                          placeholder="e.g. The maker will hand over the parcel."
                         />
                       </Field>
                       <div className={styles.actions}>

@@ -96,7 +96,7 @@ export function SnackDashboardClient() {
       ) : (
         <div className={styles.recentList}>
           {recentOrders.map((order) => (
-            <SnackOrderRow key={order.id} order={order} href={`/seller/orders/${order.id}`} />
+            <SnackOrderRow key={order.id} order={order} href={`/seller/orders/${order.id}?kind=snack`} />
           ))}
         </div>
       )}

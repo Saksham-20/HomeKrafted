@@ -180,7 +180,7 @@ export function SellerAnalyticsClient() {
           <h2 className={styles.emptyTitle}>Nothing in the last {snapshot.days} days</h2>
           <p>
             No orders landed in this window, so there is nothing to chart yet. Try a longer range,
-            or check that your items are switched on under Listings.
+            or check that your items are switched on under Products.
           </p>
         </Card>
       ) : (
@@ -239,7 +239,7 @@ export function SellerAnalyticsClient() {
               <Card className={styles.barChart}>
                 {busiest && busiest.orderCount > 0 && (
                   <p className={styles.chartNote}>
-                    {WEEKDAY_LABELS[busiest.weekday]} is your busiest day — worth cooking for.
+                    {WEEKDAY_LABELS[busiest.weekday]} is your busiest day.
                   </p>
                 )}
                 {byWeekday.map((day) => (
@@ -262,8 +262,7 @@ export function SellerAnalyticsClient() {
               <Card className={styles.barChart}>
                 {topItems.length === 0 ? (
                   <p className={styles.chartNote}>
-                    No marketplace items sold in this window. WhatsApp snack orders count towards
-                    your earnings but have no per-item breakdown.
+                    No marketplace items sold in this window. Orders without an item breakdown still count towards your earnings.
                   </p>
                 ) : (
                   topItems.map((item) => (

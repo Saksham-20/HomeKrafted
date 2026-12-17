@@ -14,7 +14,7 @@ export function SellCover() {
     <section className={styles.cover} aria-labelledby="lp-sell-title">
       <div className={clsx("container", styles.inner)}>
         <h2 id="lp-sell-title" className={styles.title}>
-          <span className={styles.titleLine}>Your kitchen is</span>
+          <span className={styles.titleLine}>What you make at home is</span>
           <span className={clsx(styles.titleLine, styles.titleTwo)}>already a business.</span>
         </h2>
         <div className={styles.side}>

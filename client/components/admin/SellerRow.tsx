@@ -102,7 +102,7 @@ export function SellerRow({ seller, onToggleStatus }: SellerRowProps) {
           {suspended ? "Reactivate" : "Suspend"}
         </Button>
       </span>
-      {verifying && <SellerVerificationPanel sellerId={seller.id} />}
+      {verifying && <SellerVerificationPanel sellerId={seller.id} specialties={seller.specialties} />}
       {signIn && !suspended && pending && seller.signIn && (
         <SellerSignInDetails sellerId={seller.id} signIn={seller.signIn} />
       )}

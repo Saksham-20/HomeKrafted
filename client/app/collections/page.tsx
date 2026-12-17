@@ -21,7 +21,7 @@ export const revalidate = 60;
 export const metadata = pageMetadata({
   title: "Occasions",
   description:
-    "What is coming up, and what to send. Diwali, Raksha Bandhan, weddings and everyday thank-yous, from home kitchens across the Chandigarh tricity.",
+    "What is coming up, and what to send. Diwali, Raksha Bandhan, weddings and everyday thank-yous, from HomeKrafters across the Chandigarh tricity.",
   path: "/collections",
 });
 
@@ -72,13 +72,13 @@ export default async function OccasionHubPage() {
         <p className={styles.lede}>
           {upcoming.length > 0 ? (
             <>
-              Home kitchens work to their own lead times — a jar of pickle is not a same-day
+              HomeKrafters work to their own lead times — a handmade gift or jar of pickle is not a same-day
               purchase and a festival order is not a next-day one. This is what is close, and what
               is worth ordering now.
             </>
           ) : (
             <>
-              Home kitchens work to their own lead times — a jar of pickle is not a same-day
+              HomeKrafters work to their own lead times — a handmade gift or jar of pickle is not a same-day
               purchase and a festival order is not a next-day one. Pick the occasion you are
               buying for and order with room to spare.
             </>

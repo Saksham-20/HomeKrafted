@@ -20,7 +20,7 @@ export async function generateMetadata({ params }: GuidePageProps): Promise<Meta
     title: guide.title,
     description:
       guide.description ??
-      `A hand-picked edit of homemade gifts from kitchens across the Chandigarh tricity.`,
+      `A hand-picked edit of homemade gifts from HomeKrafters across the Chandigarh tricity.`,
     path: `/guides/${guide.slug}`,
     image: guide.imageSrc,
   });

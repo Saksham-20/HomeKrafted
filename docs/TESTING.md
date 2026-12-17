@@ -283,6 +283,18 @@ Orders), **What you sell** (Products, Snacks menu, Meal plans), **Your
 shop** (Shop page, About you, Reviews) and **Money** (Earnings
 & payouts). The URLs did not change, so old bookmarks still work.
 
+**Gift-only makers (2026-12-18):** sign in as a HomeKrafter whose
+specialties are all handmade (no food). The sidebar should have no Snacks
+menu or Meal plans, the dashboard should say "Shop hours & capacity" and
+"Your products", and approval should have sent **one** email ("Your shop
+is approved"). A food maker still sees all three food items.
+
+**Inbox and order emails (2026-12-18):** place an order with email and
+WhatsApp on — the maker's inbox shows **one** "New order" entry, not one
+per channel, and marking it read keeps it read. The maker's order email
+button says **Open the order** and opens `/seller/orders/…`, not the
+shopper's order page.
+
 **On a phone (2026-12-04)** the sidebar is replaced by a bar along the
 bottom: **Today · Orders · Products · Earnings · More**. Check:
 - the tab for the page you are on is lit; on a page the bar lacks (About

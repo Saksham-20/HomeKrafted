@@ -109,7 +109,7 @@ export function CorporateInquiryClient({ occasions, budgetRanges }: CorporateInq
             <div className={styles.benefitIcon}><Sparkles size={24} strokeWidth={1.5} /></div>
             <div className={styles.benefitText}>
               <strong>Unique &amp; Handcrafted</strong>
-              <p>Move away from generic corporate gifts. Support local home kitchens with artisanal hampers.</p>
+              <p>Move away from generic corporate gifts. Support local HomeKrafters with artisanal hampers.</p>
             </div>
           </div>
           <div className={styles.benefit}>

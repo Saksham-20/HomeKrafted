@@ -112,11 +112,16 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
           <p className={styles.emptyTitle}>Nothing matched “{results.query}”.</p>
           <p className={styles.emptyBody}>
             Try a shorter term, or browse the marketplace — the catalogue is small-batch and
-            changes as HomeKrafters cook.
+            changes as HomeKrafters add new items.
           </p>
-          <Link href="/shop" className={styles.emptyCta}>
-            Browse homemade food
-          </Link>
+          <div className={styles.emptyActions}>
+            <Link href="/gifts" className={styles.emptyCta}>
+              Browse gifts
+            </Link>
+            <Link href="/shop" className={styles.emptyCta}>
+              Browse homemade food
+            </Link>
+          </div>
         </div>
       ) : (
         <>

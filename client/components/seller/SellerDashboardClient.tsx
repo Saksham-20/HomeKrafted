@@ -9,6 +9,7 @@ import { formatCurrency } from "@/lib/format";
 import { Button } from "@/components/ui/Button";
 import { LoadingRows } from "@/components/portal/LoadingRows";
 import { kitchenLoading, MAKER_LOADING } from "@/lib/kitchen-copy";
+import { showsFoodTools } from "@/lib/types";
 import { SellerPageHeader } from "./SellerPageHeader";
 import { StatCard } from "./StatCard";
 import { AvailabilityPanel } from "./AvailabilityPanel";
@@ -114,6 +115,7 @@ export function SellerDashboardClient() {
   }
 
   const s = snapshot;
+  const food = showsFoodTools(seller.specialties);
 
   return (
     <div>
@@ -171,21 +173,26 @@ export function SellerDashboardClient() {
         <StatCard label="Pending payout" value={formatCurrency(s?.pendingPayoutAmount ?? 0)} />
       </div>
 
-      {/* Kitchen operating status (P1-01) */}
+      {/* Hours & capacity (P1-01). It used to say "Kitchen operating
+          status: Active & taking orders" and a 4 PM cutoff — to everyone,
+          a candle maker included, on a shop break included, and no 4 PM
+          rule exists anywhere on the server. Only what we know is shown. */}
       <div className={styles.statusCard}>
         <div>
-          <div className={styles.statusTitle}>
-            Kitchen operating status: <span className={styles.statusActive}>Active &amp; taking orders</span>
-          </div>
+          <div className={styles.statusTitle}>{food ? "Kitchen" : "Shop"} hours &amp; capacity</div>
           <div className={styles.statusMeta}>
-            Daily cutoff: <strong>4:00 PM IST</strong> · Orders after 4 PM prepare for next-day dispatch.
-            {(s?.capacityPerDay ?? 0) > 0 && (
-              <span> · Load: <strong>{(s?.todayOrdersCount ?? 0) + (s?.mealsTodayCount ?? 0)}/{s?.capacityPerDay}</strong> orders today.</span>
+            {(s?.capacityPerDay ?? 0) > 0 ? (
+              <>
+                Load: <strong>{(s?.todayOrdersCount ?? 0) + (s?.mealsTodayCount ?? 0)}/{s?.capacityPerDay}</strong>{" "}
+                orders today.
+              </>
+            ) : (
+              "Set your hours, lead times and how many orders you can take in a day."
             )}
           </div>
         </div>
         <MoreLink href="/seller/profile" className={styles.statusAction}>
-          Adjust capacity &amp; hours
+          Adjust hours &amp; capacity
         </MoreLink>
       </div>
 
@@ -198,12 +205,12 @@ export function SellerDashboardClient() {
         <div className={styles.stats}>
           <StatCard label="Pickups today" value={String(s?.todayPickupsCount ?? 0)} />
           <StatCard label="Deliveries today" value={String(s?.todayDeliveriesCount ?? 0)} />
-          <StatCard label="Incoming snack orders" value={String(s?.incomingOrdersCount ?? 0)} />
+          {food && <StatCard label="Incoming snack orders" value={String(s?.incomingOrdersCount ?? 0)} />}
           <StatCard label="Rating" value={(s?.rating ?? 0).toFixed(1)} hint={`${s?.reviewCount ?? 0} reviews`} />
         </div>
       )}
 
-      <AvailabilityPanel />
+      <AvailabilityPanel food={food} />
 
       {/*
         The shortcut row that stood here repeated the sidebar link for link

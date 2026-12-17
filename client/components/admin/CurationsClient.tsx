@@ -626,7 +626,7 @@ export function CurationsClient() {
                           )}
                         </div>
                         <div className={styles.itemMeta}>
-                          <span>{product?.vendorName ?? "Kitchen"}</span>
+                          <span>{product?.vendorName ?? "HomeKrafter"}</span>
                           {price != null && (
                             <>
                               <span>&bull;</span>
@@ -755,7 +755,7 @@ export function CurationsClient() {
 
             <SearchField
               className={styles.catalogSearch}
-              placeholder={`Search ${activeRailDef.kind === "food" ? "dishes" : "gifts"} by name or kitchen…`}
+              placeholder={`Search ${activeRailDef.kind === "food" ? "dishes" : "gifts"} by item or maker name…`}
               value={searchQ}
               onChange={(e) => setSearchQ(e.target.value)}
               aria-label="Search available products"
@@ -803,7 +803,7 @@ export function CurationsClient() {
                           {product.name}
                         </span>
                         <div className={styles.itemMeta}>
-                          <span>{product.vendorName ?? "Kitchen"}</span>
+                          <span>{product.vendorName ?? "HomeKrafter"}</span>
                           {price != null && (
                             <>
                               <span>&bull;</span>

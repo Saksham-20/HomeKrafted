@@ -68,7 +68,7 @@ export default function SellerReviewsScreen() {
       <View style={styles.centred}>
         <EmptyState
           title="Reviews unavailable"
-          body="There was an error loading customer reviews for your kitchen."
+          body="There was an error loading buyer reviews for your shop."
           action={{ label: "Retry", onPress: onRefresh }}
         />
       </View>
@@ -89,7 +89,7 @@ export default function SellerReviewsScreen() {
       <PageHeader
         eyebrow="HomeKrafter Community"
         title="Customer Reviews"
-        lead="What diners and gift buyers love about your creations."
+        lead="What buyers love about your creations."
       />
 
       {errorMessage ? <Notice tone="danger">{errorMessage}</Notice> : null}
@@ -103,7 +103,7 @@ export default function SellerReviewsScreen() {
           </Text>
         </View>
         <Text variant="small" color="muted">
-          Diners appreciate personal touches and chef replies to their reviews!
+          Buyers appreciate personal touches and maker replies to their reviews!
         </Text>
       </Card>
 
@@ -128,7 +128,7 @@ export default function SellerReviewsScreen() {
                 {/* Header: User name, Rating, Date */}
                 <View style={styles.reviewHeader}>
                   <View style={styles.reviewerInfo}>
-                    <Text variant="cardTitle">{review.userName || "Verified Diner"}</Text>
+                    <Text variant="cardTitle">{review.userName || "Verified Buyer"}</Text>
                     <View style={styles.verifiedRow}>
                       <ShieldCheck size={12} color={colors.pine} strokeWidth={2} />
                       <Text variant="small" color="pine">Verified Purchase</Text>
@@ -198,7 +198,7 @@ export default function SellerReviewsScreen() {
                     style={styles.replyBtn}
                   >
                     <MessageSquare size={14} color={colors.pine} strokeWidth={2} />
-                    <Text variant="small" color="pine">Reply as Chef</Text>
+                    <Text variant="small" color="pine">Reply as Maker</Text>
                   </Pressable>
                 )}
               </Card>

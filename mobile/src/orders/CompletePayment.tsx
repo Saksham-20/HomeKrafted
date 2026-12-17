@@ -326,8 +326,8 @@ export function CompletePayment({
         ) : awaiting ? null : (
           <Text variant="small" color="muted">
             {canReturn
-              ? "Nothing has been charged and the kitchen has not started it. Your items are held on this order — finish paying and it goes straight to them, or put them back in your cart."
-              : "Nothing has been charged and the kitchen has not started it. Your items are held on this order — finish paying and it goes straight to them."}
+              ? "Nothing has been charged and the maker has not started it. Your items are held on this order — finish paying and it goes straight to them, or put them back in your cart."
+              : "Nothing has been charged and the maker has not started it. Your items are held on this order — finish paying and it goes straight to them."}
           </Text>
         )}
 

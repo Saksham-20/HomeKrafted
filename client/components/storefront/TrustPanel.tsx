@@ -15,8 +15,8 @@ export interface TrustPanelProps {
 const TIER_LABEL: Record<TrustSummary["tier"], string> = {
   new: "New to Homekrafted",
   building: "Building a track record",
-  established: "Established kitchen",
-  trusted: "Trusted kitchen",
+  established: "Established HomeKrafter",
+  trusted: "Trusted HomeKrafter",
 };
 
 /**

@@ -12,13 +12,13 @@ import styles from "./HowStory.module.css";
 const STEPS = [
   {
     word: "Browse.",
-    title: "Browse real kitchens",
-    body: "Every listing is a person, not a warehouse. See who's cooking, read their family recipes and story, and explore fresh seasonal menus.",
+    title: "Browse real makers",
+    body: "Every listing is a person, not a warehouse. See who makes it, read their story, and explore fresh small-batch creations.",
   },
   {
     word: "Order.",
     title: "Order, then they start",
-    body: "Nothing sits in a fridge or under commercial heat lamps. Your order is the reason preparation begins in their home kitchen.",
+    body: "Nothing sits on a factory shelf or under commercial heat lamps. Your order is the reason preparation begins in their home.",
   },
   {
     word: "Unwrap.",

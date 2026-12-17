@@ -34,13 +34,13 @@ export default function SellerLayout() {
 
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={isOnline ? "Kitchen is online. Tap to pause." : "Kitchen is paused. Tap to go live."}
+          accessibilityLabel={isOnline ? "Shop is online. Tap to pause." : "Shop is paused. Tap to go live."}
           onPress={() => setIsOnline((prev) => !prev)}
           style={[styles.statusPill, isOnline ? styles.statusOnline : styles.statusOffline]}
         >
           <View style={[styles.statusDot, isOnline ? styles.dotOnline : styles.dotOffline]} />
           <Text variant="small" color={isOnline ? "pine" : "terracotta"}>
-            {isOnline ? "Accepting orders" : "Kitchen paused"}
+            {isOnline ? "Accepting orders" : "Shop paused"}
           </Text>
         </Pressable>
       </View>

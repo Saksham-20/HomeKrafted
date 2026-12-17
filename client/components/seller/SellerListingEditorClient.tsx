@@ -40,8 +40,10 @@ import {
   updateSellerListing,
 } from "@/lib/api";
 import { isDirty } from "@/lib/portal/dirty";
-import type { Category, Occasion, Product } from "@/lib/types";
+import { makesFood, type Category, type Occasion, type Product } from "@/lib/types";
 import styles from "./SellerListingEditorClient.module.css";
+
+const EMPTY_CRAFT_LISTING_FORM: ListingFormValues = { ...EMPTY_LISTING_FORM, kind: "craft" };
 
 function productToFormValues(product: Product): ListingFormValues {
   const defaultRowIndex = Math.max(
@@ -160,6 +162,7 @@ export function SellerListingEditorClient({ productId, duplicateFrom }: SellerLi
   const router = useRouter();
   const { ready, seller } = useAuth();
   const isEdit = Boolean(productId);
+  const blankValues = seller && !makesFood(seller.specialties) ? EMPTY_CRAFT_LISTING_FORM : EMPTY_LISTING_FORM;
 
   const [categories, setCategories] = useState<Category[]>([]);
   const [occasions, setOccasions] = useState<Occasion[]>([]);
@@ -228,12 +231,16 @@ export function SellerListingEditorClient({ productId, duplicateFrom }: SellerLi
         if (product) {
           setValues(duplicateValues(product));
           setCopiedFrom(product.name);
+        } else {
+          setValues(blankValues);
         }
       } else {
         const draft = readDraft(seller.vendorId!);
-        if (draft && isDirty(EMPTY_LISTING_FORM, draft)) {
+        if (draft && isDirty(blankValues, draft)) {
           setValues(draft);
           setRestoredDraft(true);
+        } else {
+          setValues(blankValues);
         }
       }
       setLoading(false);
@@ -241,13 +248,13 @@ export function SellerListingEditorClient({ productId, duplicateFrom }: SellerLi
     return () => {
       cancelled = true;
     };
-  }, [ready, seller, productId, duplicateFrom]);
+  }, [ready, seller, productId, duplicateFrom, blankValues]);
 
   // Every change to a new listing is kept until it is submitted.
   useEffect(() => {
     if (!keepsDraft || loading || !seller?.vendorId) return;
-    writeDraft(seller.vendorId, isDirty(EMPTY_LISTING_FORM, valuesState) ? valuesState : undefined);
-  }, [keepsDraft, loading, seller?.vendorId, valuesState]);
+    writeDraft(seller.vendorId, isDirty(blankValues, valuesState) ? valuesState : undefined);
+  }, [keepsDraft, loading, seller?.vendorId, valuesState, blankValues]);
 
   /**
    * The product family for these values — what the form asks about, and
@@ -372,7 +379,7 @@ export function SellerListingEditorClient({ productId, duplicateFrom }: SellerLi
               variant="secondary"
               size="sm"
               onClick={() => {
-                setValues(EMPTY_LISTING_FORM);
+                setValues(blankValues);
                 setRestoredDraft(false);
                 setFormEpoch((n) => n + 1);
                 setFieldErrors({});
@@ -397,7 +404,7 @@ export function SellerListingEditorClient({ productId, duplicateFrom }: SellerLi
             </Button>
           }
         >
-          Your storefront profile is missing an avatar photo or bio. Please complete your profile in Settings so buyers can trust your kitchen once your items are approved.
+          Add a profile photo and bio so buyers can get to know you before ordering.
         </Notice>
       )}
 

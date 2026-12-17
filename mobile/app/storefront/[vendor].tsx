@@ -94,7 +94,7 @@ export default function StorefrontScreen() {
     return (
       <View style={styles.screen}>
         <Notice tone="danger" onRetry={() => void vendorQuery.refetch()}>
-          {"We could not load this kitchen. That is on us."}
+          {"We could not load this HomeKrafter. That is on us."}
         </Notice>
       </View>
     );
@@ -104,9 +104,10 @@ export default function StorefrontScreen() {
     return (
       <View style={styles.screen}>
         <EmptyState
-          title="We could not find that kitchen"
+          title="We could not find that HomeKrafter"
           body="They may have closed their shop, or the link may be old."
           action={{ label: "Browse food", onPress: () => router.replace("/(tabs)/food") }}
+          secondaryAction={{ label: "Browse gifts", onPress: () => router.replace("/(tabs)/gifts") }}
         />
       </View>
     );
@@ -127,7 +128,7 @@ export default function StorefrontScreen() {
           <Text variant="small" color="muted">
             {vendor.reviewCount > 0
               ? `★ ${vendor.rating.toFixed(1)} (${vendor.reviewCount})`
-              : "New kitchen"}
+              : "New HomeKrafter"}
           </Text>
         </View>
       </View>
@@ -141,7 +142,7 @@ export default function StorefrontScreen() {
         // Its own failure, its own notice. On the web this rejection took
         // the whole page with it.
         <Notice tone="danger" onRetry={() => void products.refetch()}>
-          {"We could not load this kitchen's listings."}
+          {"We could not load this shop's listings."}
         </Notice>
       ) : null}
     </View>
@@ -171,7 +172,7 @@ export default function StorefrontScreen() {
         products.isPending ? null : products.error ? null : (
           <EmptyState
             title="Nothing listed yet"
-            body="This kitchen has not put anything up for sale. Follow them and you will hear when they do."
+            body="This HomeKrafter has not put anything up for sale. Follow them and you will hear when they do."
           />
         )
       }
@@ -265,7 +266,7 @@ function ProfileSections({ profile }: { profile: VendorProfile }) {
         <View style={styles.group}>
           <Eyebrow>Custom orders</Eyebrow>
           <Text variant="body">
-            {profile.customOrderPolicy ?? "This kitchen takes custom orders — message them to ask."}
+            {profile.customOrderPolicy ?? "This maker takes custom orders — message them to ask."}
           </Text>
         </View>
       ) : null}
@@ -324,7 +325,7 @@ function ReviewList({
           */}
           {review.sellerReply ? (
             <View style={styles.reply}>
-              <Eyebrow>Reply from the kitchen</Eyebrow>
+              <Eyebrow>Reply from the maker</Eyebrow>
               <Text variant="body">{review.sellerReply.body}</Text>
             </View>
           ) : null}

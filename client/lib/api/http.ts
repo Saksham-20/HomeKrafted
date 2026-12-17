@@ -385,6 +385,22 @@ function buildUrl(path: string, query?: RequestOptions["query"]): string {
   return qs ? `${url}?${qs}` : url;
 }
 
+const writeListeners = new Set<(path: string) => void>();
+
+/**
+ * Called after any non-GET request succeeds, with its path. The admin nav
+ * uses it to refresh its queue badges the moment a queue is worked —
+ * before this the counts only moved on a window focus a minute later.
+ */
+export function onWriteSucceeded(listener: (path: string) => void): () => void {
+  writeListeners.add(listener);
+  return () => writeListeners.delete(listener);
+}
+
+function notifyWrite(method: string, path: string): void {
+  if (method !== "GET") writeListeners.forEach((listener) => listener(path));
+}
+
 async function request<T>(
   method: "GET" | "POST" | "PATCH" | "PUT" | "DELETE",
   path: string,
@@ -456,7 +472,10 @@ async function request<T>(
     }
   }
 
-  if (res.status === 204) return undefined as T;
+  if (res.status === 204) {
+    notifyWrite(method, path);
+    return undefined as T;
+  }
 
   const text = await res.text();
   const data: unknown = text ? JSON.parse(text) : undefined;
@@ -499,6 +518,7 @@ async function request<T>(
     );
   }
 
+  notifyWrite(method, path);
   return data as T;
 }
 

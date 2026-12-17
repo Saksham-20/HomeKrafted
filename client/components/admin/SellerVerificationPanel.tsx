@@ -8,17 +8,18 @@ import { LoadingRows } from "@/components/portal/LoadingRows";
 import { Notice } from "@/components/portal/Notice";
 import { apiErrorMessage, getAdminSellerProfile, setSellerVerification } from "@/lib/api";
 import { formatDate } from "@/lib/format";
-import type { AdminSellerProfile } from "@/lib/types";
+import { makesFood, type AdminSellerProfile, type SellerSpecialty } from "@/lib/types";
 import styles from "./SellerVerificationPanel.module.css";
 
 export interface SellerVerificationPanelProps {
   sellerId: string;
+  specialties: SellerSpecialty[];
   onChanged?: () => void;
 }
 
 const CHECKS = [
   { key: "identityVerified", label: "Identity" },
-  { key: "addressVerified", label: "Kitchen address" },
+  { key: "addressVerified", label: "Pickup address" },
   { key: "fssaiVerified", label: "FSSAI licence" },
 ] as const;
 
@@ -38,7 +39,7 @@ type CheckKey = (typeof CHECKS)[number]["key"];
  * said this kitchen's licence was real" is the question asked after
  * something goes wrong.
  */
-export function SellerVerificationPanel({ sellerId, onChanged }: SellerVerificationPanelProps) {
+export function SellerVerificationPanel({ sellerId, specialties, onChanged }: SellerVerificationPanelProps) {
   const [profile, setProfile] = useState<AdminSellerProfile | undefined>();
   const [note, setNote] = useState("");
   const [pending, setPending] = useState<Record<CheckKey, boolean | undefined>>({
@@ -98,7 +99,9 @@ export function SellerVerificationPanel({ sellerId, onChanged }: SellerVerificat
     return pending[key] ?? Boolean(profile?.[key]);
   }
 
-  const dirty = CHECKS.some(({ key }) => pending[key] !== undefined) || note.trim() !== "";
+  const foodSeller = makesFood(specialties);
+  const checks = CHECKS.filter(({ key }) => key !== "fssaiVerified" || foodSeller);
+  const dirty = checks.some(({ key }) => pending[key] !== undefined) || note.trim() !== "";
 
   async function handleSave() {
     setSaving(true);
@@ -107,7 +110,7 @@ export function SellerVerificationPanel({ sellerId, onChanged }: SellerVerificat
       const updated = await setSellerVerification(sellerId, {
         ...(pending.identityVerified !== undefined ? { identityVerified: pending.identityVerified } : {}),
         ...(pending.addressVerified !== undefined ? { addressVerified: pending.addressVerified } : {}),
-        ...(pending.fssaiVerified !== undefined ? { fssaiVerified: pending.fssaiVerified } : {}),
+        ...(foodSeller && pending.fssaiVerified !== undefined ? { fssaiVerified: pending.fssaiVerified } : {}),
         ...(note.trim() ? { note: note.trim() } : {}),
       });
       if (!updated) {
@@ -145,16 +148,20 @@ export function SellerVerificationPanel({ sellerId, onChanged }: SellerVerificat
       <div className={styles.evidence}>
         <h3 className={styles.heading}>What they submitted</h3>
         <dl className={styles.facts}>
-          <div>
-            <dt>FSSAI number</dt>
-            <dd className={styles.mono}>
-              {profile.fssaiNumber ?? <span className={styles.absent}>Not submitted</span>}
-            </dd>
-          </div>
-          <div>
-            <dt>Licence expires</dt>
-            <dd>{profile.fssaiExpiry ? formatDate(profile.fssaiExpiry) : "—"}</dd>
-          </div>
+          {foodSeller && (
+            <>
+              <div>
+                <dt>FSSAI number</dt>
+                <dd className={styles.mono}>
+                  {profile.fssaiNumber ?? <span className={styles.absent}>Not submitted</span>}
+                </dd>
+              </div>
+              <div>
+                <dt>Licence expires</dt>
+                <dd>{profile.fssaiExpiry ? formatDate(profile.fssaiExpiry) : "—"}</dd>
+              </div>
+            </>
+          )}
           <div>
             <dt>Profile complete</dt>
             <dd>{profile.completion.percent}%</dd>
@@ -200,7 +207,7 @@ export function SellerVerificationPanel({ sellerId, onChanged }: SellerVerificat
       <div className={styles.decision}>
         <h3 className={styles.heading}>Decide</h3>
         <ul className={styles.checks}>
-          {CHECKS.map(({ key, label }) => (
+          {checks.map(({ key, label }) => (
             <li key={key}>
               <label className={styles.check}>
                 <input

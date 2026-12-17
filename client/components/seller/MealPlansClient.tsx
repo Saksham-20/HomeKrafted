@@ -14,7 +14,7 @@ import { ModuleUnavailable, isForbidden } from "./ModuleUnavailable";
 import { useAuth } from "@/lib/auth/AuthContext";
 import { apiErrorMessage, closeMyMealPlan, getMyMealDeliveries, getMyMealPlans } from "@/lib/api";
 import { kitchenLoading, MAKER_LOADING } from "@/lib/kitchen-copy";
-import type { SellerMealDelivery, SellerMealPlan } from "@/lib/types";
+import { showsFoodTools, type SellerMealDelivery, type SellerMealPlan } from "@/lib/types";
 import styles from "./MealPlansClient.module.css";
 import { Notice } from "@/components/portal/Notice";
 
@@ -44,7 +44,7 @@ function dateKey(date: Date): string {
  */
 export function MealPlansClient() {
   const router = useRouter();
-  const { sellerDataReady } = useAuth();
+  const { seller, sellerDataReady } = useAuth();
   const [plans, setPlans] = useState<SellerMealPlan[]>([]);
   const [deliveries, setDeliveries] = useState<SellerMealDelivery[]>([]);
   /** Stamped when the fetch resolves — after mount, so nothing reads the clock during SSR. */
@@ -157,6 +157,7 @@ export function MealPlansClient() {
   const cutoff = horizon ? dateKey(horizon) : undefined;
   const nextUp = cutoff ? deliveries.filter((d) => d.scheduledFor < cutoff) : deliveries;
   const later = deliveries.length - nextUp.length;
+  const foodSeller = showsFoodTools(seller?.specialties ?? []);
 
   return (
     <div>
@@ -164,7 +165,7 @@ export function MealPlansClient() {
         title="Meal plans"
         subtitle={`${plans.length} plan${plans.length === 1 ? "" : "s"} · ${deliveries.length} meal${
           deliveries.length === 1 ? "" : "s"
-        } to cook in the next fortnight`}
+        } scheduled in the next fortnight`}
         actions={
           <Button variant="primary" size="sm" onClick={() => router.push("/seller/meal-plans/new")}>
             <Plus size={16} strokeWidth={2} aria-hidden="true" />
@@ -183,7 +184,7 @@ export function MealPlansClient() {
 
         {nextUp.length === 0 ? (
           <EmptyState
-            title={deliveries.length === 0 ? "Nothing to cook yet." : "Nothing in the next couple of days."}
+            title={deliveries.length === 0 ? "No meals scheduled yet." : "Nothing in the next couple of days."}
             body={
               deliveries.length === 0
                 ? "Meals appear here the moment somebody subscribes to one of your plans."
@@ -192,7 +193,7 @@ export function MealPlansClient() {
             action={
               deliveries.length === 0
                 ? undefined
-                : { href: "/seller/meal-plans/deliveries", label: "All meals to cook" }
+                : { href: "/seller/meal-plans/deliveries", label: "All scheduled meals" }
             }
           />
         ) : (
@@ -207,8 +208,12 @@ export function MealPlansClient() {
         {plans.length === 0 ? (
           <EmptyState
             title="No subscription plans yet."
-            body="A plan is anything you'd cook on a repeating basis — a daily tiffin, a weekly thali, a monthly pickle box. You set the price, the portion and how many people you can take."
-            action={{ href: "/seller/meal-plans/new", label: "Create your first plan" }}
+            body={
+              foodSeller
+                ? "Offer something you make regularly, such as a daily tiffin, a weekly thali or a monthly pickle box. You set the price, portion and number of places."
+                : "This section is for recurring food subscriptions. List handmade gifts under Products."
+            }
+            action={{ href: "/seller/meal-plans/new", label: "Create a meal plan" }}
           />
         ) : (
           <div className={styles.list}>

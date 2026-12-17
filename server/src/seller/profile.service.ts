@@ -196,7 +196,7 @@ export class SellerProfileService {
           ? `pincode ${vendor.pincode} (${record.district}, ${record.state})`
           : `${area!.label}, ${area!.city}`;
         throw new BadRequestException(
-          `That pin is ${Math.round(km)} km from ${place}, which is where this kitchen is registered — we could not save it. ` +
+          `That pin is ${Math.round(km)} km from ${place}, where your shop is registered. We could not save it. ` +
             `If you have genuinely moved, update your pickup address first so we can re-check, or write to support.`,
         );
       }

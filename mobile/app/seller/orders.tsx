@@ -77,7 +77,7 @@ export default function SellerOrdersScreen() {
   if (sellerQuery.isPending || ordersQuery.isPending) {
     return (
       <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
-        <PageHeader eyebrow="HomeKrafter" title="Kitchen Orders" lead="Loading orders..." />
+        <PageHeader eyebrow="HomeKrafter" title="Shop Orders" lead="Loading orders..." />
         <SkeletonBlock height={44} />
         <SkeletonBlock height={140} />
         <SkeletonBlock height={140} />
@@ -90,7 +90,7 @@ export default function SellerOrdersScreen() {
       <View style={styles.centred}>
         <EmptyState
           title="Couldn't load orders"
-          body="There was a problem fetching your kitchen orders."
+          body="There was a problem fetching your shop orders."
           action={{ label: "Retry", onPress: onRefresh }}
         />
       </View>
@@ -104,9 +104,9 @@ export default function SellerOrdersScreen() {
       refreshControl={<RefreshControl refreshing={ordersQuery.isRefetching} onRefresh={onRefresh} tintColor={colors.pine} />}
     >
       <PageHeader
-        eyebrow="HomeKrafter KDS"
-        title="Kitchen Orders"
-        lead="Manage and advance your live meal and craft orders."
+        eyebrow="HomeKrafter"
+        title="Shop Orders"
+        lead="Manage and advance your live orders."
       />
 
       {/* Horizontal Filter Tabs with Badge Counts */}
@@ -137,7 +137,7 @@ export default function SellerOrdersScreen() {
           <Text variant="cardTitle">No orders in this stage</Text>
           <Text variant="small" color="muted">
             {filter === "open"
-              ? "All active kitchen orders have been prepared and dispatched!"
+              ? "All active shop orders have been prepared and dispatched!"
               : `No orders marked as ${filter}.`}
           </Text>
         </Card>
@@ -242,7 +242,7 @@ function formatStatus(status: OrderStatus): string {
     case "placed":
       return "New Order";
     case "confirmed":
-      return "Cooking";
+      return "Preparing";
     case "packed":
       return "Packed";
     case "shipped":

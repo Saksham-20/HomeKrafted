@@ -112,6 +112,7 @@ export default function ProductScreen() {
           title="We could not find that listing"
           body="It may have been taken down, or the link may be old. The catalogue is still here."
           action={{ label: "Browse food", onPress: () => router.replace("/(tabs)/food") }}
+          secondaryAction={{ label: "Browse gifts", onPress: () => router.replace("/(tabs)/gifts") }}
         />
       </View>
     );

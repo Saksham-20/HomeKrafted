@@ -223,6 +223,27 @@ export interface TemporarySignInDetails {
  */
 const DEFAULT_SELLER_PAGE_SIZE = 25;
 
+type VerificationFlags = { identityVerified?: boolean; addressVerified?: boolean; fssaiVerified?: boolean };
+
+/**
+ * What a verification save actually changed, for the message to the
+ * HomeKrafter. It used to read the submitted flags alone, so re-saving an
+ * unchanged panel (or ticking one box) re-announced every badge already
+ * held — "Your verification is through" for something granted last week.
+ */
+export function verificationChanges(before: VerificationFlags | null, dto: VerificationFlags) {
+  const fields = [
+    ['identityVerified', 'identity'],
+    ['addressVerified', 'address'],
+    ['fssaiVerified', 'FSSAI licence'],
+  ] as const;
+  const was = (key: (typeof fields)[number][0]) => before?.[key] ?? false;
+  return {
+    granted: fields.filter(([key]) => dto[key] === true && !was(key)).map(([, label]) => label),
+    revoked: fields.filter(([key]) => dto[key] === false && was(key)).map(([, label]) => label),
+  };
+}
+
 @Injectable()
 export class AdminSellersService {
   constructor(
@@ -383,16 +404,7 @@ export class AdminSellersService {
     // Tell them. A badge that appears silently teaches a HomeKrafter
     // nothing about what earned it, and a revoked one that appears
     // silently is how a support ticket starts.
-    const granted = [
-      dto.identityVerified === true && 'identity',
-      dto.addressVerified === true && 'address',
-      dto.fssaiVerified === true && 'FSSAI licence',
-    ].filter(Boolean) as string[];
-    const revoked = [
-      dto.identityVerified === false && 'identity',
-      dto.addressVerified === false && 'address',
-      dto.fssaiVerified === false && 'FSSAI licence',
-    ].filter(Boolean) as string[];
+    const { granted, revoked } = verificationChanges(before, dto);
 
     if (granted.length > 0 || revoked.length > 0) {
       await this.deliverQuietly({
@@ -1169,14 +1181,17 @@ export class AdminSellersService {
       : await this.issueTemporaryPassword(adminUserId, result.seller.id, { audit: false });
 
     // Kept, but it is now the second copy rather than the only one. It is
-    // what they find waiting once the invite has got them inside.
+    // what they find waiting once the invite has got them inside — in-app
+    // only: on the email channel it was a second, differently-worded
+    // approval email beside the invite, and people asked which was real.
     await this.deliverQuietly({
       userId: result.seller.userId,
+      channels: ['inapp'],
       category: 'account',
       title: 'You are a HomeKrafter',
       body: result.reusedAccountHadCredentials
-        ? `${result.seller.displayName} is approved and live. Sign in the way you already do — your password has not changed. Add your first items from the Listings or Menu tab, then switch them on when you are ready to take orders.`
-        : `${result.seller.displayName} is approved and live. Add your first items from the Listings or Menu tab, then switch them on when you are ready to take orders.`,
+        ? `${result.seller.displayName} is approved and live. Sign in the way you already do — your password has not changed. Add your first items from Products, then switch them on when you are ready to take orders.`
+        : `${result.seller.displayName} is approved and live. Add your first items from Products, then switch them on when you are ready to take orders.`,
       refType: 'seller',
       refId: result.seller.id,
     });

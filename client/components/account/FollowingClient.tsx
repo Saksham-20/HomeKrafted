@@ -102,7 +102,7 @@ export function FollowingClient() {
         <div className={styles.empty}>
           <p className={styles.emptyTitle}>You&apos;re not following anyone yet.</p>
           <p className={styles.emptyBody}>
-            Follow a kitchen from its storefront and their new batches will be easy to find
+            Follow a HomeKrafter from their storefront and their new listings will be easy to find
             again.
           </p>
           <Link href="/shop" className={styles.emptyCta}>

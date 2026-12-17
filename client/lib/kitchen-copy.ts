@@ -18,7 +18,7 @@
  * time, do it in an effect after mount, never during render.
  *
  * Keep the sets honest: a loading message may be warm, but it must not
- * describe something that is not happening. "Passing this to the kitchen"
+ * describe something that is not happening. "Sending your order to the maker"
  * is true at checkout. "Anjali started her tempering at 6:40 AM" would be
  * a fabricated event, and there is no data behind it.
  */
@@ -27,14 +27,14 @@
 export const GENERAL_LOADING = [
   "Washing hands before we begin…",
   "Letting the dough rest…",
-  "Warming up the tawa…",
+  "Getting the shop ready…",
   "Checking today's dabbas…",
 ] as const;
 
 /** Placing an order — the wait while the order is written down. */
 export const CHECKOUT_LOADING = [
-  "Passing this to the kitchen, not a warehouse…",
-  "No shortcuts — confirming with the maker directly…",
+  "Sending your order to the maker…",
+  "Confirming your order…",
 ] as const;
 
 /** Wallet: top-ups, balance reads, anything counting money. */
@@ -42,8 +42,8 @@ export const WALLET_LOADING = ["Counting it out, like change in a steel dabba…
 
 /** The HomeKrafter portal — a maker looking at their own screens. */
 export const MAKER_LOADING = [
-  "Saving today's batch…",
-  "Letting your update reach the shelf…",
+  "Loading your shop…",
+  "Getting your shop up to date…",
 ] as const;
 
 /**
