@@ -916,6 +916,14 @@ describe('the admin fleet console (R4 round 2)', () => {
       await create(admin, { orderNumber: `HK-LIVE-${status}` }).expect(201);
     });
 
+    it('an abandoned order (taken back into the basket) is cancelled, so it cannot be dispatched', async () => {
+      const { order } = await orderWith({ orderNumber: 'HK-ABANDONED', status: 'cancelled' });
+      await h.prisma.order.update({ where: { id: order.id }, data: { abandonedAt: new Date(), cancelledAt: new Date() } });
+      const admin = await adminWith(['orders']);
+
+      await create(admin, { orderNumber: 'HK-ABANDONED' }).expect(409);
+    });
+
     it('an order with two kitchens needs to be told which: the sentence names both, and no job is made', async () => {
       const { order, vendors } = await orderWith({ orderNumber: 'HK7004', kitchens: ['Amma Kitchen', 'Bake House'] });
       const admin = await adminWith(['orders']);

@@ -3,6 +3,7 @@ import { getCategories, getCollections, getOccasions, getProducts, getVendors } 
 import { absoluteUrl } from "@/lib/seo";
 import { POLICY_DOCS } from "@/lib/policies";
 import { RIDER_HOME_PATH, RIDER_PUBLIC_PATHS } from "@/lib/rider-legal";
+import { RIDER_ENABLED } from "@/lib/rider-flag";
 
 /**
  * `/sitemap.xml` (M15) — there wasn't one, so every product and every
@@ -62,7 +63,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     // `POLICY_DOCS`: those are our own drafts pending legal review, kept out
     // of the client's registry (and so out of the footer) — Play's listing
     // still needs public URLs for them, and for the deletion page.
-    ...RIDER_PUBLIC_PATHS.map((path) => ({
+    ...(RIDER_ENABLED ? RIDER_PUBLIC_PATHS : []).map((path) => ({
       url: absoluteUrl(path),
       lastModified: now,
       changeFrequency: (path === RIDER_HOME_PATH ? "monthly" : "yearly") as "monthly" | "yearly",

@@ -360,13 +360,13 @@ stale and every thumbnail a 400.
 
 Snapping also caps what this costs the box: one vCPU running Next, the
 API and Postgres at a measured p95 of 2.06s, with each new width an
-inline AVIF encode. Restricting the app to widths the web already
+inline encode (AVIF until 2026-11-24, WebP since — about 5x cheaper). Restricting the app to widths the web already
 requests means the first release warms a cache that mostly exists.
 
 **Capacity, measured (E3, moved from A7 to A3).** The box runs Next, the
 API and Postgres on one vCPU at a measured p95 of 2.06s, and every width
-the app asks for that the web has never requested is an inline AVIF
-encode. Measured against production on 2026-09-06, one product photo,
+the app asks for that the web has never requested is an inline
+encode (AVIF when this was measured; WebP since 2026-11-24). Measured against production on 2026-09-06, one product photo,
 first request versus second:
 
 | `w` | cold | warm | bytes |
@@ -591,13 +591,68 @@ is refused rather than opened against. No `theme` is passed: the sheet is
 Razorpay's screen and keeps Razorpay's look, which also keeps a hardcoded
 hex off a money file.
 
-**The SDK resolving is not proof of payment.** There is no client verify
-endpoint; the webhook flips the order and `GET /orders/:id` is the
-authority. `src/payments/confirm-payment.ts` reads the order back
-immediately and then repeats no faster than `POLL_FLOOR_MS` (30s, the
-carrier-NAT floor), and **running out of attempts reports "we could not
-confirm", never "payment failed"** — which would invite a second payment
-for the same basket.
+**The SDK resolving is not proof of payment.** The app does not call
+`POST /payments/razorpay/verify` — the server has one, and the web calls it
+through `verifyRazorpayPayment` in `client/lib/api/wallet.ts`, but this app
+leaves the webhook to flip the order and treats `GET /orders/:id` as the
+authority. (An earlier version of this paragraph said "there is no client
+verify endpoint". That was false. The same sentence is still in two code
+comments, `src/payments/confirm-payment.ts:4` and `src/payments/razorpay.ts`
+lines 25-28, which are stale.) `src/payments/confirm-payment.ts` reads the
+order back immediately and then repeats no faster than `POLL_FLOOR_MS` (30s,
+the carrier-NAT floor), and **running out of attempts reports "we could not
+confirm", never "payment failed"** — which would invite a second payment for
+the same basket. Because it never reads `verify`'s `orderApplied` flag, a
+payment that lands on an order already called off is not announced as such
+here: the server credits the wallet, and `useRefreshAfterPayment`
+invalidates the `wallet` query so the balance is right.
+
+**An unpaid order can be paid, or returned to the cart (2026-09-19).**
+`POST /orders` writes the order at `pending-payment` and empties the server
+cart in one transaction, so a buyer who closes the payment sheet has an
+order and no cart. Two explicit exits, neither automatic:
+
+- **`src/orders/CompletePayment.tsx`** — on the order detail screen
+  (`app/order/[id].tsx`) and as checkout's recovery panel. **Pay** goes at
+  *that order* by its own method (`createRazorpayOrder` reuses the live
+  Razorpay order; `payOrder` is idempotent), never back through
+  `createOrder`. **Return items to cart** is an inline two-step calling
+  `POST /orders/:id/return-to-cart` (server contract in `docs/API.md`): one
+  transaction restocks, cancels and rebuilds the cart, and reports what it
+  could not restore in `skipped`, which is read out before the buyer moves on.
+- **The Orders list's "Pay now" only pushes to the detail screen.** The
+  payment method was fixed when the order was created, so the list has no
+  choice to offer, and the amount, Pay and Return sit together on detail. An
+  abandoned order is dropped by the server from `GET /orders`, so the list
+  needs **no filter of its own**.
+
+**A dismissed sheet never cancels anything.** It closes the same way for a
+dismissal, a declined card and a stray tap on the backdrop, so a dismissed
+or declined Razorpay sheet at checkout re-reads the cart (`POST /orders`
+emptied it, and `CartBar` would otherwise keep counting lines that now live
+on the order) and swaps the screen for the recovery panel — "Payment not
+finished". Return to cart is always a deliberate two-step. While a payment
+awaits confirmation both buttons wait: paying again is how somebody pays
+twice, and the server would refuse a return as `PAYMENT_IN_FLIGHT`.
+Refusals are branched on `code` (`classifyReturnFailure`), never the sentence.
+
+**Checkout's `Idempotency-Key` is no longer "stable for the life of the
+screen".** It is minted per mount and **replaced only when the order it
+created is called off** (a committed return-to-cart, or a stale refusal that
+turns out to be a cancelled order). Anywhere else, the next Place order would
+replay the cancelled order's key and be handed back that order (`checkout.tsx`,
+`rotateIdempotencyKey`).
+
+**What the app shares with the web here, and what it does not.**
+`client/lib/orders/pending-payment.ts` and `client/lib/payments/
+complete-payment.ts` are pure (no DOM, no React; they import only `@/lib/*`
+and types) and the app compiles them unchanged, as `@shared/orders/
+pending-payment` and `@shared/payments/complete-payment`.
+`client/lib/api/orders.ts` now imports `ApiError` from `./http`, which the
+app's `platform/http.ts` shim already exports. The web-only pieces are
+`components/account/*` (`useCompletePayment`, `useReturnToCart`, the dialog),
+`components/checkout/UnpaidOrderRecovery` and the Razorpay opener inside
+`useCompletePayment`; the app has its own in `src/orders/CompletePayment.tsx`.
 
 **Continuous Native Generation.** `ios/` and `android/` are **gitignored**;
 all native config lives in `app.json` and config plugins. This is the only
@@ -611,7 +666,7 @@ mode in which an agent editing `app.json` is authoritative.
 | `window is not defined` inside `client/lib/...` | the `http`/`session`/`unreachable` aliases are missing, so the web layer got bundled | §5 |
 | `Invalid hook call`, two Reacts | node resolution walked up into `client/node_modules/react` | §5, `resolver.blockList` |
 | `Unable to resolve module @expo/metro-runtime` | `disableHierarchicalLookup` also hid a package's own nested deps | §5 — use the blockList instead |
-| `client/lib/data is not bundled into the native app` at runtime | a mock fixture was read, so `isMockMode()` is no longer statically false | §4 — the bug is upstream of the stub |
+| `client/lib/data is not bundled into the native app` at runtime | a mock fixture was read, so `isMockMode()` is no longer statically false — or a shared `lib/api` module read one **at module scope**, which runs at import whatever the mode | §4 — the bug is upstream of the stub; build fixtures lazily behind `isMockMode()`, as `lib/api/orders.ts` does for its pending-payment fixture (2026-09-19) |
 | The same error, but from a `lib/api` function with **no** `isMockMode()` in it (`getLoyaltyTiers`, `getSupportPhone`) | it returns static display copy out of `lib/data` unconditionally — the one shape the stub's safety argument does not cover | §5d — move the value out of `lib/data` (it is content, not a fixture) and re-export |
 | A photo picker opens and the app dies instantly on iOS | `NSPhotoLibraryUsageDescription` / `NSCameraUsageDescription` missing — the dev client predates the `expo-image-picker` plugin | re-run `expo prebuild` and rebuild the dev client (§6) |
 | `Cannot find module 'next/headers'` from `npx tsc` | `client/node_modules` is missing | §2 — `npm ci` in `client/` |
@@ -631,6 +686,8 @@ mode in which an agent editing `app.json` is authoritative.
 | A gift wrap or message the buyer asked for never reaches checkout | `client/lib/gift/gift-intent.ts` was imported — it reads `sessionStorage` and swallows its own TypeError | import `@shared/gift/gift-intent-shape` and the app's own `src/checkout/gift-intent.ts` store; the web module is REFUSED in Metro (§5d) |
 | The delivery-date picker offers a day in the past | the option list was captured once instead of computed from `now` | `deliveryDateOptions(now)` in `@shared/schedule`, called after mount |
 | A screen says money arrived and the balance has not moved | the Razorpay SDK resolving was read as proof; the credit is the `payment.captured` webhook's | `confirmTopup` / `confirmPayment` — read it back, and say "still confirming" when you cannot see it |
+| Place order hands back an order that was just called off | checkout's `Idempotency-Key` outlived the order it created; the server replays a key's first answer verbatim and ignores the new payload | replace the key when the order is called off (`rotateIdempotencyKey`, on a committed return-to-cart); never per press, never on a dismiss |
+| The cart bar or cart screen still shows the old basket after a return | the cart is a context, not a query, so `useReturnToCart` (like `useReorder`) cannot reach it | the caller runs `cart.refresh()`. The hook itself invalidates `['orders']` on **every** outcome — an `ORDER_NOT_PENDING` refusal means the list is behind the server — and `useRefreshAfterPayment` invalidates `['orders']` and `['wallet']` |
 | Every test in a list spec passes while printing an act() warning | `VirtualizedList` schedules its cell pass on a ~50ms timer, after the mount's `act` closed | flush that macrotask inside `act` — see `test/wallet-screen.spec.tsx` |
 
 ## 8. What CI proves, and what only a device can

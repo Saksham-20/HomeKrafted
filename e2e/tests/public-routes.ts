@@ -48,10 +48,11 @@ export const PUBLIC_ROUTES = [
   // account-deletion page Google Play requires (R6a). Public, under the
   // ordinary consumer chrome, and unreviewed drafts — so they are exactly the
   // pages that owe the contrast gate before anybody links them.
-  '/rider',
-  '/rider/terms',
-  '/rider/privacy',
-  '/rider/delete-account',
+  // Only while the fleet is switched on (NEXT_PUBLIC_RIDER_ENABLED,
+  // client/lib/rider-flag.ts) — off, they answer 404.
+  ...(process.env.NEXT_PUBLIC_RIDER_ENABLED === 'true'
+    ? ['/rider', '/rider/terms', '/rider/privacy', '/rider/delete-account']
+    : []),
   // The client's 2026-11-29 pages: onboarding, franchise, Corporate & Bulk
   // Orders, and the coming-soon hub with its three lines.
   '/become-a-home-entrepreneur',

@@ -27,6 +27,41 @@ export interface WhatsNewEntry {
 
 export const SELLER_WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-18-your-portal-fits-you",
+    date: "2026-12-18",
+    title: "Your portal fits what you make",
+    summary: "If you make handmade things and no food, the portal now leaves out the food pages and talks about your shop, not a kitchen.",
+    steps: [
+      "Snacks menu and Meal plans only show if you make food. Change what you make in About you.",
+      "Your notifications show each order once, not once per email and WhatsApp.",
+      "The button in an order email now opens the order in your portal.",
+    ],
+    link: { href: "/seller/profile", label: "Open About you" },
+  },
+  {
+    id: "2026-12-13-invite-a-maker",
+    date: "2026-12-13",
+    title: "Invite a maker you know",
+    summary: "You have your own invite link, with a ready WhatsApp message. When a friend who joins with it has 5 products on sale, you both get your best product featured for a week.",
+    steps: [
+      "Open Invite a maker and copy your link, or tap the WhatsApp button.",
+      "See how each friend you invited is getting on, on the same page.",
+    ],
+    link: { href: "/seller/invite", label: "Open Invite a maker" },
+  },
+  {
+    id: "2026-12-13-personal-touch-and-breaks",
+    date: "2026-12-13",
+    title: "Personal touches and shop breaks",
+    summary: "Shoppers can ask for a name or message on your product, and you can pause your shop until a date you choose.",
+    steps: [
+      "On a product, tick “Can the buyer ask for a personal touch?” and say what to ask for. Their answer shows on the order.",
+      "Going away? On Shop page, use Take a break and pick the day you are back. Shoppers see when you return.",
+      "Gift wrap is ₹40 an item, and that money is yours.",
+    ],
+    link: { href: "/seller/storefront", label: "Open Shop page" },
+  },
+  {
     id: "2026-12-04-phone-dock",
     date: "2026-12-04",
     title: "The portal on your phone",

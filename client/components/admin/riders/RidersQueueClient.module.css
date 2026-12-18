@@ -73,11 +73,8 @@
   border-radius: var(--hk-r-pill);
   background: var(--hk-terracotta-tint);
   color: var(--hk-terracotta-text);
-  font-family: var(--hk-font-mono);
-  font-size: 11px;
-  font-weight: 500;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font-size: 12px;
+  font-weight: 600;
   white-space: nowrap;
 }
 

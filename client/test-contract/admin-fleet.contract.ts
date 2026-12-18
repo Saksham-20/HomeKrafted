@@ -293,6 +293,8 @@ beforeAll(async () => {
   await seedO("delivered", { buyer: W.buyer, kitchens: [W.kitchen1], status: "delivered" });
   await seedO("pending", { buyer: W.buyer, kitchens: [W.kitchen1], status: "pending_payment" });
   await seedO("override", { buyer: W.buyer, kitchens: [W.kitchen1] });
+  await seedO("abandoned", { buyer: W.buyer, kitchens: [W.kitchen1], status: "cancelled" });
+  await W.db.order.update({ where: { id: W.orders.abandoned.id }, data: { abandonedAt: new Date() } });
   for (const name of ["failed", "locked", "open", "p1", "p2", "p3"]) await seedO(name, { buyer: W.buyer, kitchens: [W.kitchen1] });
 
   // --- Delivery jobs written straight to the table ---------------------
@@ -1741,7 +1743,7 @@ describe("the admin panel's rider-fleet API layer against the real server", () =
       expect(picker.items.every((r) => r.status === "approved")).toBe(true);
     });
 
-    step("looking up an order finds it by its number with the kitchens' names", async () => {
+    step("looking up an order finds it by its number with the kitchens' names, and labels an abandoned one", async () => {
       const found = await deliveries.searchMarketplaceOrders(W.orders.o2.orderNumber);
       expectShape({ items: found }, shapes.orderLookupPage, "GET /admin/orders?type=marketplace&q=");
       const row = found.find((o) => o.reference === W.orders.o2.orderNumber)!;
@@ -1749,6 +1751,9 @@ describe("the admin panel's rider-fleet API layer against the real server", () =
       expect([...row.sellerNames].sort()).toEqual([W.kitchen1.name, W.kitchen2.name].sort());
       expect(row.id).toBe(`marketplace:${W.orders.o2.id}`);
       expect("abandoned" in row).toBe(false);
+
+      const abandoned = (await deliveries.searchMarketplaceOrders(W.orders.abandoned.orderNumber)).find((o) => o.reference === W.orders.abandoned.orderNumber)!;
+      expect(abandoned.abandoned).toBe(true);
     });
 
     step("looking up a kitchen by name maps the public vendor list to the ids the create form needs", async () => {

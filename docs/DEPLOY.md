@@ -319,6 +319,8 @@ NEXT_PUBLIC_USE_MOCK=false
 # staging box left on the production value advertises production URLs to
 # crawlers and social unfurlers. Defaults to https://homekrafted.in.
 NEXT_PUBLIC_SITE_URL=https://homekrafted.in
+# Rider fleet UI (admin Fleet section, /rider/* pages). Unset = hidden + 404.
+# NEXT_PUBLIC_RIDER_ENABLED=true
 ```
 
 `NEXT_PUBLIC_*` values are inlined **at build time**, so changing one means a

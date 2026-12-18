@@ -36,6 +36,7 @@ import { getAdminDashboard, type AdminDashboardSnapshot } from "@/lib/api";
 import type { AdminScope } from "@/lib/types";
 import { QUEUE_STALE_MS, shouldRefetchQueues } from "@/lib/portal/queue-poll";
 import { onWriteSucceeded } from "@/lib/api/http";
+import { RIDER_ENABLED } from "@/lib/rider-flag";
 import { useScrollActiveIntoView } from "@/lib/useScrollActiveIntoView";
 import styles from "./AdminShell.module.css";
 
@@ -215,7 +216,9 @@ export function AdminShell({ children }: { children: ReactNode }) {
    * a link that 403s with a sentence saying which section to ask for.
    */
   const scopes = user?.adminScopes;
-  const nav = scopes ? NAV.filter((item) => !item.scope || scopes.includes(item.scope)) : NAV;
+  const nav = (scopes ? NAV.filter((item) => !item.scope || scopes.includes(item.scope)) : NAV).filter(
+    (item) => RIDER_ENABLED || item.group !== "Fleet",
+  );
   const canReadQueues = !scopes || scopes.includes("analytics");
 
   useEffect(() => {

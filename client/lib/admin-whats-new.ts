@@ -11,7 +11,7 @@
  */
 
 /** The date of the last release to homekrafted.in, `YYYY-MM-DD`. Move it forward at each deploy. */
-export const LAST_RELEASED = "2026-12-01";
+export const LAST_RELEASED = "2026-12-18";
 
 export type Audience = "shoppers" | "homekrafters" | "admins" | "riders";
 

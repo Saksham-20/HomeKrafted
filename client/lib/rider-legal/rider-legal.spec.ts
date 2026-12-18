@@ -1198,7 +1198,9 @@ describe("public reachability", () => {
     }
   });
 
-  it("the crawler sitemap lists all four routes as absolute URLs", async () => {
+  // Off by default (`lib/rider-flag.ts`, 2026-12-18): a hidden fleet must
+  // not be advertised to crawlers while its pages answer 404.
+  it("the crawler sitemap leaves the four rider routes out while the fleet is switched off", async () => {
     // Mock mode keeps the catalogue reads off the network; the four rider
     // entries are static, so they are present either way — but a failing
     // fetch inside the try would otherwise slow this spec for no reason.
@@ -1207,7 +1209,7 @@ describe("public reachability", () => {
     try {
       const urls = (await sitemap()).map((entry) => entry.url);
       for (const path of RIDER_PUBLIC_PATHS) {
-        expect(urls.filter((url) => url.endsWith(path) && /^https?:\/\//.test(url))).toHaveLength(1);
+        expect(urls.filter((url) => url.endsWith(path))).toHaveLength(0);
       }
       expect(RIDER_PUBLIC_PATHS).toEqual(["/rider", "/rider/terms", "/rider/privacy", "/rider/delete-account"]);
     } finally {

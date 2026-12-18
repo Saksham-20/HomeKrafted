@@ -10,6 +10,7 @@ import { Notice } from "@/components/portal/Notice";
 import { SaveBar } from "@/components/portal/SaveBar";
 import { AdminPageHeader } from "./AdminPageHeader";
 import { RiderSettingsSection } from "./settings/RiderSettingsSection";
+import { RIDER_ENABLED } from "@/lib/rider-flag";
 import { useAuth } from "@/lib/auth/AuthContext";
 import {
   apiErrorMessage,
@@ -366,7 +367,7 @@ export function SettingsClient() {
         </FormSection>
 
         {/* Saves on its own — it carries its own baseline and Save, so the bar below does not include it. */}
-        <RiderSettingsSection />
+        {RIDER_ENABLED && <RiderSettingsSection />}
 
         <SaveBar
           dirty={isDirty(initial, draft)}
