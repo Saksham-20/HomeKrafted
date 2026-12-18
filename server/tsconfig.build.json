@@ -8,7 +8,10 @@
     "from `dist/main.js` to `dist/src/main.js` and the deploy script's",
     "`[ -f dist/main.js ]` guard stopped the release. Nothing errored; the",
     "build just quietly emitted somewhere else. A pattern means the next",
-    "seed script cannot do this again."
+    "seed script cannot do this again.",
+    "`scripts/**` for the same reason (2026-12-18): `scripts/verify-whatsapp.ts`",
+    "moved the output to `dist/src/main.js` and stopped a deploy. Scripts run",
+    "through ts-node, never from dist."
   ],
-  "exclude": ["node_modules", "test", "dist", "**/*spec.ts", "prisma/**"]
+  "exclude": ["node_modules", "test", "dist", "**/*spec.ts", "prisma/**", "scripts/**"]
 }
