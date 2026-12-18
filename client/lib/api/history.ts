@@ -33,6 +33,8 @@ export interface OrderHistoryEntry {
   /** `Order.id` or `LaundryBooking.id`. */
   id: string;
   kind: OrderHistoryKind;
+  /** Marketplace rows: `"food"` / `"craft"` when every line is one kind; absent when mixed. */
+  itemsKind?: "food" | "craft";
   /** "HK2043" or "LB1042". */
   number: string;
   /** ISO date/time — `Order.placedAt` or `LaundryBooking.createdAt`. */

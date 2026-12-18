@@ -1,6 +1,17 @@
-import { Order, OrderItem, OrderShipment } from '@prisma/client';
+import { Order, OrderItem, OrderShipment, ProductKind } from '@prisma/client';
 
-export type OrderWithRelations = Order & { items: OrderItem[]; shipments: OrderShipment[] };
+/** `product` is optional: only queries that select it (`ORDER_INCLUDE` in orders.service) get each line's kind. */
+type OrderItemWithKind = OrderItem & { product?: { kind: ProductKind } | null };
+
+export type OrderWithRelations = Order & { items: OrderItemWithKind[]; shipments: OrderShipment[] };
+
+/** `food` when every line is food, `craft` when every line is craft or a hamper; otherwise undefined (mixed or unknown). */
+function itemsKindOf(items: OrderItemWithKind[]): 'food' | 'craft' | undefined {
+  if (items.length === 0) return undefined;
+  if (items.every((i) => !i.hamperId && i.product?.kind === 'food')) return 'food';
+  if (items.every((i) => i.hamperId || i.product?.kind === 'craft')) return 'craft';
+  return undefined;
+}
 
 /**
  * `OrderStatus`'s Prisma enum member for the M8.1→M8.2 seam is declared
@@ -30,11 +41,14 @@ export function mapOrder(order: OrderWithRelations) {
       price: Number(i.price),
       addressId: i.addressId,
       giftWrap: i.giftWrap,
+      // 2026-12-18 — food or gift, so every screen can word the line right.
+      ...(i.product ? { kind: i.product.kind } : {}),
       // G4 + gift wrap (2026-12-13): what to put on it, and what part of `price` the extras were.
       ...(i.personalisation ? { personalisation: i.personalisation } : {}),
       ...(i.giftWrapFee !== null ? { giftWrapFee: Number(i.giftWrapFee) } : {}),
       ...(i.personalisationFee !== null ? { personalisationFee: Number(i.personalisationFee) } : {}),
     })),
+    itemsKind: itemsKindOf(order.items),
     shippingAddressIds: order.shippingAddressIds,
     shipments: order.shipments.map((s) => ({
       addressId: s.addressId,

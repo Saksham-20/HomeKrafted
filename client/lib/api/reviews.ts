@@ -41,6 +41,8 @@ export interface PendingReview {
   vendorName: string;
   imageSrc?: string;
   imagePlaceholder: string;
+  /** Food or gift — the prompt asks about taste or about finish. Optional for older servers. */
+  kind?: "food" | "craft";
 }
 
 export async function createReview(input: CreateReviewInput): Promise<Review> {

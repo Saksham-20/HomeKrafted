@@ -3,13 +3,13 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import clsx from "clsx";
-import { Package, Shirt } from "lucide-react";
+import { Gift, Package, Shirt, UtensilsCrossed } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { Chip } from "@/components/ui/Chip";
 import { getOrderHistory, toOrderEntry, type OrderHistoryEntry, type ReturnToCartResult } from "@/lib/api";
 import { formatCurrency, formatDate } from "@/lib/format";
-import { deriveItemsKind } from "@/lib/kitchen-copy";
+import { deriveItemsKind, ORDER_STAGE_LABEL_CRAFT, ORDER_STAGE_LABEL_FOOD } from "@/lib/kitchen-copy";
 import { needsPayment } from "@/lib/orders/pending-payment";
 import type { Order } from "@/lib/types";
 import { CompletePaymentDialog } from "./CompletePaymentDialog";
@@ -114,7 +114,7 @@ export function OrdersListClient() {
    * row patched by hand would keep saying "Finish paying" over a placed order.
    */
   function applyUpdated(updated: Order) {
-    setEntries((current) => current.map((entry) => (entry.id === updated.id ? toOrderEntry(updated) : entry)));
+    setEntries((current) => current.map((entry) => (entry.id === updated.id ? { ...toOrderEntry(updated), itemsKind: entry.itemsKind } : entry)));
     setPayingOrder((current) => (current && current.id === updated.id ? updated : current));
     // Settled elsewhere (paid in another tab, or cancelled): the row no longer
     // draws "Complete payment", so the button that opened the popup unmounts
@@ -266,6 +266,10 @@ export function OrdersListClient() {
                     <span className={clsx(styles.kindIcon, entry.kind === "laundry" && styles.laundryIcon)}>
                       {entry.kind === "laundry" ? (
                         <Shirt size={18} strokeWidth={1.6} />
+                      ) : entry.itemsKind === "craft" ? (
+                        <Gift size={18} strokeWidth={1.6} aria-hidden="true" />
+                      ) : entry.itemsKind === "food" ? (
+                        <UtensilsCrossed size={18} strokeWidth={1.6} aria-hidden="true" />
                       ) : (
                         <Package size={18} strokeWidth={1.6} />
                       )}
@@ -275,7 +279,10 @@ export function OrdersListClient() {
                         <span className={styles.number}>#{entry.number}</span>
                         <span className={styles.date}>{formatDate(entry.date)}</span>
                       </div>
-                      <span className={styles.summary}>{entry.summary}</span>
+                      <span className={styles.summary}>
+                        {entry.itemsKind === "craft" ? "Gifts · " : entry.itemsKind === "food" ? "Food · " : ""}
+                        {entry.summary}
+                      </span>
                     </div>
                     <div className={styles.rowEnd}>
                       <span
@@ -290,7 +297,13 @@ export function OrdersListClient() {
                             as a state somebody else is working on. Say what
                             it wants (2026-09-04). The button is under the
                             row, and opens `CompletePaymentDialog`. */}
-                        {awaiting ? "Finish paying" : settling ? "Confirming payment" : entry.statusLabel}
+                        {awaiting
+                          ? "Finish paying"
+                          : settling
+                            ? "Confirming payment"
+                            : entry.order?.status === "confirmed" && entry.itemsKind
+                              ? (entry.itemsKind === "food" ? ORDER_STAGE_LABEL_FOOD : ORDER_STAGE_LABEL_CRAFT).confirmed
+                              : entry.statusLabel}
                       </span>
                       <span className={styles.total}>{formatCurrency(entry.total)}</span>
                     </div>

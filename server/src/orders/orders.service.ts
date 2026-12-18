@@ -33,7 +33,11 @@ import {
 import { isOnBreak, shopOnBreak } from '../common/shop-break';
 import { planDelivery } from '../common/delivery/slots';
 
-const ORDER_INCLUDE = { items: true, shipments: true } satisfies Prisma.OrderInclude;
+// Each line's product kind rides along so `mapOrder` can say food or gifts (2026-12-18).
+const ORDER_INCLUDE = {
+  items: { include: { product: { select: { kind: true } } } },
+  shipments: true,
+} satisfies Prisma.OrderInclude;
 
 type Db = PrismaClient | Prisma.TransactionClient;
 
@@ -991,6 +995,7 @@ export class OrdersService {
       this.prisma.order.findMany({
         // Same exclusion as `list` — an abandoned order is not history.
         where: { userId, ...notAbandonedWhere },
+        // Each line's product kind, so a row can say gifts or food (2026-12-18).
         include: ORDER_INCLUDE,
         orderBy: { placedAt: 'desc' },
         take: 100,

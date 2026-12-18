@@ -1,5 +1,5 @@
 import { ConflictException, ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma, ProductKind } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { NotificationsDeliveryService } from '../notifications/notifications-delivery.service';
 import { ReviewAggregatesService } from './review-aggregates.service';
@@ -79,6 +79,8 @@ export class ReviewsService {
       vendorName: string;
       imageSrc?: string;
       imagePlaceholder: string;
+      /** Food or gift, so the prompt can ask about taste or about finish. */
+      kind: ProductKind;
     }[] = [];
 
     for (const item of items) {
@@ -94,6 +96,7 @@ export class ReviewsService {
         vendorName: item.product.vendor.name,
         imageSrc: item.product.images[0]?.src ?? undefined,
         imagePlaceholder: item.product.images[0]?.placeholder ?? item.product.name,
+        kind: item.product.kind,
       });
     }
 

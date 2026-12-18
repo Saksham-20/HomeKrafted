@@ -67,6 +67,8 @@ export function toOrderHistoryEntry(order: OrderWithRelations, mappedOrder: Retu
   return {
     id: order.id,
     kind: 'order' as const,
+    // What the order holds; absent when mixed, so the row stays neutral.
+    itemsKind: mappedOrder.itemsKind,
     number: order.orderNumber,
     date: order.placedAt.toISOString(),
     statusLabel: ORDER_STATUS_LABEL[order.status],

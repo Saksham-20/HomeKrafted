@@ -83,7 +83,11 @@ export function OrderDetailClient({ id }: OrderDetailClientProps) {
           const immediateKind = deriveItemsKind(found.order.items);
           if (immediateKind) {
             if (!cancelled) setOrderKind(immediateKind);
-          } else if (found.order.items.every((item) => item.productId || item.hamperId)) {
+          } else if (
+            // Lines carry `kind` from the server now; fetch products only for a payload that lacks it.
+            found.order.items.some((item) => !item.kind && !item.hamperId) &&
+            found.order.items.every((item) => item.productId || item.hamperId)
+          ) {
             const productIds = Array.from(
               new Set(
                 found.order.items

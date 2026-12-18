@@ -897,6 +897,8 @@ export interface OrderItem {
   price: number;
   /** Which shipping address this line went to (multi-address checkout). */
   addressId: ID;
+  /** The product's kind, when the server sent it (2026-12-18). */
+  kind?: ProductKind;
   giftWrap: boolean;
   /** G4 (2026-12-13): what the buyer asked the maker to put on it. */
   personalisation?: string;
@@ -940,6 +942,8 @@ export interface Order {
   userId: ID;
   status: OrderStatus;
   items: OrderItem[];
+  /** `"food"` / `"craft"` when every line is one kind (hampers count as craft); absent when mixed. */
+  itemsKind?: ProductKind;
   /** Distinct address ids across all items — multi-address checkout. */
   shippingAddressIds: ID[];
   /** Per-address delivery date — one row per entry in `shippingAddressIds`. */

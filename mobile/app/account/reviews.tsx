@@ -167,6 +167,7 @@ export default function ReviewsScreen() {
                   <View style={styles.pendingBody}>
                     <Text variant="cardTitle">{item.name}</Text>
                     <Text variant="small" color="muted">
+                      {item.kind === "craft" ? "Gift · " : item.kind === "food" ? "Food · " : ""}
                       {item.vendorName}
                     </Text>
                   </View>
@@ -184,7 +185,13 @@ export default function ReviewsScreen() {
                     </Text>
                     <StarRating value={rating} onChange={setRating} />
                     <Field
-                      label="What was it like?"
+                      label={
+                        item.kind === "food"
+                          ? "How was it — taste, freshness, packing?"
+                          : item.kind === "craft"
+                            ? "How is it — finish, materials, packing?"
+                            : "What was it like?"
+                      }
                       value={body}
                       onChangeText={setBody}
                       multiline

@@ -134,7 +134,10 @@ export function MyReviewsClient() {
                         <Link href={`/product/${item.slug}`} className={styles.pendingName}>
                           {item.name}
                         </Link>
-                        <span className={styles.pendingMaker}>{item.vendorName}</span>
+                        <span className={styles.pendingMaker}>
+                          {item.kind === "craft" ? "Gift · " : item.kind === "food" ? "Food · " : ""}
+                          {item.vendorName}
+                        </span>
                       </span>
                       {writingFor === item.targetId ? null : (
                         <Button
@@ -152,6 +155,7 @@ export function MyReviewsClient() {
                         targetType={item.targetType}
                         targetId={item.targetId}
                         targetName={item.name}
+                        kind={item.kind}
                         onSubmitted={(review) => handleSubmitted(review, item)}
                         onCancel={() => setWritingFor(null)}
                       />

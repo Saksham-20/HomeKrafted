@@ -31,6 +31,7 @@ import { FlatList, StyleSheet, View } from "react-native";
 import { router } from "expo-router";
 
 import { ORDER_STATUS_LABEL } from "@shared/api/history";
+import { ORDER_STAGE_LABEL_CRAFT, ORDER_STAGE_LABEL_FOOD } from "@shared/kitchen-copy";
 import { formatCurrency, formatDate } from "@shared/format";
 import { needsPayment } from "@shared/orders/pending-payment";
 import type { Order } from "@shared/types";
@@ -68,6 +69,10 @@ function stageOf(order: Order): string {
   // `pending-payment` by design and is not something the buyer owes a payment
   // on now (the server refuses to take it online).
   if (needsPayment(order)) return "Needs payment";
+  // Food is cooked, a gift is made — when the whole order is one kind (2026-12-18).
+  if (order.status === "confirmed" && order.itemsKind) {
+    return (order.itemsKind === "food" ? ORDER_STAGE_LABEL_FOOD : ORDER_STAGE_LABEL_CRAFT).confirmed;
+  }
   return ORDER_STATUS_LABEL[order.status];
 }
 
@@ -75,7 +80,8 @@ function stageOf(order: Order): string {
 function summaryOf(order: Order): string {
   const [first, ...rest] = order.items;
   if (!first) return `${order.items.length} items`;
-  return rest.length ? `${first.name} and ${rest.length} more` : first.name;
+  const tag = order.itemsKind === "craft" ? "Gifts · " : order.itemsKind === "food" ? "Food · " : "";
+  return tag + (rest.length ? `${first.name} and ${rest.length} more` : first.name);
 }
 
 /**
