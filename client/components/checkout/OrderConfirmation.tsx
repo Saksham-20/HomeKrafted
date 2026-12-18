@@ -4,12 +4,14 @@ import { StatusTimeline } from "@/components/ui/StatusTimeline";
 import { getOrderStatusSteps } from "@/lib/api";
 import { formatCurrency } from "@/lib/format";
 import { orderDeliveryWhen } from "@/lib/delivery-slots";
+import { deriveItemsKind, localizeOrderSteps, type CopyKind } from "@/lib/kitchen-copy";
 import { wasPaidFor } from "@/lib/orders/pending-payment";
 import type { Order } from "@/lib/types";
 import styles from "./OrderConfirmation.module.css";
 
 export interface OrderConfirmationProps {
   order: Order;
+  kind?: CopyKind;
   onContinueShopping: () => void;
 }
 
@@ -35,8 +37,9 @@ export interface OrderConfirmationProps {
  * still says `pending-payment` — got a celebration above a timeline whose
  * one dot said the opposite. Pending reads "Almost there", with a clock.
  */
-export function OrderConfirmation({ order, onContinueShopping }: OrderConfirmationProps) {
+export function OrderConfirmation({ order, kind, onContinueShopping }: OrderConfirmationProps) {
   const pending = order.status === "pending-payment";
+  const resolvedKind = kind ?? deriveItemsKind(order.items);
   return (
     <div className={styles.wrap}>
       <div className={styles.header}>
@@ -59,7 +62,7 @@ export function OrderConfirmation({ order, onContinueShopping }: OrderConfirmati
       <div className={styles.card}>
         <StatusTimeline
           orientation="horizontal"
-          steps={getOrderStatusSteps(order.status)}
+          steps={localizeOrderSteps(getOrderStatusSteps(order.status), resolvedKind)}
         />
       </div>
 
@@ -120,7 +123,11 @@ export function OrderConfirmation({ order, onContinueShopping }: OrderConfirmati
 
       <div className={styles.actions}>
         <Button variant="primary" onClick={onContinueShopping}>
-          Continue shopping
+          {resolvedKind === "craft"
+            ? "Browse more gifts"
+            : resolvedKind === "food"
+              ? "Browse more food"
+              : "Continue shopping"}
         </Button>
         <p className={styles.footnote}>
           Track this order any time from Account → Orders.

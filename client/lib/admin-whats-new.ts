@@ -51,6 +51,15 @@ export const SELLER_VISIBILITY_LABEL: Record<SellerVisibility, string> = {
 
 export const ADMIN_WHATS_NEW: AdminWhatsNewEntry[] = [
   {
+    id: "2026-12-18-food-and-gifts-everywhere",
+    date: "2026-12-18",
+    title: "Food reads as food, gifts as gifts — everywhere",
+    summary:
+      "Every screen now follows what is being bought or sold. A gift order says made and packed, a food order cooked and delivered, in the cart, checkout, order pages and messages. Listing forms ask food questions (ingredients, allergens, shelf life) only for food and craft ones (materials, size, care) only for gifts. Admin rows say at a glance whether a maker or listing is food or gifts.",
+    audience: ["shoppers", "homekrafters", "admins"],
+    sellers: "visible",
+  },
+  {
     id: "2026-12-18-food-or-gifts",
     date: "2026-12-18",
     title: "Gift makers no longer see a kitchen",

@@ -63,17 +63,20 @@ export function buyerOrderMessage(
    * this message either names it or says it is coming. It never invents
    * one: `pickupSpot` is NULL until a person types it.
    */
+  const food = context.kind === 'food';
+  const gift = context.kind === 'craft';
+  const order = food ? 'Food order' : gift ? 'Gift order' : 'Order';
+  const ready = food ? 'Cooked and packed. Your food is ready for delivery.' : gift ? 'Your gifts are packed.' : 'Your order is packed.';
   if (context.campus && status === 'packed') {
     return {
-      title: `Order ${orderNumber} is packed`,
+      title: `${order} ${orderNumber} is packed`,
       body: context.pickupSpot
-        ? `Made and boxed up. We’re bringing it onto the ISB campus — collect it from ${context.pickupSpot}`
-        : `Made and boxed up. We’re bringing it onto the ISB campus. ${CAMPUS_PICKUP_FOLLOWUP}`,
+        ? `${ready} We’re bringing it onto the ISB campus — collect it from ${context.pickupSpot}`
+        : `${ready} We’re bringing it onto the ISB campus. ${CAMPUS_PICKUP_FOLLOWUP}`,
     };
   }
 
   const who = makerNoun(context.kind);
-  const food = context.kind === 'food';
   const recipient = context.giftRecipientName?.trim();
 
   switch (status) {
@@ -83,53 +86,57 @@ export function buyerOrderMessage(
     // the payment might not keep.
     case 'pending_payment':
       return {
-        title: `We’ve got order ${orderNumber}`,
-        body: 'Your order is in. We’ll confirm as soon as it is picked up.',
+        title: `We’ve received ${order.toLowerCase()} ${orderNumber}`,
+        body: 'We’ll let you know when it’s accepted.',
       };
     // Paid. Nobody has agreed to make it yet — that is the next message.
     case 'placed':
       return {
-        title: `Order ${orderNumber} is in`,
+        title: `${order} ${orderNumber} is in`,
         body: food
-          ? `Paid, and sent to the ${who}. Nothing is cooked until they accept it — we’ll let you know shortly.`
+          ? `Payment received. The ${who} will prepare your food once they accept the order.`
           : `Paid, and sent to the ${who}. They’ll accept it shortly and we’ll let you know.`,
       };
     // A person on the other end has said yes. This is the one the buyer
     // is actually waiting for.
     case 'confirmed':
       return {
-        title: `Order ${orderNumber} accepted`,
+        title: `${order} ${orderNumber} accepted`,
         body: food
-          ? `The ${who} has accepted your order and will cook it fresh. We’ll message you when it’s packed.`
-          : `The ${who} has accepted your order and started on it. We’ll message you when it’s packed.`,
+          ? `The ${who} has accepted your order. They’ll cook it fresh if it’s prepared to order. We’ll message you when it’s packed.`
+          : gift
+            ? `The ${who} has accepted your gift order and will get the gifts ready. We’ll message you when they’re packed for shipping.`
+            : `The ${who} has accepted your order. We’ll message you when it’s packed.`,
       };
     case 'packed':
       return {
-        title: `Order ${orderNumber} is packed`,
-        body: food ? 'Cooked and packed. It goes out for delivery next.' : 'Made and boxed up. It goes out for delivery next.',
+        title: `${order} ${orderNumber} is packed`,
+        body: `${ready} ${gift ? 'It ships next.' : 'It goes out for delivery next.'}`,
       };
     case 'shipped':
       return {
-        title: `Order ${orderNumber} is on the way`,
-        body: recipient ? `Picked up and on its way to ${recipient}.` : 'Picked up and out for delivery now.',
+        title: `${order} ${orderNumber} is on the way`,
+        body: recipient
+          ? `Picked up and on its way to ${recipient}.`
+          : gift ? 'Your gift parcel has shipped.' : food ? 'Your food is out for delivery.' : 'Your order is on its way.',
       };
     case 'delivered':
       return {
-        title: `Order ${orderNumber} delivered`,
+        title: `${order} ${orderNumber} delivered`,
         body: recipient
-          ? `Delivered to ${recipient}. You can leave a review from your orders page — the ${who} reads every one.`
+          ? `Delivered to ${recipient}. You can leave a review for the ${who} from your orders page.`
           : food
-            ? `Enjoy! You can leave a review from your orders page — the ${who} reads every one.`
-            : `Hope it was worth the wait. You can leave a review from your orders page — the ${who} reads every one.`,
+            ? `Enjoy! You can leave a review for the ${who} from your orders page.`
+            : `You can leave a review for the ${who} from your orders page.`,
       };
     case 'cancelled':
       return {
-        title: `Order ${orderNumber} cancelled`,
+        title: `${order} ${orderNumber} cancelled`,
         body: 'This order has been cancelled. Anything already paid goes back to your Homekrafted wallet.',
       };
     case 'returned':
       return {
-        title: `Return for order ${orderNumber} closed`,
+        title: `Return for ${order.toLowerCase()} ${orderNumber} closed`,
         body: 'Your return has been processed. Check your wallet for the refund.',
       };
     default:
@@ -143,30 +150,37 @@ export function buyerOrderMessage(
  * change the HomeKrafter made themselves. `cancelled` is not here: that
  * message is `notifyHomeKraftersOfCancellation`'s, which callers already use.
  */
-export function makerOrderMessage(status: OrderStatus, orderNumber: string, byCoMaker = false): OrderMessage | null {
+export function makerOrderMessage(
+  status: OrderStatus,
+  orderNumber: string,
+  byCoMaker = false,
+  kind?: BuyerMessageContext['kind'],
+): OrderMessage | null {
+  const order = kind === 'food' ? 'Food order' : kind === 'craft' ? 'Gift order' : 'Order';
+  const pack = kind === 'food' ? 'prepare and pack your food for delivery' : kind === 'craft' ? 'pack your gifts for shipping' : 'pack your items';
   // A shared order (M37): another HomeKrafter can only record their own prep steps.
   if (byCoMaker) {
     if (status === 'confirmed') {
-      return { title: `Order ${orderNumber} accepted by another HomeKrafter`, body: 'This order has items from you and another HomeKrafter. They accepted it; your items still need you.' };
+      return { title: `${order} ${orderNumber} accepted by another HomeKrafter`, body: `Another HomeKrafter accepted their part. Accept yours and ${pack}.` };
     }
     if (status === 'packed') {
-      return { title: `Order ${orderNumber} marked packed by another HomeKrafter`, body: 'It goes out for delivery next, so make sure your items are packed too.' };
+      return { title: `${order} ${orderNumber} marked packed by another HomeKrafter`, body: `They marked their part packed. Make sure to ${pack} too.` };
     }
     return null;
   }
   switch (status) {
     case 'placed':
-      return { title: `Order ${orderNumber} is paid`, body: 'Payment received. Go ahead and accept it in your orders.' };
+      return { title: `${order} ${orderNumber} is paid`, body: `Payment received. Accept it in your orders, then ${pack}.` };
     case 'confirmed':
-      return { title: `Order ${orderNumber} marked accepted`, body: 'Homekrafted marked this order accepted on your behalf.' };
+      return { title: `${order} ${orderNumber} marked accepted`, body: `Homekrafted accepted this order on your behalf. Please ${pack}.` };
     case 'packed':
-      return { title: `Order ${orderNumber} marked packed`, body: 'Homekrafted marked this order packed. It goes out for delivery next.' };
+      return { title: `${order} ${orderNumber} marked packed`, body: `Homekrafted marked this order packed.${kind === 'craft' ? ' Shipping is next.' : kind === 'food' ? ' Delivery is next.' : ''}` };
     case 'shipped':
-      return { title: `Order ${orderNumber} picked up`, body: 'Your order is on its way to the customer.' };
+      return { title: `${order} ${orderNumber} picked up`, body: kind === 'food' ? 'Your food is out for delivery.' : kind === 'craft' ? 'Your gift parcel has shipped.' : 'Your order is on its way to the customer.' };
     case 'delivered':
-      return { title: `Order ${orderNumber} delivered`, body: 'The customer has received it.' };
+      return { title: `${order} ${orderNumber} delivered`, body: kind === 'food' ? 'The customer has received their food.' : kind === 'craft' ? 'The customer has received their gifts.' : 'The customer has received their order.' };
     case 'returned':
-      return { title: `Return closed for order ${orderNumber}`, body: 'The customer’s return on this order has been processed.' };
+      return { title: `Return closed for ${order.toLowerCase()} ${orderNumber}`, body: 'The customer’s return on this order has been processed.' };
     default:
       return null;
   }

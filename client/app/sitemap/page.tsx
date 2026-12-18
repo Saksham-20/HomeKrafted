@@ -3,6 +3,7 @@ import { pageMetadata } from "@/lib/seo";
 import { LegalPage } from "@/components/legal/LegalPage";
 import { SITEMAP_GROUPS } from "@/lib/policies";
 import { RIDER_SITEMAP_GROUP } from "@/lib/rider-legal";
+import { RIDER_ENABLED } from "@/lib/rider-flag";
 
 export const metadata = pageMetadata({
   title: "Homekrafted Sitemap",
@@ -27,7 +28,7 @@ export default function SitemapPage() {
       title="Homekrafted Sitemap"
       intro="Every public page on Homekrafted, grouped the way the footer is."
     >
-      {[...SITEMAP_GROUPS, RIDER_SITEMAP_GROUP].map((group) => (
+      {[...SITEMAP_GROUPS, ...(RIDER_ENABLED ? [RIDER_SITEMAP_GROUP] : [])].map((group) => (
         <section key={group.title}>
           <h2>{group.title}</h2>
           <ul>

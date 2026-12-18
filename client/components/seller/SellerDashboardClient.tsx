@@ -1,5 +1,6 @@
 "use client";
 
+import { makerCopy } from "@/lib/sell/kind-copy";
 import { MoreLink } from "@/components/ui/MoreLink";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
@@ -116,12 +117,13 @@ export function SellerDashboardClient() {
 
   const s = snapshot;
   const food = showsFoodTools(seller.specialties);
+  const copy = makerCopy(seller.specialties);
 
   return (
     <div>
       <SellerPageHeader
         title={`Hi, ${seller.displayName}`}
-        subtitle="Here's how things are going today."
+        subtitle={copy.label ? `Today’s overview for your ${copy.products}.` : "Today’s shop overview."}
       />
 
       {/* Portal changes they have not seen yet; nothing once they're caught up. */}
@@ -162,7 +164,7 @@ export function SellerDashboardClient() {
         <StatCard label="Today's orders" value={String(s?.todayOrdersCount ?? 0)} />
         <StatCard label="Today's revenue" value={formatCurrency(s?.todayRevenue ?? 0)} />
         <StatCard
-          label="Live items"
+          label={copy.food && !copy.gifts ? "Live food listings" : copy.gifts && !copy.food ? "Live gift listings" : "Live listings"}
           value={`${s?.activeListingsCount ?? 0}/${s?.listingsCount ?? 0}`}
           hint={
             (s?.pendingListingsCount ?? 0) > 0
@@ -179,7 +181,7 @@ export function SellerDashboardClient() {
           rule exists anywhere on the server. Only what we know is shown. */}
       <div className={styles.statusCard}>
         <div>
-          <div className={styles.statusTitle}>{food ? "Kitchen" : "Shop"} hours &amp; capacity</div>
+          <div className={styles.statusTitle}>{copy.food && !copy.gifts ? "Kitchen" : "Shop"} hours &amp; capacity</div>
           <div className={styles.statusMeta}>
             {(s?.capacityPerDay ?? 0) > 0 ? (
               <>

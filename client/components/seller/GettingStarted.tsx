@@ -1,5 +1,7 @@
 "use client";
 
+import { useAuth } from "@/lib/auth/AuthContext";
+import { makerCopy } from "@/lib/sell/kind-copy";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { CheckCircle2, Circle } from "lucide-react";
@@ -24,12 +26,19 @@ export function GettingStarted({ snapshot }: { snapshot: SellerDashboardSnapshot
     };
   }, []);
 
+  const { seller } = useAuth();
+  const copy = makerCopy(seller?.specialties);
+  const firstListing = copy.food && copy.gifts ? "food or gift listing" : copy.food ? "food listing" : copy.gifts ? "gift listing" : "listing";
   const steps = gettingStartedSteps({
     profilePercent,
     listingsCount: snapshot.listingsCount,
     activeListingsCount: snapshot.activeListingsCount,
     pendingListingsCount: snapshot.pendingListingsCount,
-  });
+  }).map((step) => ({
+    ...step,
+    label: step.id === "first-product" ? `Add your first ${firstListing}`
+      : step.id === "three-on-sale" ? step.label.replace("products", copy.food && copy.gifts ? "listings" : copy.listings) : step.label,
+  }));
   if (!hasStepsLeft(steps)) return null;
   const done = steps.filter((step) => step.done).length;
 

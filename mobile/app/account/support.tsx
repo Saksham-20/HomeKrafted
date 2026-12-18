@@ -157,7 +157,7 @@ export default function SupportScreen() {
               setSubject(text);
               setSent(false);
             }}
-            example="My order arrived cold"
+            example="Issue with my recent order"
             error={showErrors && subject.trim().length === 0 ? "A few words will do." : null}
           />
           <Field

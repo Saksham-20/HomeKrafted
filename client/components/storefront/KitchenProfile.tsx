@@ -1,14 +1,17 @@
 import clsx from "clsx";
-import { CalendarClock, Clock, Globe, Link2, MessageCircle, Package, Utensils } from "lucide-react";
+import { Calendar, CalendarClock, Clock, Globe, Link2, MessageCircle, Package, Utensils } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import { ImageSlot } from "@/components/placeholder/ImageSlot";
 import { formatCurrency } from "@/lib/format";
+import type { CopyKind } from "@/lib/kitchen-copy";
 import type { VendorAvailability, VendorProfile } from "@/lib/types";
 import styles from "./KitchenProfile.module.css";
 
 export interface KitchenProfileProps {
   profile: VendorProfile;
   vendorName: string;
+  /** Derived from this storefront's live listings (`food` | `craft` | undefined when mixed/unknown). */
+  kind?: CopyKind;
   /**
    * M16 (M2). When present, the facts strip gains a "next available"
    * line and the page lists days the kitchen is closed. Computed by the
@@ -78,10 +81,12 @@ function formatDays(days: number[]): string {
 export function KitchenProfile({
   profile,
   vendorName,
+  kind,
   nextAvailableLabel,
   availability,
   className,
 }: KitchenProfileProps) {
+  const spaceWord = kind === "food" ? "kitchen" : kind === "craft" ? "studio" : "workspace";
   const facts = [
     nextAvailableLabel && {
       key: "next",
@@ -97,7 +102,7 @@ export function KitchenProfile({
     },
     profile.workingDays.length > 0 && {
       key: "days",
-      Icon: Utensils,
+      Icon: kind === "craft" ? Calendar : Utensils,
       label: "Open on",
       value:
         formatDays(profile.workingDays) +
@@ -220,8 +225,8 @@ export function KitchenProfile({
                 <ImageSlot
                   ratio="4/3"
                   src={photo.url}
-                  label={photo.caption ?? `${vendorName} workspace photo`}
-                  alt={photo.caption ?? `Inside ${vendorName}'s workspace`}
+                  label={photo.caption ?? `${vendorName} ${spaceWord} photo`}
+                  alt={photo.caption ?? `Inside ${vendorName}'s ${spaceWord}`}
                   sizes="(max-width: 640px) 100vw, 300px"
                   compact
                 />

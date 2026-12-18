@@ -14,6 +14,7 @@ import {
   getVendorReviews,
 } from "@/lib/api";
 import { describeSlot, firstAvailableSlot } from "@/lib/schedule";
+import { deriveItemsKind } from "@/lib/kitchen-copy";
 import { ownAvatarSrc } from "@/lib/maker-portrait";
 import { absoluteUrl, jsonLdProps, pageMetadata } from "@/lib/seo";
 import styles from "./Storefront.module.css";
@@ -58,6 +59,7 @@ export default async function StorefrontPage({ params }: StorefrontPageProps) {
     getVendorProfile(vendor.slug),
     getVendorAvailability(vendor.slug),
   ]);
+  const storeKind = deriveItemsKind(products);
 
   // The clock is read once, here, and shipped as a string (M16). A
   // component recomputing "the next free slot" during hydration is the
@@ -134,6 +136,7 @@ export default async function StorefrontPage({ params }: StorefrontPageProps) {
           <KitchenProfile
             profile={profile}
             vendorName={vendor.name}
+            kind={storeKind}
             nextAvailableLabel={nextAvailableLabel}
             availability={availability}
           />
@@ -145,7 +148,9 @@ export default async function StorefrontPage({ params }: StorefrontPageProps) {
           From {vendor.name} ({products.length})
         </h2>
         {products.length === 0 ? (
-          <p className={styles.empty}>No products listed yet.</p>
+          <p className={styles.empty}>
+            {vendor.type === "baker" ? "No dishes listed yet." : "No listings yet."}
+          </p>
         ) : (
           <div className={styles.grid}>
             {products.map((product) => (
@@ -175,7 +180,13 @@ export default async function StorefrontPage({ params }: StorefrontPageProps) {
         <ReviewList
           reviews={reviews}
           title={`Reviews (${reviews.length})`}
-          emptyLabel="No reviews yet for this HomeKrafter."
+          emptyLabel={
+            storeKind === "food"
+              ? "No reviews yet for this home kitchen."
+              : storeKind === "craft"
+                ? "No reviews yet for this maker."
+                : "No reviews yet for this HomeKrafter."
+          }
         />
       </section>
     </>

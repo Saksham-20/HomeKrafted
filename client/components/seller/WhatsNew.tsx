@@ -1,5 +1,7 @@
 "use client";
 
+import { useAuth } from "@/lib/auth/AuthContext";
+import { makerCopy } from "@/lib/sell/kind-copy";
 import { useEffect, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/Button";
@@ -48,6 +50,44 @@ function markAllSeen() {
   listeners.forEach((listener) => listener());
 }
 
+function useMakerUpdates() {
+  const { seller } = useAuth();
+  const copy = makerCopy(seller?.specialties);
+  return SELLER_WHATS_NEW.map((entry) => {
+    if (entry.id === "2026-12-18-your-portal-fits-you") {
+      return {
+        ...entry,
+        summary: copy.food && copy.gifts
+          ? "Your portal covers both homemade food and handcrafted gifts."
+          : copy.food ? "Your portal includes tools for your homemade food." : copy.gifts
+            ? "Your portal shows the tools you need to list gifts and manage shipping."
+            : "Your portal follows what you make.",
+        steps: [
+          copy.food ? "Open Snacks menu or Meal plans from the portal. Change your specialties in About you."
+            : "Change what you make in About you.",
+          ...entry.steps.slice(1),
+        ],
+      };
+    }
+    if (entry.id === "2026-12-13-personal-touch-and-breaks") {
+      if (copy.food && !copy.gifts) {
+        return { ...entry, title: "Take a kitchen break", summary: "Pause food orders until the day you return.", steps: [entry.steps[1]] };
+      }
+      return {
+        ...entry,
+        title: "Gift personalisation and shop breaks",
+        summary: "Offer personalised gifts and pause your shop until the day you return.",
+        steps: [
+          "On a gift listing, tick “Can the buyer ask for a personal touch?” and enter a question. Their answer appears on the order.",
+          entry.steps[1],
+          "If a buyer requests gift wrap, the wrapping fee goes to you.",
+        ],
+      };
+    }
+    return entry;
+  });
+}
+
 function Entry({ entry }: { entry: WhatsNewEntry }) {
   return (
     <article className={styles.entry}>
@@ -73,7 +113,7 @@ export function WhatsNewCard() {
   // The server (and first client render) reads as caught up, so nothing
   // flashes; the stored answer takes over after hydration.
   const seen = useSyncExternalStore(subscribe, readSeen, () => NEWEST_ID);
-  const unseen = unseenWhatsNew(SELLER_WHATS_NEW, seen || null);
+  const unseen = unseenWhatsNew(useMakerUpdates(), seen || null);
 
   if (unseen.length === 0) return null;
 
@@ -106,10 +146,11 @@ export function WhatsNewCard() {
 /** `/seller/whats-new` — every update, newest first. Opening it counts as having seen them. */
 export function WhatsNewList() {
   useEffect(markAllSeen, []);
+  const updates = useMakerUpdates();
 
   return (
     <div className={styles.list}>
-      {SELLER_WHATS_NEW.map((entry) => (
+      {updates.map((entry) => (
         <div key={entry.id} className={styles.card}>
           <Entry entry={entry} />
         </div>

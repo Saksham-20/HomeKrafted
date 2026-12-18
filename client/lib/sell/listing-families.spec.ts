@@ -47,6 +47,10 @@ describe("resolveFamily", () => {
   it("falls back to specialties when the category cannot say", () => {
     expect(resolveFamily({ kind: "craft", specialties: ["bath_body"] })).toBe("skin");
     expect(resolveFamily({ kind: "craft", specialties: ["jewellery"] })).toBe("worn");
+    expect(resolveFamily({ kind: "craft", specialties: ["bakery", "jewellery"] })).toBe("worn");
+    expect(resolveFamily({ kind: "food", specialties: ["bath_body", "pickles_preserves"] })).toBe("jarred");
+    expect(resolveFamily({ kind: "craft", categorySlug: "pickles" })).toBe("general");
+    expect(resolveFamily({ kind: "food", categorySlug: "earrings" })).toBe("cooked");
   });
 
   it("does not read a recipient shelf as a product type", () => {
@@ -92,12 +96,10 @@ describe("what each family is asked", () => {
     expect(asksFor("cooked", "material")).toBe(false);
   });
 
-  it("asks a bar of soap what is in it — the binary this breaks", () => {
-    // `bath_body` is filed as craft, so the old `kind === "food"` gate hid
-    // the ingredient question from the one product that goes on skin.
-    expect(requires("skin", "ingredients")).toBe(true);
-    expect(asksFor("skin", "allergens")).toBe(true);
-    // And does not ask it whether it is vegetarian.
+  it("uses craft fields for bath and body gifts", () => {
+    expect(asksFor("skin", "material")).toBe(true);
+    expect(asksFor("skin", "ingredients")).toBe(false);
+    expect(asksFor("skin", "allergens")).toBe(false);
     expect(asksFor("skin", "dietary")).toBe(false);
   });
 
@@ -124,7 +126,7 @@ describe("what each family is asked", () => {
     // screen today — so every live listing has an empty array. Blocking would
     // stop a maker editing a price until they answer a question nobody put to
     // them, which is exactly the bug this form just had with `ingredients`.
-    for (const family of ["cooked", "baked", "jarred", "skin"] as const) {
+    for (const family of ["cooked", "baked", "jarred"] as const) {
       expect(asksFor(family, "allergens")).toBe(true);
       expect(requires(family, "allergens")).toBe(false);
     }
@@ -176,11 +178,9 @@ describe("validation follows the family", () => {
     expect(errors.shelfLife).toBeUndefined();
   });
 
-  it("requires ingredients from a bar of soap", () => {
+  it("allows a bath and body gift without food fields", () => {
     const errors = validateListingForm(values({ kind: "craft" }), "skin");
-    expect(errors.ingredients).toBeDefined();
-    // ...and asks it nothing about being vegetarian.
-    expect(asksFor("skin", "dietary")).toBe(false);
+    expect(hasListingFormErrors(errors)).toBe(false);
   });
 
   it("blocks nothing extra on an unknown shelf", () => {

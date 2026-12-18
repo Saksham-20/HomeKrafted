@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { ShoppingBag } from "lucide-react";
 import { useCart } from "@/lib/cart/CartContext";
 import { formatCurrency } from "@/lib/format";
+import { deriveItemsKind } from "@/lib/kitchen-copy";
 import styles from "./CartBar.module.css";
 
 /**
@@ -31,7 +32,7 @@ import styles from "./CartBar.module.css";
  *   one (M34).
  */
 export function CartBar() {
-  const { count, subtotal, ready } = useCart();
+  const { count, subtotal, ready, items, lineInfo } = useCart();
   // Deliberately still gated on `count`, not on `loadFailed`: a docked
   // bar is not the place to report a failed read, and a bar that appears
   // saying "0 items" would be worse than one that stays away. `/cart`
@@ -41,7 +42,25 @@ export function CartBar() {
   if (!ready || count === 0) return null;
   if (pathname === "/cart" || pathname.startsWith("/checkout")) return null;
 
-  const itemsLabel = `${count} item${count === 1 ? "" : "s"}`;
+  const cartKind = deriveItemsKind(
+    items.map((item) => {
+      const info = lineInfo(item);
+      return { kind: info.kind, isHamper: info.isHamper };
+    }),
+  );
+  const noun =
+    cartKind === "craft"
+      ? count === 1
+        ? "gift"
+        : "gifts"
+      : cartKind === "food"
+        ? count === 1
+          ? "dish"
+          : "dishes"
+        : count === 1
+          ? "item"
+          : "items";
+  const itemsLabel = `${count} ${noun}`;
 
   return (
     <>

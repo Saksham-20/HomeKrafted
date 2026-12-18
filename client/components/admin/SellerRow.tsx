@@ -1,5 +1,6 @@
 "use client";
 
+import { makerCopy } from "@/lib/sell/kind-copy";
 import { useState } from "react";
 import Link from "next/link";
 import { Star } from "lucide-react";
@@ -25,6 +26,7 @@ export interface SellerRowProps {
  * only fetches that seller's profile once it is opened.
  */
 export function SellerRow({ seller, onToggleStatus }: SellerRowProps) {
+  const copy = makerCopy(seller.specialties);
   const suspended = seller.status === "suspended";
   const [verifying, setVerifying] = useState(false);
   const [signIn, setSignIn] = useState(false);
@@ -50,7 +52,7 @@ export function SellerRow({ seller, onToggleStatus }: SellerRowProps) {
           {seller.displayName}
         </Link>
         <span className={styles.meta}>
-          {seller.specialties.map((sp) => SPECIALTY_LABELS[sp]).join(" · ") || "HomeKrafter"} ·
+          {copy.label && `${copy.label} · `}{seller.specialties.map((sp) => SPECIALTY_LABELS[sp]).join(" · ") || "HomeKrafter"} ·
           Since {formatDate(seller.createdAt)}
           {seller.rating ? (
             <>

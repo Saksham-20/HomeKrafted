@@ -105,9 +105,14 @@ export function FollowingClient() {
             Follow a HomeKrafter from their storefront and their new listings will be easy to find
             again.
           </p>
-          <Link href="/shop" className={styles.emptyCta}>
-            Find a HomeKrafter
-          </Link>
+          <div className={styles.emptyActions}>
+            <Link href="/gifts" className={styles.emptyCta}>
+              Browse makers
+            </Link>
+            <Link href="/shop" className={styles.emptyCtaSecondary}>
+              Browse kitchens
+            </Link>
+          </div>
         </div>
       ) : (
         <ul className={styles.list}>

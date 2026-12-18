@@ -12,6 +12,7 @@ import { useCart } from "@/lib/cart/CartContext";
 import { SOLD_OUT_COPY, addToCartErrorMessage } from "@/lib/cart/add-error";
 import { purchasableSku } from "@/lib/cart/purchasable-sku";
 import { formatCurrency } from "@/lib/format";
+import { deriveItemsKind } from "@/lib/kitchen-copy";
 import type { Product } from "@/lib/types";
 import { AccountBackLink } from "./AccountBackLink";
 import styles from "./WishlistPageClient.module.css";
@@ -35,6 +36,19 @@ export function WishlistPageClient({ products, vendorNameById }: WishlistPageCli
   const [moveError, setMoveError] = useState<string | null>(null);
 
   const items = products.filter((product) => productIds.includes(product.id));
+  const wishlistKind = deriveItemsKind(items);
+  const savedNoun =
+    wishlistKind === "craft"
+      ? items.length === 1
+        ? "gift"
+        : "gifts"
+      : wishlistKind === "food"
+        ? items.length === 1
+          ? "dish"
+          : "dishes"
+        : items.length === 1
+          ? "item"
+          : "items";
 
   // Removed from the wishlist only once the cart has it. Before
   // 2026-09-03 this removed first and never heard the refusal, so a
@@ -108,7 +122,7 @@ export function WishlistPageClient({ products, vendorNameById }: WishlistPageCli
         <AccountBackLink />
         <h1 className={styles.title}>Wishlist</h1>
         <p className={styles.subtitle}>
-          {items.length} saved item{items.length === 1 ? "" : "s"}
+          {items.length} saved {savedNoun}
         </p>
       </div>
 
@@ -130,10 +144,15 @@ export function WishlistPageClient({ products, vendorNameById }: WishlistPageCli
         <Card className={styles.empty}>
           <Heart size={22} strokeWidth={1.6} className={styles.emptyIcon} />
           <p className={styles.emptyTitle}>Your wishlist is empty</p>
-          <p className={styles.emptyCopy}>Tap the heart on any product to save it here.</p>
-          <Link href="/shop" className={styles.shopLink}>
-            Browse the shop →
-          </Link>
+          <p className={styles.emptyCopy}>Tap the heart on any gift or dish to save it here.</p>
+          <div className={styles.emptyActions}>
+            <Link href="/gifts" className={styles.shopLink}>
+              Browse gifts →
+            </Link>
+            <Link href="/shop" className={styles.shopLink}>
+              Browse food →
+            </Link>
+          </div>
         </Card>
       ) : (
         <div className={styles.grid}>

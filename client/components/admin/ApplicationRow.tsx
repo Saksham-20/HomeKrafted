@@ -1,5 +1,6 @@
 "use client";
 
+import { makerCopy } from "@/lib/sell/kind-copy";
 import { useState } from "react";
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
@@ -49,6 +50,7 @@ export function ApplicationRow({
   onAssignArea,
   busy,
 }: ApplicationRowProps) {
+  const copy = makerCopy(application.specialties);
   // They are already a HomeKrafter, so this application cannot be
   // approved — `Seller.userId` is unique and the server refuses it. Said
   // here, before the button, for the same reason the out-of-area warning
@@ -83,7 +85,7 @@ export function ApplicationRow({
       <div className={styles.body}>
         <span className={styles.title}>{application.businessName}</span>
         <span className={styles.meta}>
-          {application.specialties?.map((specialty) => SPECIALTY_LABELS[specialty]).join(" · ") ||
+          {copy.label && `${copy.label} · `}{application.specialties?.map((specialty) => SPECIALTY_LABELS[specialty]).join(" · ") ||
             CATEGORY_LABEL[application.category]} · {application.city}
           {/* Where they actually are (M36) — an admin ringing somebody in
               Faridabad should know that before they pick up, and the city
@@ -192,14 +194,14 @@ export function ApplicationRow({
               Website
             </a>
           )}
-          {application.fssaiNumber && <span>FSSAI {application.fssaiNumber}</span>}
+          {copy.food && application.fssaiNumber && <span>FSSAI {application.fssaiNumber}</span>}
           {application.yearsMaking !== undefined && (
             <span>
               {application.yearsMaking} {application.yearsMaking === 1 ? "year" : "years"} making
             </span>
           )}
           {application.capacityPerDay !== undefined && (
-            <span>{application.capacityPerDay}/day</span>
+            <span>{application.capacityPerDay} {copy.food && !copy.gifts ? "food orders" : copy.gifts && !copy.food ? "gift orders" : "orders"} per day</span>
           )}
           {application.invitedByCode ? <span>Invited with code {application.invitedByCode}</span> : null}
         </span>
@@ -210,8 +212,7 @@ export function ApplicationRow({
       {confirmingReject ? (
         <span className={styles.confirmReject} role="group" aria-label={`Reject ${application.businessName}'s application?`}>
           <span className={styles.confirmRejectText}>
-            Reject {application.businessName}&rsquo;s application? They will be told their
-            application was not taken forward. This cannot be undone from here.
+            Reject {application.businessName}&rsquo;s{copy.label ? ` ${copy.label.toLowerCase()}` : ""} application?
           </span>
           <span className={styles.confirmRejectActions}>
             <Button

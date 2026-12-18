@@ -1,5 +1,6 @@
 "use client";
 
+import { listingKindLabel } from "@/lib/sell/kind-copy";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/Button";
@@ -201,7 +202,7 @@ export function AdminListingEditorClient({ productId }: AdminListingEditorClient
     setFieldErrors({});
     setError(undefined);
     setSaving(true);
-    const input = toSellerListingInput(values);
+    const input = toSellerListingInput(values, familyOf(values));
     try {
       await updateProductAdmin(productId, input);
       router.push("/admin/catalog");
@@ -264,7 +265,7 @@ export function AdminListingEditorClient({ productId }: AdminListingEditorClient
       <AdminPageHeader
         back={{ href: "/admin/catalog", label: "Catalog" }}
         title="Edit listing"
-        subtitle={values.name}
+        subtitle={`${listingKindLabel(values.kind)} · ${values.name}`}
       />
       <FormPage
         sections={[...LISTING_FORM_SECTIONS, MERCHANDISING_SECTION].map((s) => ({ ...s }))}

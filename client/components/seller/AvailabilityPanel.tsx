@@ -1,5 +1,6 @@
 "use client";
 
+import { makerCopy } from "@/lib/sell/kind-copy";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import clsx from "clsx";
@@ -134,11 +135,13 @@ export function AvailabilityPanel({ food }: { food: boolean }) {
   const pendingCount = rowsWithState.filter((r) => r.canonicalState === "submitted").length;
   const changesCount = rowsWithState.filter((r) => r.canonicalState === "changes_requested").length;
 
+  const copy = makerCopy(seller?.specialties);
+
   return (
     <Card className={styles.card}>
       <div className={styles.head}>
         <div>
-          <h2 className={styles.title}>{food ? <>Today&rsquo;s menu</> : "Your products"}</h2>
+          <h2 className={styles.title}>{copy.food && copy.gifts ? "Food and gift availability" : copy.gifts ? "Gift availability" : food ? "Food availability" : "Availability"}</h2>
           <p className={styles.sub}>
             {rows.length === 0
               ? failedSources.length > 0

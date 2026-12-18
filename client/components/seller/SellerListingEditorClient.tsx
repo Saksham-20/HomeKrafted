@@ -1,5 +1,6 @@
 "use client";
 
+import { listingKindLabel } from "@/lib/sell/kind-copy";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { focusFirstError } from "@/components/portal/focus-first-error";
@@ -312,7 +313,7 @@ export function SellerListingEditorClient({ productId, duplicateFrom }: SellerLi
     setFieldErrors({});
     setError(undefined);
     setSaving(true);
-    const input = toSellerListingInput(values);
+    const input = toSellerListingInput(values, familyOf(values));
     try {
       if (isEdit && productId) {
         await updateSellerListing(seller.vendorId, productId, input);
@@ -356,8 +357,8 @@ export function SellerListingEditorClient({ productId, duplicateFrom }: SellerLi
   return (
     <div>
       <SellerPageHeader
-        back={{ href: "/seller/listings", label: "Products" }}
-        title={isEdit ? "Edit product" : "Add a product"}
+        back={{ href: "/seller/listings", label: "Listings" }}
+        title={valuesState.categoryId ? `${isEdit ? "Edit" : "Add"} ${listingKindLabel(valuesState.kind).toLowerCase()}` : "Add a listing"}
         subtitle={
           isEdit
             ? valuesState.name
@@ -365,10 +366,10 @@ export function SellerListingEditorClient({ productId, duplicateFrom }: SellerLi
               ? `A copy of “${copiedFrom}”. Give it its own name and photos, check the rest, and submit.`
               : guided
               ? "Four questions, and you are done."
-              : "Everything about the product on one page."
+              : "Choose a shelf to see the questions for your food or gift listing."
         }
       />
-      <ModerationNotice status={review.status} note={review.note} />
+      <ModerationNotice status={review.status} note={review.note} kind={valuesState.categoryId ? valuesState.kind : undefined} />
 
       {restoredDraft && (
         <Notice

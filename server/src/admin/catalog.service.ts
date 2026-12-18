@@ -672,6 +672,7 @@ export class AdminCatalogService {
       void this.moderationNotifications.productDecided({
         userId: existing.vendor.seller.userId,
         productName: existing.name,
+        listingKind: updated.kind,
         productId: id,
         status: updated.moderationStatus,
         reason: dto.reason?.trim(),

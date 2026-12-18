@@ -25,6 +25,7 @@ import { router, usePathname } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { formatCurrency } from "@shared/format";
+import { deriveItemsKind } from "@shared/kitchen-copy";
 
 import { Button } from "@/components/Button";
 import { Text } from "@/components/Text";
@@ -41,6 +42,20 @@ export function CartBar() {
   if (!cart.ready || cart.count === 0) return null;
   if (CART_BAR_HIDDEN_ON.some((route) => pathname.startsWith(route)) || pathname.startsWith("/seller")) return null;
 
+  const cartKind = deriveItemsKind(cart.items);
+  const countNoun =
+    cartKind === "craft"
+      ? cart.count === 1
+        ? "gift"
+        : "gifts"
+      : cartKind === "food"
+        ? cart.count === 1
+          ? "dish"
+          : "dishes"
+        : cart.count === 1
+          ? "item"
+          : "items";
+
   return (
     <View
       style={[
@@ -51,7 +66,7 @@ export function CartBar() {
     >
       <View style={styles.text}>
         <Text variant="cardTitle" color="onPine">
-          {`${cart.count} ${cart.count === 1 ? "item" : "items"}`}
+          {`${cart.count} ${countNoun}`}
         </Text>
         <Text variant="small" color="onPine">
           {formatCurrency(cart.total)}

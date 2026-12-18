@@ -1015,7 +1015,8 @@ describe("the account-deletion page (R6a) — the page Google Play asks for", ()
     expect(RIDER_PUBLIC_PATHS).toContain(page.path);
     expect(RIDER_SITEMAP_GROUP.links).toContainEqual({ label: page.title, href: page.path });
     const publicRoutes = read("../e2e/tests/public-routes.ts");
-    const listed = [...stripComments(publicRoutes).matchAll(/^\s*'(\/[^']*)',?$/gm)].map((match) => match[1]);
+    // Any quoted path: the rider ones sit in a flag-gated spread (lib/rider-flag.ts).
+    const listed = [...stripComments(publicRoutes).matchAll(/'(\/[^']*)'/g)].map((match) => match[1]);
     expect(listed).toContain("/rider/delete-account");
     // Every rider route the sitemap lists is one the axe gate walks.
     for (const path of RIDER_PUBLIC_PATHS) expect({ path, gated: listed.includes(path) }).toEqual({ path, gated: true });

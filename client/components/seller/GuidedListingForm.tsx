@@ -35,7 +35,7 @@ import {
   variantLabelError,
   type ListingFormErrors,
 } from "@/lib/sell/listing-input";
-import { FAMILY_FIELDS, resolveFamily, type FamilyFieldKey } from "@/lib/sell/listing-families";
+import { ALLERGEN_NONE, ALLERGEN_OPTIONS, FAMILY_FIELDS, resolveFamily, type FamilyFieldKey } from "@/lib/sell/listing-families";
 import { ColourSwatches } from "./ColourSwatches";
 import { parentForSuggestion } from "@/lib/taxonomy-actions";
 import { buildShelfPicks } from "@/lib/sell/shelf-picks";
@@ -196,6 +196,8 @@ export function GuidedListingForm({
 
   const isCraft = values.kind === "craft";
   const rows = values.weightRows;
+  const variantNoun = isCraft ? "size" : "portion";
+  const variantTitle = isCraft ? "Size" : "Portion";
 
   /**
    * Which half's shelves are on screen — a view filter, not a stored
@@ -209,7 +211,8 @@ export function GuidedListingForm({
 
   // Follows the browse filter rather than `isCraft`, so it shows a relevant
   // example before a shelf (and so `kind`) has actually been picked.
-  const namePlaceholder = shelfSide === "craft" ? CRAFT_PLACEHOLDER : FOOD_PLACEHOLDER;
+  const nameKind = values.categoryId ? values.kind : shelfSide;
+  const namePlaceholder = nameKind === "craft" ? CRAFT_PLACEHOLDER : FOOD_PLACEHOLDER;
 
   /*
     What the last step asks, from the same family table the long form and
@@ -287,7 +290,8 @@ export function GuidedListingForm({
       kind,
       categoryIds: keptExtras,
       // Gifts are posted; only food asks how it travels (`toSellerListingInput`).
-      shippingScope: kind === "craft" ? "national" : values.shippingScope,
+      shippingScope: kind === "craft" ? "national" : isCraft ? "local" : values.shippingScope,
+      ...(kind !== values.kind ? { prepTimeMins: "", isHamper: false } : {}),
     });
   }
 
@@ -398,9 +402,9 @@ export function GuidedListingForm({
   function blockingIssue(index: number): Issue | undefined {
     if (index === 1) {
       if (!values.name.trim()) {
-        return { message: "Give it a name — whatever you call it when somebody asks.", fieldId: listingFieldId("name") };
+        return { message: nameKind === "craft" ? "Give your gift a name." : "Give your food listing a name.", fieldId: listingFieldId("name") };
       }
-      if (!values.categoryId) return { message: "Pick the shelf it belongs on." };
+      if (!values.categoryId) return { message: nameKind === "craft" ? "Pick a gift shelf." : "Pick a food shelf." };
     }
     if (index === 2) {
       // Every variant needs a price
@@ -408,7 +412,7 @@ export function GuidedListingForm({
         const row = rows[i];
         if (!row.price || Number(row.price) <= 0) {
           return {
-            message: rows.length > 1 ? `Size ${i + 1} needs a price.` : "Put in a price.",
+            message: rows.length > 1 ? `${variantTitle} ${i + 1} needs a price.` : "Put in a price.",
             fieldId: listingFieldId("weightRows", i),
           };
         }
@@ -416,7 +420,7 @@ export function GuidedListingForm({
           return {
             message:
               rows.length > 1
-                ? `Size ${i + 1}: the usual price has to be higher than the offer price.`
+                ? `${variantTitle} ${i + 1}: the usual price has to be higher than the offer price.`
                 : "The usual price has to be higher than the offer price.",
             fieldId: listingFieldId("mrp", i),
           };
@@ -426,7 +430,7 @@ export function GuidedListingForm({
     if (index === 3) {
       if (!values.description.trim()) {
         return {
-          message: "Write a line or two about it — this is what a buyer reads before deciding.",
+          message: isCraft ? "Describe the gift and how you make it." : "Describe the food and how you prepare it.",
           fieldId: listingFieldId("description"),
         };
       }
@@ -434,11 +438,11 @@ export function GuidedListingForm({
         return {
           message: isCraft
             ? "Say how many days you need to make and send it."
-            : "Say how much notice you need, in minutes.",
+            : "Say how many minutes you need to prepare the food.",
           fieldId: listingFieldId("prepTimeMins"),
         };
       }
-      if (values.isPersonalisable && !values.personalisationPrompt.trim()) {
+      if (isCraft && values.isPersonalisable && !values.personalisationPrompt.trim()) {
         return { message: "Say what you want to ask the buyer for.", fieldId: listingFieldId("personalisationPrompt") };
       }
     }
@@ -554,7 +558,7 @@ export function GuidedListingForm({
         {step === 1 && (
           <div className={styles.stepBody} key="step-1">
             <label className={styles.field}>
-              <span className={styles.question}>What do you call it?</span>
+              <span className={styles.question}>{nameKind === "craft" ? "What do you call this gift?" : "What do you call this food listing?"}</span>
               <input
                 id={listingFieldId("name")}
                 className={styles.bigInput}
@@ -687,7 +691,7 @@ export function GuidedListingForm({
                       className={styles.removeVariant}
                       onClick={() => removeRow(index)}
                       disabled={rows.length <= 1}
-                      aria-label={`Remove size ${row.label || index + 1}`}
+                      aria-label={`Remove ${variantNoun} ${row.label || index + 1}`}
                     >
                       <X size={16} strokeWidth={1.8} aria-hidden="true" />
                     </button>
@@ -696,7 +700,7 @@ export function GuidedListingForm({
                   <div className={styles.variantGrid}>
                     <label className={styles.field}>
                       <span className={styles.question}>
-                        Size <span className={styles.optional}>optional</span>
+                        {isCraft ? "Size" : "Weight or portion"} <span className={styles.optional}>optional</span>
                       </span>
                       <input
                         className={styles.bigInput}
@@ -796,7 +800,7 @@ export function GuidedListingForm({
                         min={0}
                         value={row.stock}
                         onChange={(event) => updateRow(index, { stock: event.target.value })}
-                        placeholder="How many are ready?"
+                        placeholder={isCraft ? "How many gifts are ready?" : "How many portions or packs are available?"}
                       />
                     </label>
                   </div>
@@ -861,12 +865,12 @@ export function GuidedListingForm({
 
             <button type="button" className={styles.addVariantButton} onClick={addRow}>
               <Plus size={16} strokeWidth={2} aria-hidden="true" />
-              Add another size
+              Add another {variantNoun}
             </button>
 
             {rows.length <= 1 && (
               <p className={styles.help}>
-                Leave the size empty and we will just call it “{DEFAULT_SIZE_LABEL}”.
+                Leave the {variantNoun} label empty and we will just call it “{DEFAULT_SIZE_LABEL}”.
               </p>
             )}
           </div>
@@ -904,11 +908,7 @@ export function GuidedListingForm({
                       id={listingFieldId("ingredients")}
                       value={values.ingredients ?? ""}
                       onChange={(event) => set("ingredients", event.target.value)}
-                      placeholder={
-                        family === "skin"
-                          ? "e.g. Coconut oil, shea butter, lavender essential oil"
-                          : "e.g. Roasted peanuts, jaggery, cardamom, ghee"
-                      }
+                      placeholder="e.g. Roasted peanuts, jaggery, cardamom, ghee"
                     />
                   </label>
                 )}
@@ -924,9 +924,7 @@ export function GuidedListingForm({
                         placeholder={
                           family === "worn"
                             ? "e.g. 5 cm drop, adjustable"
-                            : isCraft
-                              ? "e.g. 15 × 10 × 5 cm"
-                              : "e.g. 500 ml jar, 20 × 15 cm box"
+                            : "e.g. 15 × 10 × 5 cm"
                         }
                       />
                     </label>
@@ -934,28 +932,28 @@ export function GuidedListingForm({
                   {asks("material") && (
                     <label className={styles.field}>
                       <span className={styles.question}>
-                        {family === "jarred" ? "Packaging" : "Material"} {tag("material")}
+                        Material {tag("material")}
                       </span>
                       <input
                         className={styles.bigInput}
                         id={listingFieldId("material")}
                       value={values.material}
                         onChange={(event) => set("material", event.target.value)}
-                        placeholder={family === "jarred" ? "e.g. Glass jar, 250 g" : "e.g. Brass, glass beads"}
+                        placeholder={family === "skin" ? "e.g. Shea butter, coconut oil" : "e.g. Brass, glass beads"}
                       />
                     </label>
                   )}
                   {asks("shelfLife") && (
                     <label className={styles.field}>
                       <span className={styles.question}>
-                        {family === "skin" ? "Use within" : "Shelf life"} {tag("shelfLife")}
+                        Shelf life {tag("shelfLife")}
                       </span>
                       <input
                         className={styles.bigInput}
                         id={listingFieldId("shelfLife")}
                       value={values.shelfLife ?? ""}
                         onChange={(event) => set("shelfLife", event.target.value)}
-                        placeholder={family === "skin" ? "e.g. 12 months after opening" : "e.g. 30 days from dispatch"}
+                        placeholder="e.g. 30 days from dispatch"
                       />
                     </label>
                   )}
@@ -999,6 +997,29 @@ export function GuidedListingForm({
                   </label>
                 )}
               </div>
+            )}
+
+            {asks("allergens") && (
+              <fieldset className={styles.fieldset}>
+                <legend className={styles.question}>
+                  Food allergens <span className={styles.optional}>optional</span>
+                </legend>
+                <p className={styles.aside}>Choose every allergen the food contains, or select “None of these”.</p>
+                <div className={styles.chipGroup}>
+                  {[ALLERGEN_NONE, ...ALLERGEN_OPTIONS].map((allergen) => (
+                    <Chip
+                      key={allergen}
+                      label={allergen}
+                      selected={values.allergens.includes(allergen)}
+                      onClick={() => set("allergens", values.allergens.includes(allergen)
+                        ? values.allergens.filter((value) => value !== allergen)
+                        : allergen === ALLERGEN_NONE
+                          ? [ALLERGEN_NONE]
+                          : [...values.allergens.filter((value) => value !== ALLERGEN_NONE), allergen])}
+                    />
+                  ))}
+                </div>
+              </fieldset>
             )}
 
             {!isCraft && (
@@ -1093,9 +1114,9 @@ export function GuidedListingForm({
                   onClick={() => set("fulfilment", "made_to_order")}
                   aria-pressed={values.fulfilment === "made_to_order"}
                 >
-                  <span className={styles.choiceTitle}>Made to order</span>
+                  <span className={styles.choiceTitle}>{isCraft ? "Made to order" : "Prepared to order"}</span>
                   <span className={styles.choiceHint}>
-                    You need advance notice to make it
+                    {isCraft ? "You need time to make the gift." : "You need advance notice to prepare the food."}
                   </span>
                 </button>
               </div>
@@ -1119,16 +1140,16 @@ export function GuidedListingForm({
               </label>
             )}
 
-            <label className={styles.checkRow}>
+            {isCraft && <label className={styles.checkRow}>
               <input
                 type="checkbox"
                 checked={values.isPersonalisable}
                 onChange={(event) => set("isPersonalisable", event.target.checked)}
               />
               <span>Can the buyer ask for a personal touch? (name, colour, message)</span>
-            </label>
+            </label>}
 
-            {values.isPersonalisable && (
+            {isCraft && values.isPersonalisable && (
               <label className={styles.field}>
                 <span className={styles.question}>What should we ask them for?</span>
                 <input
@@ -1172,7 +1193,7 @@ export function GuidedListingForm({
                   compact
                 />
                 <div>
-                  <span className={styles.previewName}>{values.name || "Your product"}</span>
+                  <span className={styles.previewName}>{values.name || (isCraft ? "Your gift" : "Your food listing")}</span>
                   <span className={styles.previewPrice}>
                     {markup.customerPrice > 0 ? formatCurrency(markup.customerPrice) : "—"}
                     {offerByRow[0] && Number(rows[0]?.mrp) > markup.customerPrice && (
@@ -1192,7 +1213,7 @@ export function GuidedListingForm({
                         const size = r.label.trim();
                         const chipLabel = colour
                           ? size ? `${size} · ${colour}` : colour
-                          : size || `Size ${i + 1}`;
+                          : size || `${variantTitle} ${i + 1}`;
                         return (
                           <span key={i} className={styles.previewSizeChip}>{chipLabel}</span>
                         );

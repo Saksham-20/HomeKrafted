@@ -1,5 +1,6 @@
 "use client";
 
+import { makerCopy } from "@/lib/sell/kind-copy";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Plus } from "lucide-react";
@@ -51,6 +52,8 @@ export function ListingsClient() {
   const searchParams = useSearchParams();
   const justSubmitted = searchParams.get("submitted") === "1";
   const { ready, seller } = useAuth();
+  const copy = makerCopy(seller?.specialties);
+  const addLabel = copy.food === copy.gifts ? "Add a listing" : copy.food ? "Add a food listing" : "Add a gift listing";
   const [products, setProducts] = useState<Product[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [loading, setLoading] = useState(true);
@@ -145,7 +148,7 @@ export function ListingsClient() {
   if (loadError) {
     return (
       <div>
-        <SellerPageHeader title="Products" />
+        <SellerPageHeader title={copy.food && copy.gifts ? "Food & gift listings" : copy.food ? "Food listings" : copy.gifts ? "Gift listings" : "Products"} />
         <Notice
           tone="danger"
           actions={
@@ -174,18 +177,18 @@ export function ListingsClient() {
 
   const header = (
     <SellerPageHeader
-      title="Products"
+      title={copy.food && copy.gifts ? "Food & gift listings" : copy.food ? "Food listings" : copy.gifts ? "Gift listings" : "Products"}
       subtitle={
         loading
           ? undefined
-          : `${products.length} product${products.length === 1 ? "" : "s"}${
+          : `${products.length} listing${products.length === 1 ? "" : "s"}${
               counts.waiting > 0 ? ` · ${counts.waiting} waiting for approval` : ""
             }${counts.soldout > 0 ? ` · ${counts.soldout} sold out` : ""}`
       }
       actions={
         <Button variant="primary" size="sm" onClick={() => router.push("/seller/listings/new")}>
           <Plus size={16} strokeWidth={2} aria-hidden="true" />
-          Add a product
+          {addLabel}
         </Button>
       }
     />
@@ -206,8 +209,8 @@ export function ListingsClient() {
         {header}
         <EmptyState
           title="Nothing listed yet."
-          body="Your first product is four questions away — a photo, what it is, what it costs and a few words. It goes to a quick review, then it is live."
-          action={{ href: "/seller/listings/new", label: "Add your first product" }}
+          body={`Add photos, a price and a description for your ${copy.products}. Your listing goes live after review.`}
+          action={{ href: "/seller/listings/new", label: addLabel }}
         />
       </div>
     );
@@ -249,10 +252,10 @@ export function ListingsClient() {
       <Toolbar
         search={
           <SearchField
-            placeholder="Search your products…"
+            placeholder={`Search your ${copy.listings}…`}
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            aria-label="Search your products"
+            aria-label={`Search your ${copy.listings}`}
           />
         }
       >

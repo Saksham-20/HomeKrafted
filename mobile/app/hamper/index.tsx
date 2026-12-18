@@ -32,6 +32,12 @@ export default function HamperScreen() {
     () => new Map((vendors.data ?? []).map((v) => [v.id, v.name])),
     [vendors.data],
   );
+  const hamperCategories = useMemo(() => {
+    const usedIds = new Set((products.data ?? []).map((p) => p.categoryId));
+    return (categories.data ?? []).filter(
+      (cat) => cat.group === "craft" || usedIds.has(cat.id),
+    );
+  }, [categories.data, products.data]);
 
   return (
     <ProductGridScreen
@@ -40,7 +46,7 @@ export default function HamperScreen() {
       noun={{ one: "hamper", many: "hampers" }}
       surface="hamper"
       products={products.data ?? []}
-      categories={categories.data ?? []}
+      categories={hamperCategories}
       occasions={occasions.data ?? []}
       vendorNameById={vendorNameById}
       loading={!ready || products.isPending || vendors.isPending || categories.isPending}

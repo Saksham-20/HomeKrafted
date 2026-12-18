@@ -31,10 +31,35 @@ export const GENERAL_LOADING = [
   "Checking today's dabbas…",
 ] as const;
 
+/** Food-only page/route loads (e.g. /shop). */
+export const FOOD_LOADING = [
+  "Checking today's dabbas…",
+  "Getting the home kitchens ready…",
+  "Checking what's cooking today…",
+] as const;
+
+/** Gift-only page/route loads (e.g. /gifts, /hamper). */
+export const GIFT_LOADING = [
+  "Getting the makers' shelves ready…",
+  "Unwrapping today's handmade pieces…",
+] as const;
+
 /** Placing an order — the wait while the order is written down. */
 export const CHECKOUT_LOADING = [
-  "Sending your order to the maker…",
+  "Sending your order to the HomeKrafter…",
   "Confirming your order…",
+] as const;
+
+/** Placing a food order. */
+export const CHECKOUT_FOOD_LOADING = [
+  "Sending your order to the kitchen…",
+  "Confirming your food order…",
+] as const;
+
+/** Placing a handcrafted gift or hamper order. */
+export const CHECKOUT_GIFT_LOADING = [
+  "Sending your order to the maker…",
+  "Confirming your gift order…",
 ] as const;
 
 /** Wallet: top-ups, balance reads, anything counting money. */
@@ -111,3 +136,68 @@ export const ORDER_STAGE_LABEL = {
   shipped: "On its way",
   delivered: "Delivered",
 } as const;
+
+/** Food-specific order stages when every line in the order is food. */
+export const ORDER_STAGE_LABEL_FOOD = {
+  placed: "Order received",
+  confirmed: "Being cooked fresh",
+  packed: "Cooked & packed",
+  shipped: "On its way",
+  delivered: "Delivered",
+} as const;
+
+/** Gift-specific order stages when every line in the order is a craft or hamper. */
+export const ORDER_STAGE_LABEL_CRAFT = {
+  placed: "Order received",
+  confirmed: "Being made now",
+  packed: "Packed with care",
+  shipped: "On its way",
+  delivered: "Delivered",
+} as const;
+
+export type CopyKind = "food" | "craft";
+
+/** Checkout wait line tailored to food vs gifts when known. */
+export function checkoutLoadingForKind(kind?: CopyKind): string {
+  const set =
+    kind === "food"
+      ? CHECKOUT_FOOD_LOADING
+      : kind === "craft"
+        ? CHECKOUT_GIFT_LOADING
+        : CHECKOUT_LOADING;
+  return kitchenLoading("checkout", set);
+}
+
+/**
+ * Derive `"food"` or `"craft"` when a collection of items is homogeneous;
+ * returns `undefined` when mixed or unknown so callers stay neutral.
+ */
+export function deriveItemsKind(
+  items: ReadonlyArray<{ kind?: CopyKind; isHamper?: boolean; hamperId?: string }>,
+): CopyKind | undefined {
+  if (items.length === 0) return undefined;
+  if (items.every((item) => Boolean(item.isHamper || item.hamperId) || item.kind === "craft")) {
+    return "craft";
+  }
+  if (items.every((item) => !item.isHamper && !item.hamperId && item.kind === "food")) {
+    return "food";
+  }
+  return undefined;
+}
+
+/**
+ * Map neutral `ORDER_STAGE_LABEL` steps to food-specific or gift-specific
+ * stage labels when the order's kind is known.
+ */
+export function localizeOrderSteps<T extends { label: string; done: boolean; current?: boolean }>(
+  steps: readonly T[],
+  kind?: CopyKind,
+): T[] {
+  if (!kind) return [...steps];
+  const labels = kind === "food" ? ORDER_STAGE_LABEL_FOOD : ORDER_STAGE_LABEL_CRAFT;
+  return steps.map((step) => {
+    if (step.label === ORDER_STAGE_LABEL.confirmed) return { ...step, label: labels.confirmed };
+    if (step.label === ORDER_STAGE_LABEL.packed) return { ...step, label: labels.packed };
+    return step;
+  });
+}

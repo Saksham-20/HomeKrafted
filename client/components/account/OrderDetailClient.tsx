@@ -11,18 +11,18 @@ import { OrderResolutionPanel } from "./OrderResolutionPanel";
 import { CompletePaymentPanel } from "./CompletePaymentPanel";
 import { ParcelTracking } from "@/components/shipping/ParcelTracking";
 import { getOrderConsignments } from "@/lib/api/shipping";
-import {
-  getAddressById,
-  getOrderHistoryEntry,
-  toOrderEntry,
-  type OrderHistoryEntry,
-} from "@/lib/api";
+import { getAddressById, getOrderHistoryEntry, getProductsByIds, toOrderEntry, type OrderHistoryEntry } from "@/lib/api";
 import { formatCurrency, formatDate } from "@/lib/format";
 import { orderDeliveryWhen } from "@/lib/delivery-slots";
 import { paymentSummaryLabel, wasPaidFor } from "@/lib/orders/pending-payment";
 import type { Address } from "@/lib/types";
 import { paymentMethodLabel } from "@/lib/orders/payment-method";
-import { kitchenLoading } from "@/lib/kitchen-copy";
+import {
+  deriveItemsKind,
+  kitchenLoading,
+  localizeOrderSteps,
+  type CopyKind,
+} from "@/lib/kitchen-copy";
 import styles from "./OrderDetailClient.module.css";
 
 export interface OrderDetailClientProps {
@@ -38,6 +38,7 @@ export interface OrderDetailClientProps {
  */
 export function OrderDetailClient({ id }: OrderDetailClientProps) {
   const [entry, setEntry] = useState<OrderHistoryEntry | null | undefined>(undefined);
+  const [orderKind, setOrderKind] = useState<CopyKind | undefined>(undefined);
   const [addresses, setAddresses] = useState<Record<string, Address>>({});
   /**
    * The read failed — as distinct from `entry === null`, which is "there
@@ -77,6 +78,33 @@ export function OrderDetailClient({ id }: OrderDetailClientProps) {
           }),
         );
         if (!cancelled) setAddresses(resolved);
+
+        if (found?.order) {
+          const immediateKind = deriveItemsKind(found.order.items);
+          if (immediateKind) {
+            if (!cancelled) setOrderKind(immediateKind);
+          } else if (found.order.items.every((item) => item.productId || item.hamperId)) {
+            const productIds = Array.from(
+              new Set(
+                found.order.items
+                  .map((item) => item.productId)
+                  .filter((pid): pid is string => Boolean(pid)),
+              ),
+            );
+            if (productIds.length > 0) {
+              const products = await getProductsByIds(productIds).catch(() => []);
+              const byId = new Map(products.map((product) => [product.id, product]));
+              const derived = deriveItemsKind(
+                found.order.items.map((item) => {
+                  if (item.hamperId) return { isHamper: true };
+                  const prod = item.productId ? byId.get(item.productId) : undefined;
+                  return { kind: prod?.kind, isHamper: prod?.isHamper };
+                }),
+              );
+              if (!cancelled) setOrderKind(derived);
+            }
+          }
+        }
       },
     ).catch(() => {
       // Covers both legs: the history read and the address resolution
@@ -169,7 +197,7 @@ export function OrderDetailClient({ id }: OrderDetailClientProps) {
       <ParcelTracking load={loadParcels} />
 
       <Card className={styles.statusCard}>
-        <StatusTimeline orientation="horizontal" steps={entry.steps} />
+        <StatusTimeline orientation="horizontal" steps={localizeOrderSteps(entry.steps, orderKind)} />
       </Card>
 
       {/* Delivery is the only moment a review can be written (the server
@@ -186,7 +214,11 @@ export function OrderDetailClient({ id }: OrderDetailClientProps) {
           <div className={styles.actionsButtons}>
             <ReorderButton orderId={order.id} />
             <Link href="/account/reviews" className={styles.actionLink}>
-              Review these items
+              {orderKind === "craft"
+                ? "Review these gifts"
+                : orderKind === "food"
+                  ? "Review these dishes"
+                  : "Review these items"}
             </Link>
           </div>
         </Card>
@@ -200,6 +232,7 @@ export function OrderDetailClient({ id }: OrderDetailClientProps) {
       {order && (
         <CompletePaymentPanel
           order={order}
+          kind={orderKind}
           // Rebuilt, not merged: `steps`, `statusLabel` and `cancelled`
           // are derived from `order.status`, so patching the order alone
           // left the timeline asserting the status the server had just
@@ -223,6 +256,7 @@ export function OrderDetailClient({ id }: OrderDetailClientProps) {
       {order && (
         <OrderResolutionPanel
           order={order}
+          kind={orderKind}
           // Rebuilt, not merged: `steps`, `statusLabel` and `cancelled`
           // are derived from `order.status`, so patching the order alone
           // left the timeline asserting the status the server had just
@@ -233,7 +267,9 @@ export function OrderDetailClient({ id }: OrderDetailClientProps) {
 
       {order && (
         <Card className={styles.card}>
-          <span className={styles.cardTitle}>Items</span>
+          <span className={styles.cardTitle}>
+            {orderKind === "craft" ? "Gifts" : orderKind === "food" ? "Dishes" : "Items"}
+          </span>
           <div className={styles.itemRows}>
             {order.items.map((item) => (
               <div key={item.id} className={styles.itemRow}>

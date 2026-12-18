@@ -9,6 +9,7 @@ import { Card } from "@/components/ui/Card";
 import { Chip } from "@/components/ui/Chip";
 import { getOrderHistory, toOrderEntry, type OrderHistoryEntry, type ReturnToCartResult } from "@/lib/api";
 import { formatCurrency, formatDate } from "@/lib/format";
+import { deriveItemsKind } from "@/lib/kitchen-copy";
 import { needsPayment } from "@/lib/orders/pending-payment";
 import type { Order } from "@/lib/types";
 import { CompletePaymentDialog } from "./CompletePaymentDialog";
@@ -129,7 +130,10 @@ export function OrdersListClient() {
   }
 
   function handlePaid(paid: Order) {
-    setFlash(`Payment received — #${paid.orderNumber} is now with the maker.`);
+    const orderKind = deriveItemsKind(paid.items);
+    const who =
+      orderKind === "food" ? "kitchen" : orderKind === "craft" ? "maker" : "HomeKrafter";
+    setFlash(`Payment received — #${paid.orderNumber} is now with the ${who}.`);
     // The button that opened the popup is gone; the row's link is what is left.
     restoreFocusRef.current = rowLinks.current.get(paid.id) ?? null;
   }
@@ -227,9 +231,14 @@ export function OrdersListClient() {
               : "Try “All” to see everything you've ordered."}
           </p>
           {filter === "all" && (
-            <Link href="/shop" className={styles.emptyAction}>
-              Start shopping
-            </Link>
+            <div className={styles.emptyActions}>
+              <Link href="/gifts" className={styles.emptyAction}>
+                Browse gifts
+              </Link>
+              <Link href="/shop" className={styles.emptyActionSecondary}>
+                Browse food
+              </Link>
+            </div>
           )}
         </Card>
       ) : (

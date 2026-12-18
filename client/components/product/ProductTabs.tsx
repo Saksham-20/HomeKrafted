@@ -86,6 +86,7 @@ export function ProductTabs({ product, reviews: initialReviews, seller }: Produc
               targetType="product"
               targetId={product.id}
               targetName={product.name}
+              kind={product.kind}
               onSubmitted={(review) => setReviews((current) => [review, ...current])}
               onCancel={() => setWriting(false)}
             />

@@ -1,5 +1,6 @@
 "use client";
 
+import { listingKindLabel, makerCopy } from "@/lib/sell/kind-copy";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { focusFirstError } from "@/components/portal/focus-first-error";
@@ -127,7 +128,7 @@ export function AdminListingCreateClient() {
         // The status, not a place: this list holds pending and suspended
         // kitchens too, and listing onto a suspended storefront is a
         // thing an operator should see before they do it.
-        hint: seller.status === "approved" ? undefined : seller.status,
+        hint: [makerCopy(seller.specialties).label, seller.status === "approved" ? undefined : seller.status].filter(Boolean).join(" · ") || undefined,
       })),
     ],
     [sellers],
@@ -174,7 +175,7 @@ export function AdminListingCreateClient() {
     setSaving(true);
     try {
       await createProductAdmin({
-        ...toSellerListingInput(values),
+        ...toSellerListingInput(values, familyOf(values)),
         // Empty means the platform's own storefront — see `PLATFORM_OPTION`.
         vendorId: vendorId || undefined,
       });
@@ -226,7 +227,7 @@ export function AdminListingCreateClient() {
       <AdminPageHeader
         back={{ href: "/admin/catalog", label: "Catalog" }}
         title="New listing"
-        subtitle="Goes live straight away — you are the review."
+        subtitle={values.categoryId ? `${listingKindLabel(values.kind)} · Goes live when you save.` : "Choose a food or gift shelf. The listing goes live when you save."}
       />
       <FormPage sections={CREATE_SECTIONS.map((s) => ({ ...s }))} navLabel="Sections">
         <FormSection

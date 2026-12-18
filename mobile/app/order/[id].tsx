@@ -30,13 +30,15 @@
  * type** — never `Alert.alert`, which cannot take a reason and blocks the
  * JS thread while it is up.
  */
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 
 import { apiErrorMessage } from "@shared/api/errors";
 import { ORDER_STATUS_LABEL, getOrderStatusSteps } from "@shared/api/history";
+import { getProductsByIds } from "@shared/api/products";
 import { formatCurrency, formatDate } from "@shared/format";
+import { deriveItemsKind, localizeOrderSteps, type CopyKind } from "@shared/kitchen-copy";
 import {
   RETURN_WINDOW_DAYS,
   resolutionState,
@@ -144,12 +146,58 @@ function OrderDetail({
   const [reason, setReason] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [reorderNote, setReorderNote] = useState<string | null>(null);
+  const [resolvedKind, setResolvedKind] = useState<CopyKind | undefined>(() =>
+    deriveItemsKind(order.items),
+  );
+
+  useEffect(() => {
+    const immediate = deriveItemsKind(order.items);
+    if (immediate) {
+      setResolvedKind(immediate);
+      return;
+    }
+    if (!order.items.every((item) => item.productId || item.hamperId)) {
+      setResolvedKind(undefined);
+      return;
+    }
+    const productIds = Array.from(
+      new Set(
+        order.items
+          .map((item) => item.productId)
+          .filter((pid): pid is string => Boolean(pid)),
+      ),
+    );
+    if (productIds.length === 0) {
+      setResolvedKind(undefined);
+      return;
+    }
+    let cancelled = false;
+    getProductsByIds(productIds)
+      .then((products) => {
+        if (cancelled) return;
+        const byId = new Map(products.map((product) => [product.id, product]));
+        const derived = deriveItemsKind(
+          order.items.map((item) => {
+            if (item.hamperId) return { isHamper: true };
+            const prod = item.productId ? byId.get(item.productId) : undefined;
+            return { kind: prod?.kind, isHamper: prod?.isHamper };
+          }),
+        );
+        setResolvedKind(derived);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [order.items]);
+
+  const who = resolvedKind === "food" ? "kitchen" : resolvedKind === "craft" ? "maker" : "HomeKrafter";
 
   // Read once per render of this screen, never at module scope. Both
   // windows are a function of "now", and a value captured at import
   // outlives the window it describes.
   const state = resolutionState(order, new Date());
-  const steps = getOrderStatusSteps(order.status);
+  const steps = localizeOrderSteps(getOrderStatusSteps(order.status), resolvedKind);
   const closesAt = returnWindowClosesAt(order);
 
   /*
@@ -253,7 +301,7 @@ function OrderDetail({
       {/* Above the timeline on purpose: an unpaid order's only useful
           stage is the one the buyer can move, and checkout's own refusal
           copy sends them here to move it. */}
-      <CompletePayment order={order} onUpdated={onChanged} />
+      <CompletePayment order={order} kind={resolvedKind} onUpdated={onChanged} />
 
       <Card style={styles.section}>
         <Eyebrow>Where it is</Eyebrow>
@@ -275,7 +323,13 @@ function OrderDetail({
       <ParcelSection parcels={parcels} />
 
       <Card style={styles.section}>
-        <Eyebrow>What you ordered</Eyebrow>
+        <Eyebrow>
+          {resolvedKind === "craft"
+            ? "Gifts you ordered"
+            : resolvedKind === "food"
+              ? "Dishes you ordered"
+              : "What you ordered"}
+        </Eyebrow>
         {order.items.map((item) => (
           <View key={item.id} style={styles.item}>
             {/*
@@ -345,7 +399,7 @@ function OrderDetail({
                   // nothing to give back — and "anything you paid goes back
                   // to your wallet" invites the question of what was paid.
                   "This order has not been paid for, so nothing was charged and there is nothing to refund."
-                : "The maker is told, and anything you paid goes back to your wallet."
+                : `The ${who} is told, and anything you paid goes back to your wallet.`
               : "This does not move any money — it records what happened and a person reads it. We will be in touch."}
           </Text>
           <Field
@@ -380,7 +434,11 @@ function OrderDetail({
           <Eyebrow>Something wrong?</Eyebrow>
           <Text variant="small" color="muted">
             {state === "cancellable"
-              ? "You can still cancel this — nothing has been packed yet."
+              ? resolvedKind === "food"
+                ? "You can still cancel this — the kitchen has not packed it yet."
+                : resolvedKind === "craft"
+                  ? "You can still cancel this — the maker has not packed it yet."
+                  : "You can still cancel this — nothing has been packed yet."
               : closesAt
                 ? `Delivered orders can be returned within ${RETURN_WINDOW_DAYS} days — until ${formatDate(closesAt.toISOString())}.`
                 : `Delivered orders can be returned within ${RETURN_WINDOW_DAYS} days.`}

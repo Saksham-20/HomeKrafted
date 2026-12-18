@@ -1,3 +1,4 @@
+import { listingKindLabel } from "@/lib/sell/kind-copy";
 import Link from "next/link";
 import clsx from "clsx";
 import { ArrowRight, Copy, Pencil, Trash2 } from "lucide-react";
@@ -73,7 +74,7 @@ export function ListingRow({ product, categoryName, onDelete }: ListingRowProps)
       <div className={styles.body}>
         <span className={styles.name}>{product.name}</span>
         <span className={styles.meta}>
-          {categoryName ?? "Uncategorised"} · {totalStock} unit{totalStock === 1 ? "" : "s"} available ({product.weightOptions.length} SKU{product.weightOptions.length === 1 ? "" : "s"})
+          {listingKindLabel(product.kind)} · {categoryName ?? "Uncategorised"} · {totalStock} unit{totalStock === 1 ? "" : "s"} available ({product.weightOptions.length} SKU{product.weightOptions.length === 1 ? "" : "s"})
         </span>
         {review && (
           <div className={styles.reviewRow}>

@@ -30,6 +30,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { cartUpdateErrorMessage } from "@shared/cart/add-error";
 import { formatCurrency } from "@shared/format";
+import { deriveItemsKind } from "@shared/kitchen-copy";
 import type { ServerCartLine } from "@shared/types";
 
 import { useAuth } from "@/auth/AuthContext";
@@ -247,19 +248,34 @@ export default function CartScreen() {
         `--hk-dock-h` exists on the web. It carries the total with it, so
         the bar answers "how much" without a scroll either.
       */}
-      {cart.items.length > 0 ? (
-        <View style={[styles.dock, { paddingBottom: insets.bottom + space.s3 }]}>
-          <View style={styles.dockText}>
-            <Text variant="small" color="muted">
-              {`${cart.items.length} ${cart.items.length === 1 ? "item" : "items"}`}
-            </Text>
-            <Text variant="cardTitle">{formatCurrency(cart.total)}</Text>
+      {cart.items.length > 0 ? (() => {
+        const cartKind = deriveItemsKind(cart.items);
+        const countNoun =
+          cartKind === "craft"
+            ? cart.items.length === 1
+              ? "gift"
+              : "gifts"
+            : cartKind === "food"
+              ? cart.items.length === 1
+                ? "dish"
+                : "dishes"
+              : cart.items.length === 1
+                ? "item"
+                : "items";
+        return (
+          <View style={[styles.dock, { paddingBottom: insets.bottom + space.s3 }]}>
+            <View style={styles.dockText}>
+              <Text variant="small" color="muted">
+                {`${cart.items.length} ${countNoun}`}
+              </Text>
+              <Text variant="cardTitle">{formatCurrency(cart.total)}</Text>
+            </View>
+            <Button variant="primary" onPress={() => router.push("/checkout")} style={styles.dockCta}>
+              Checkout
+            </Button>
           </View>
-          <Button variant="primary" onPress={() => router.push("/checkout")} style={styles.dockCta}>
-            Checkout
-          </Button>
-        </View>
-      ) : null}
+        );
+      })() : null}
     </View>
   );
 }

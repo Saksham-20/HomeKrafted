@@ -1,5 +1,6 @@
 "use client";
 
+import { listingKindLabel } from "@/lib/sell/kind-copy";
 import { useId, useState } from "react";
 import Link from "next/link";
 import clsx from "clsx";
@@ -34,9 +35,10 @@ const REASON_PROMPT: Partial<Record<ProductModerationAction, string>> = {
 
 const REASON_PRESETS = [
   { label: "Photo quality", text: "Please upload a clearer, original photograph of the product without watermarks or commercial packaging." },
-  { label: "Missing food safety", text: "Please provide complete ingredients, allergen warnings, and shelf life details for this food item." },
+  { kind: "food", label: "Missing food safety", text: "Please provide complete ingredients, allergen warnings, and shelf life details for this food item." },
   { label: "Pricing issue", text: "The MRP must be equal to or higher than the selling price, with accurate unit weights/sizes." },
-  { label: "Incomplete description", text: "Please add more details about how the item is crafted/prepared and storage or care instructions." },
+  { kind: "food", label: "Incomplete food description", text: "Please explain how the food is prepared, stored and served." },
+  { kind: "craft", label: "Incomplete gift description", text: "Please describe the materials, dimensions and care instructions for this gift." },
 ];
 
 /**
@@ -130,7 +132,7 @@ export function ProductModerationRow({ product, onAction }: ProductModerationRow
             )}
           </span>
           <span className={styles.meta}>
-            {product.vendorName} · {product.categoryName}
+            {listingKindLabel(product.kind)} · {product.vendorName} · {product.categoryName}
           </span>
           {/* The standing decision, shown where the next admin to look at
               this row will read it — otherwise only the audit log knows. */}
@@ -249,7 +251,7 @@ export function ProductModerationRow({ product, onAction }: ProductModerationRow
         <div className={styles.reasonBox}>
           <Field label={REASON_PROMPT[pendingAction]} error={error ?? undefined}>
             <div className={styles.reasonChips} role="group" aria-label="Suggested reasons">
-              {REASON_PRESETS.map((preset) => (
+              {REASON_PRESETS.filter((preset) => preset.kind === undefined || preset.kind === product.kind).map((preset) => (
                 <button
                   key={preset.label}
                   type="button"

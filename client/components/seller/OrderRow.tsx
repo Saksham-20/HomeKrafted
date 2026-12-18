@@ -2,11 +2,12 @@ import Link from "next/link";
 import { Card } from "@/components/ui/Card";
 import { OrderStatusPill } from "./OrderStatusPill";
 import { formatCurrency, formatDate } from "@/lib/format";
-import type { SellerOrder } from "@/lib/types";
+import type { ProductKind, SellerOrder } from "@/lib/types";
 import styles from "./OrderRow.module.css";
 
 export interface OrderRowProps {
   order: SellerOrder;
+  kind?: ProductKind;
   /** e.g. "Mango Thokku Pickle ×2" — already this seller's line items only (`describeSellerOrderItems`). */
   itemsLabel: string;
   href: string;
@@ -20,7 +21,7 @@ export interface OrderRowProps {
  * multi-vendor order's basket total was never this kitchen's number, and
  * payouts are computed from the share shown here.
  */
-export function OrderRow({ order, itemsLabel, href }: OrderRowProps) {
+export function OrderRow({ order, kind, itemsLabel, href }: OrderRowProps) {
   return (
     <Link href={href} className={styles.linkWrap}>
       <Card hoverable padding="sm" className={styles.row}>
@@ -31,7 +32,7 @@ export function OrderRow({ order, itemsLabel, href }: OrderRowProps) {
           </span>
         </div>
         <div className={styles.right}>
-          <OrderStatusPill status={order.status} />
+          <OrderStatusPill status={order.status} kind={kind} campus={order.deliveryMode === "isb-campus"} />
           <span className={styles.total}>{formatCurrency(order.itemsSubtotal)}</span>
         </div>
       </Card>

@@ -21,7 +21,10 @@ export default function NotFound() {
       body="The link may be old, or the item may have sold out and been taken down by its HomeKrafter. Everything else is still here."
       actions={
         <>
-          <RouteMessageLink href="/shop">Browse the marketplace</RouteMessageLink>
+          <RouteMessageLink href="/gifts">Browse gifts</RouteMessageLink>
+          <RouteMessageLink href="/shop" variant="outline">
+            Browse food
+          </RouteMessageLink>
           <RouteMessageLink href="/" variant="outline">
             Go home
           </RouteMessageLink>

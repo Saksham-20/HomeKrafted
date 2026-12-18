@@ -1,10 +1,12 @@
+import { listingKindLabel } from "@/lib/sell/kind-copy";
 import { moderationNotice } from "@/lib/moderation-copy";
-import type { ProductModerationStatus } from "@/lib/types";
+import type { ProductKind, ProductModerationStatus } from "@/lib/types";
 import styles from "./ModerationNotice.module.css";
 
 export interface ModerationNoticeProps {
   status: ProductModerationStatus | undefined;
   note: string | undefined;
+  kind?: ProductKind;
 }
 
 /**
@@ -19,7 +21,7 @@ export interface ModerationNoticeProps {
  * admin wrote a specific sentence and it is the only instruction the
  * HomeKrafter gets.
  */
-export function ModerationNotice({ status, note }: ModerationNoticeProps) {
+export function ModerationNotice({ status, note, kind }: ModerationNoticeProps) {
   const notice = moderationNotice(status, note);
   if (!notice) return null;
 
@@ -31,7 +33,7 @@ export function ModerationNotice({ status, note }: ModerationNoticeProps) {
       // person opened this screen may be sitting in it.
       role={notice.tone === "attention" ? "status" : undefined}
     >
-      {notice.text}
+      {kind && `${listingKindLabel(kind)} · `}{notice.text}
     </p>
   );
 }

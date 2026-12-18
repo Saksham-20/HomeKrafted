@@ -1,5 +1,7 @@
 "use client";
 
+import { makerOrderAction, makerOrderStatus, orderKind } from "@/lib/sell/kind-copy";
+import { useSellerOrderProducts } from "./useSellerOrderProducts";
 import { useCallback, useEffect, useState } from "react";
 import clsx from "clsx";
 import { Button } from "@/components/ui/Button";
@@ -23,21 +25,9 @@ import {
 } from "@/lib/api";
 import { formatCurrency, formatDate } from "@/lib/format";
 import { orderDeliveryWhen } from "@/lib/delivery-slots";
-import type { Address, OrderStatus, SellerOrder } from "@/lib/types";
+import type { Address, SellerOrder } from "@/lib/types";
 import { paymentMethodLabel } from "@/lib/orders/payment-method";
 import styles from "./MakerOrderDetailClient.module.css";
-
-const STATUS_LABEL: Record<OrderStatus, string> = {
-  // M8.4a type-completeness fix — see `OrderStatusPill`'s identical comment.
-  "pending-payment": "Payment pending",
-  placed: "Placed",
-  confirmed: "Confirmed",
-  packed: "Packed",
-  shipped: "Shipped",
-  delivered: "Delivered",
-  cancelled: "Cancelled",
-  returned: "Returned",
-};
 
 export interface MakerOrderDetailClientProps {
   orderId: string;
@@ -54,6 +44,7 @@ export interface MakerOrderDetailClientProps {
  */
 export function MakerOrderDetailClient({ orderId }: MakerOrderDetailClientProps) {
   const { ready, seller } = useAuth();
+  const products = useSellerOrderProducts(seller?.vendorId);
   const [order, setOrder] = useState<SellerOrder | undefined>(undefined);
   const [address, setAddress] = useState<Address | undefined>(undefined);
   const [loading, setLoading] = useState(true);
@@ -115,12 +106,16 @@ export function MakerOrderDetailClient({ orderId }: MakerOrderDetailClientProps)
     );
   }
 
+  const kind = orderKind(order.items, products);
+  const campus = order.deliveryMode === "isb-campus";
+  const orderLabel = kind === "food" ? "Food order" : kind === "craft" ? "Gift order" : "Order";
+  const linesLabel = kind === "food" ? "Your food" : kind === "craft" ? "Your gifts" : "Your items";
   const isTerminalNonDelivered = order.status === "cancelled" || order.status === "returned";
   const next = nextFulfillmentStatus(order.status);
   const currentIndex = FULFILLMENT_SEQUENCE.indexOf(order.status);
 
   const steps: StatusTimelineStep[] = FULFILLMENT_SEQUENCE.map((status, index) => ({
-    label: STATUS_LABEL[status],
+    label: makerOrderStatus(status, kind, campus),
     done: currentIndex >= 0 && index <= currentIndex,
     current: currentIndex >= 0 && index === currentIndex,
   }));
@@ -128,16 +123,16 @@ export function MakerOrderDetailClient({ orderId }: MakerOrderDetailClientProps)
   return (
     <div>
       <SellerPageHeader
-        title={`Order #${order.orderNumber}`}
+        title={`${orderLabel} #${order.orderNumber}`}
         subtitle={`Placed ${formatDate(order.placedAt)}`}
-        actions={<OrderStatusPill status={order.status} />}
+        actions={<OrderStatusPill status={order.status} kind={kind} campus={campus} />}
         back={{ href: "/seller/orders", label: "Orders" }}
       />
 
       <div className={styles.grid}>
         <div>
           <Card className={styles.card}>
-            <h2 className={styles.cardTitle}>Your items</h2>
+            <h2 className={styles.cardTitle}>{linesLabel}</h2>
             {order.items.map((item) => (
               <div key={item.id} className={styles.itemRow}>
                 <div>
@@ -192,18 +187,18 @@ export function MakerOrderDetailClient({ orderId }: MakerOrderDetailClientProps)
                   one role that is shown it. Also carries the rider's name
                   and number, which is what a kitchen needs when somebody
                   is at the door. */}
-              <ParcelTracking heading="Courier pickup" load={loadParcels} showWaybill />
+              {kind !== "food" && !campus && <ParcelTracking heading={kind === "craft" ? "Gift courier pickup" : "Parcel tracking"} load={loadParcels} showWaybill />}
                 {next &&
                   (order.multiVendor && (next === "shipped" || next === "delivered") ? (
                     <p className={styles.terminalNote}>
                       This order also contains another HomeKrafter&apos;s items, so
-                      shipping and delivery are recorded for the whole order at once
+                      {kind === "craft" && !campus ? "shipping and delivery" : "fulfilment updates"} are recorded for the whole order at once
                       by the Homekrafted team. Mention order #{order.orderNumber} to
                       support when your part is ready.
                     </p>
                   ) : (
                     <Button variant="primary" onClick={handleAdvance} disabled={advancing}>
-                      {advancing ? "Updating…" : `Mark as ${STATUS_LABEL[next].toLowerCase()}`}
+                      {advancing ? "Updating…" : makerOrderAction(next, kind, campus)}
                     </Button>
                   ))}
                 {error && (
@@ -220,7 +215,7 @@ export function MakerOrderDetailClient({ orderId }: MakerOrderDetailClientProps)
           <Card className={styles.card}>
             <h2 className={styles.cardTitle}>Your share</h2>
             <div className={styles.metaRow}>
-              <span className={styles.metaLabel}>Your items</span>
+              <span className={styles.metaLabel}>{linesLabel}</span>
               <span>{formatCurrency(order.itemsSubtotal)}</span>
             </div>
             <div className={styles.metaRow}>
@@ -255,7 +250,7 @@ export function MakerOrderDetailClient({ orderId }: MakerOrderDetailClientProps)
 
           {address && (
             <Card className={clsx(styles.card, styles.cardSpaced)}>
-              <h2 className={styles.cardTitle}>Ship to</h2>
+              <h2 className={styles.cardTitle}>{kind === "craft" && !campus ? "Ship to" : kind === "food" ? "Deliver to" : "Order address"}</h2>
               <div className={styles.addressBlock}>
                 {address.recipientName}
                 <br />

@@ -101,6 +101,7 @@ type ReturnStep = "idle" | "confirm" | "busy" | "report";
 
 export function CompletePayment({
   order,
+  kind,
   onUpdated,
   onReturned,
   onFinished,
@@ -108,6 +109,7 @@ export function CompletePayment({
   lead,
 }: {
   order: Order;
+  kind?: "food" | "craft";
   /**
    * The heading and the reason a screen puts above this card when it arrives
    * here because a payment did not finish (checkout's recovery). Owned by
@@ -325,9 +327,12 @@ export function CompletePayment({
           </Text>
         ) : awaiting ? null : (
           <Text variant="small" color="muted">
-            {canReturn
-              ? "Nothing has been charged and the maker has not started it. Your items are held on this order — finish paying and it goes straight to them, or put them back in your cart."
-              : "Nothing has been charged and the maker has not started it. Your items are held on this order — finish paying and it goes straight to them."}
+            {(() => {
+              const who = kind === "food" ? "kitchen" : kind === "craft" ? "maker" : "HomeKrafter";
+              return canReturn
+                ? `Nothing has been charged and the ${who} has not started it. Your items are held on this order — finish paying and it goes straight to them, or put them back in your cart.`
+                : `Nothing has been charged and the ${who} has not started it. Your items are held on this order — finish paying and it goes straight to them.`;
+            })()}
           </Text>
         )}
 

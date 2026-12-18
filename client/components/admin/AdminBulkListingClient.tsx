@@ -1,5 +1,6 @@
 "use client";
 
+import { listingKindLabel, makerCopy } from "@/lib/sell/kind-copy";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { Plus, Trash2 } from "lucide-react";
@@ -121,7 +122,7 @@ export function AdminBulkListingClient() {
       sellers.map((seller) => ({
         value: seller.vendorId,
         label: seller.displayName,
-        hint: seller.status === "approved" ? undefined : seller.status,
+        hint: [makerCopy(seller.specialties).label, seller.status === "approved" ? undefined : seller.status].filter(Boolean).join(" · ") || undefined,
       })),
     [sellers],
   );
@@ -167,9 +168,9 @@ export function AdminBulkListingClient() {
     updateRow(key, {
       categoryId,
       kind,
-      shippingScope: kind === "craft" ? "national" : row?.values.shippingScope ?? "local",
+      shippingScope: kind === "craft" ? "national" : row?.values.kind === "craft" ? "local" : row?.values.shippingScope ?? "local",
       // Days to make is only asked of gifts; a switch to food drops it.
-      ...(kind === "craft" ? {} : { fulfilment: "" as const, prepTimeMins: "" }),
+      ...(kind !== row?.values.kind ? { fulfilment: "" as const, prepTimeMins: "" } : {}),
     });
   }
 
@@ -217,7 +218,7 @@ export function AdminBulkListingClient() {
     for (const row of checked) {
       if (row.savedId) continue;
       try {
-        const product = await createProductAdmin({ ...toSellerListingInput(row.values), vendorId });
+        const product = await createProductAdmin({ ...toSellerListingInput(row.values, familyOf(row.values)), vendorId });
         setRows((current) =>
           current.map((r) => (r.key === row.key ? { ...r, savedId: product.id, serverError: undefined } : r)),
         );
@@ -311,13 +312,13 @@ export function AdminBulkListingClient() {
 
       {rows.map((row, index) => {
         const { values, errors } = row;
-        const title = values.name.trim() || `Product ${index + 1}`;
+        const title = values.name.trim() || `${listingKindLabel(values.categoryId ? values.kind : undefined)} ${index + 1}`;
 
         if (row.savedId) {
           return (
             <div key={row.key} className={styles.savedRow}>
               <span>
-                <strong>{title}</strong> — live
+                <strong>{title}</strong> · {listingKindLabel(values.kind)} · Live
               </span>
               <Link href={`/admin/catalog/${row.savedId}`}>Add more details</Link>
             </div>
@@ -334,6 +335,7 @@ export function AdminBulkListingClient() {
             key={row.key}
             id={fieldId(row, "card")}
             title={title}
+            description={values.categoryId ? listingKindLabel(values.kind) : "Choose a food or gift shelf to see the relevant fields."}
             status={row.serverError || hasListingFormErrors(errors) ? { label: "Needs fixing", tone: "todo" } : undefined}
             actions={
               rows.length > 1 ? (
@@ -358,11 +360,11 @@ export function AdminBulkListingClient() {
               disabled={saving}
             />
             <FieldGrid>
-              <Field label="Product name" error={errors.name} id={fieldId(row, "name")}>
+              <Field label={values.categoryId ? isCraft ? "Gift name" : "Food listing name" : "Listing name"} error={errors.name} id={fieldId(row, "name")}>
                 <Input
                   value={values.name}
                   onChange={(e) => updateRow(row.key, { name: e.target.value })}
-                  placeholder="e.g. Crochet sunflower bouquet"
+                  placeholder={values.categoryId ? isCraft ? "e.g. Crochet sunflower bouquet" : "e.g. Homemade mango pickle" : "Enter the listing name"}
                 />
               </Field>
               <Field label="Category" error={errors.categoryId} labelAsText id={fieldId(row, "category")}>
@@ -393,7 +395,7 @@ export function AdminBulkListingClient() {
                   onChange={(e) => setPrice(row.key, values, { price: e.target.value })}
                 />
               </Field>
-              <Field label="How many they can make" hint="Blank means 10" id={fieldId(row, "stock")}>
+              <Field label={values.categoryId ? isCraft ? "Gifts available" : "Portions or packs available" : "Quantity available"} hint="Blank means 10" id={fieldId(row, "stock")}>
                 <Input
                   type="number"
                   min={1}
@@ -402,11 +404,11 @@ export function AdminBulkListingClient() {
                   onChange={(e) => setPrice(row.key, values, { stock: e.target.value })}
                 />
               </Field>
-              {isCraft ? (
+              {values.categoryId ? (
                 <Field
-                  label="Days to make"
+                  label={isCraft ? "Days to make and ship" : "Minutes to prepare"}
                   optional
-                  hint="If it's made once ordered"
+                  hint={isCraft ? "For gifts made to order" : "For food prepared to order"}
                   error={errors.prepTimeMins}
                   id={fieldId(row, "prep")}
                 >
@@ -431,7 +433,7 @@ export function AdminBulkListingClient() {
                 rows={2}
                 value={values.description}
                 onChange={(e) => updateRow(row.key, { description: e.target.value })}
-                placeholder="A sentence or two, in the maker's words."
+                placeholder={values.categoryId ? isCraft ? "Describe the gift, its materials and finish." : "Describe the food, its flavour and how it’s made." : "A sentence or two in the maker’s words."}
               />
             </Field>
             {extras.length > 0 ? (

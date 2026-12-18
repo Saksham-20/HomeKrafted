@@ -96,9 +96,14 @@ export default function FoodScreen() {
 
   const browse = useBrowseFilters({
     products: products.data ?? [],
-    categories: categories.data ?? [],
+    categories: (categories.data ?? []).filter((cat) => (cat.group ?? "food") === "food"),
     occasions: occasions.data ?? [],
   });
+
+  const foodCategories = useMemo(
+    () => (categories.data ?? []).filter((cat) => (cat.group ?? "food") === "food"),
+    [categories.data],
+  );
 
   const isKitchens = browse.view === "kitchens";
   const step = isKitchens ? KITCHEN_STEP : DISH_STEP;
@@ -216,13 +221,13 @@ export default function FoodScreen() {
         </Chip>
       </ChipGroup>
 
-      {(categories.data ?? []).length > 0 ? (
+      {foodCategories.length > 0 ? (
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={styles.cuisineRow}
         >
-          {(categories.data ?? []).map((cat) => {
+          {foodCategories.map((cat) => {
             const isSelected = browse.selectedCategories.has(cat.id);
             return (
               <Chip
@@ -320,7 +325,11 @@ export default function FoodScreen() {
           browse.activeCount > 0 || browse.priceNarrowed ? (
             <EmptyState
               title="Nothing matches these filters"
-              body="Every filter narrows the same catalogue — loosen one and the kitchens come back."
+              body={
+                isKitchens
+                  ? "Every filter narrows the same catalogue — loosen one and the kitchens come back."
+                  : "Every filter narrows the same catalogue — loosen one and the dishes come back."
+              }
               action={{ label: "Clear filters", onPress: browse.clearFilters }}
             />
           ) : (
@@ -344,7 +353,7 @@ export default function FoodScreen() {
         open={filtersOpen}
         onClose={() => setFiltersOpen(false)}
         browse={browse}
-        categories={categories.data ?? []}
+        categories={foodCategories}
         occasions={occasions.data ?? []}
       />
       <LocationSheet open={locationOpen} onClose={() => setLocationOpen(false)} />

@@ -4,6 +4,7 @@
  * One dashboard for every home cook: live daily orders, today's revenue,
  * batch capacity tracking, and direct access to KDS and menu availability.
  */
+import { makerCopy } from "@shared/sell/kind-copy";
 import { Linking, Pressable, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 import { router } from "expo-router";
 
@@ -72,6 +73,7 @@ export default function SellerDashboardScreen() {
     );
   }
 
+  const copy = makerCopy(seller.specialties);
   const awaitingOrders = snap?.ordersAwaitingCount ?? 0;
   const todayOrders = snap?.todayOrdersCount ?? 0;
   const capacity = snap?.capacityPerDay ?? 0;
@@ -86,7 +88,7 @@ export default function SellerDashboardScreen() {
       <PageHeader
         eyebrow="HomeKrafter"
         title={seller.displayName || user?.name || "Your Shop"}
-        lead="Here is how your shop is running today."
+        lead={copy.label ? `Today’s overview for your ${copy.products}.` : "Today’s shop overview."}
       />
 
       {/* Urgent / Awaiting Confirmation Strip (Zomato/Swiggy alert) */}
@@ -194,7 +196,7 @@ export default function SellerDashboardScreen() {
             <View style={styles.navRowText}>
               <Text variant="cardTitle">Orders</Text>
               <Text variant="small" color="muted">
-                Accept new orders and mark them packed.
+                {copy.food && !copy.gifts ? "Accept food orders and mark them ready for delivery." : copy.gifts && !copy.food ? "Accept gift orders and mark them packed for shipping." : "Accept new orders and update their status."}
               </Text>
             </View>
           </View>
@@ -213,7 +215,7 @@ export default function SellerDashboardScreen() {
             <View style={styles.navRowText}>
               <Text variant="cardTitle">In stock &amp; sold out</Text>
               <Text variant="small" color="muted">
-                {"One tap marks a product in stock or sold out."}
+                {`Manage availability for your ${copy.products}.`}
               </Text>
             </View>
           </View>

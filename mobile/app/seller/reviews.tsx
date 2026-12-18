@@ -3,6 +3,7 @@
  *
  * View diner feedback, verified ratings, and post personal chef replies.
  */
+import { makerCopy } from "@shared/sell/kind-copy";
 import { useState } from "react";
 import { Pressable, RefreshControl, ScrollView, StyleSheet, TextInput, View } from "react-native";
 
@@ -89,7 +90,7 @@ export default function SellerReviewsScreen() {
       <PageHeader
         eyebrow="HomeKrafter Community"
         title="Customer Reviews"
-        lead="What buyers love about your creations."
+        lead={`Feedback from buyers about your ${makerCopy(seller?.specialties).products}.`}
       />
 
       {errorMessage ? <Notice tone="danger">{errorMessage}</Notice> : null}

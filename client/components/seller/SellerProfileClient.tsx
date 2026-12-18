@@ -1,5 +1,6 @@
 "use client";
 
+import { makerCopy } from "@/lib/sell/kind-copy";
 import { useEffect, useMemo, useState } from "react";
 import { BadgeCheck, MapPin, ShieldAlert } from "lucide-react";
 import { Button } from "@/components/ui/Button";
@@ -619,7 +620,8 @@ export function SellerProfileClient() {
    * potter as much as a cook, so "kitchen" is only said to somebody who
    * cooks. Same switch the photos section already used.
    */
-  const place = sellsFood ? "kitchen" : "workshop";
+  const copy = makerCopy(currentSpecialties);
+  const place = copy.place;
 
   const verifications = [
     { key: "identity", label: "Identity", done: profile.identityVerified },
@@ -655,7 +657,7 @@ export function SellerProfileClient() {
     <div className={styles.page}>
       <SellerPageHeader
         title="About you"
-        subtitle="The story, hours and policies a buyer reads before deciding to order from you."
+        subtitle={`Tell buyers about your ${copy.products}, working hours and order policies.`}
         actions={
           vendorSlug ? (
             <MoreLink href={`/storefront/${vendorSlug}`} newTab>
@@ -769,7 +771,7 @@ export function SellerProfileClient() {
             <Input
               value={form.tagline}
               maxLength={120}
-              placeholder={sellsFood ? "Andhra pickles the way my grandmother made them" : "Hand-poured candles made in small batches"}
+              placeholder={copy.food && copy.gifts ? "Family-recipe pickles and hand-poured candles" : copy.food ? "Andhra pickles the way my grandmother made them" : copy.gifts ? "Hand-poured soy candles" : "One line about what you make"}
               onChange={(event) => set("tagline", event.target.value)}
             />
           </Field>
@@ -789,7 +791,7 @@ export function SellerProfileClient() {
             <Field label="Known for" hint="Comma separated.">
               <Input
                 value={form.knownFor}
-                placeholder={sellsFood ? "Mango thokku, Punjabi thali" : "Soy candles, ceramic candle holders"}
+                placeholder={copy.food && copy.gifts ? "Mango thokku, soy candles" : copy.food ? "Mango thokku, Punjabi thali" : copy.gifts ? "Soy candles, ceramic candle holders" : "What buyers come to you for"}
                 onChange={(event) => set("knownFor", event.target.value)}
               />
             </Field>
@@ -805,7 +807,7 @@ export function SellerProfileClient() {
 
         <FormSection
           id="photos"
-          title={sellsFood ? "Inside your kitchen" : "Inside your workshop"}
+          title={`Inside your ${place}`}
           status={statusFor("photos")}
           description="Photos of the place it is actually made. This is the single thing buyers ask for most, and the hardest for a competitor to fake."
         >
@@ -814,7 +816,7 @@ export function SellerProfileClient() {
             onChange={handlePhotos}
             purpose="storefront"
             maxPhotos={12}
-            label={sellsFood ? "Kitchen photos" : "Workshop photos"}
+            label={`Photos of your ${place}`}
           />
         </FormSection>
 
@@ -822,9 +824,9 @@ export function SellerProfileClient() {
           id="hours"
           title="How you work"
           status={statusFor("hours")}
-          description="Your working days, hours and lead time determine the delivery slots buyers see."
+          description={copy.food && copy.gifts ? "Set your working hours for food orders and gifts." : copy.gifts ? "Tell buyers when you work and pack gift orders." : "Your working hours and preparation time affect the delivery slots buyers see."}
         >
-          <Fieldset legend={sellsFood ? "Days you cook" : "Days you work"}>
+          <Fieldset legend={copy.food && !copy.gifts ? "Days you cook" : "Days you work"}>
             <div className={styles.days}>
               {DAYS.map((day) => {
                 const on = form.workingDays.includes(day.value);
@@ -859,9 +861,9 @@ export function SellerProfileClient() {
             </Field>
           </FieldGrid>
           <FieldGrid>
-            <Field
-              label="Preparation time"
-              hint="How long you need between an order and it being ready."
+            {!copy.gifts || copy.food ? <Field
+              label="Food preparation time"
+              hint="How long you need to prepare a food order."
             >
               <Input
                 inputMode="numeric"
@@ -870,7 +872,7 @@ export function SellerProfileClient() {
                 affixEnd="min"
                 onChange={(event) => set("prepTimeMins", event.target.value)}
               />
-            </Field>
+            </Field> : null}
             <Field label="You usually reply within" optional>
               <Input
                 inputMode="numeric"
@@ -971,7 +973,7 @@ export function SellerProfileClient() {
               <TextArea rows={2} autoGrow value={form.hygieneNote} onChange={(event) => set("hygieneNote", event.target.value)} />
             </Field>
           )}
-          <Field label="How you pack an order">
+          <Field label={copy.food && !copy.gifts ? "How you pack food for delivery" : copy.gifts && !copy.food ? "How you pack gifts for shipping" : "How you pack orders"}>
             <TextArea rows={2} autoGrow value={form.packagingNote} onChange={(event) => set("packagingNote", event.target.value)} />
           </Field>
           <FieldGrid>

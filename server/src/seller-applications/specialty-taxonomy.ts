@@ -113,6 +113,12 @@ export function supplyMix(specialties: SellerSpecialty[]): SupplyMix {
   };
 }
 
+/** What an applicant said they intend to sell, for approval and invite messages. */
+export function applicationOffer(specialties: SellerSpecialty[] = []): string | undefined {
+  const { makesFood, makesCraft } = supplyMix(specialties);
+  return makesFood && makesCraft ? 'food and gifts' : makesFood ? 'homemade food' : makesCraft ? 'handcrafted gifts' : undefined;
+}
+
 /**
  * The coarse bucket, derived rather than asked.
  *

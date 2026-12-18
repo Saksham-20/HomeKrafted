@@ -4,6 +4,7 @@
  * Real-time instant toggles for dishes and snacks.
  * Switched-off items are immediately hidden from customer search and menus.
  */
+import { makerCopy } from "@shared/sell/kind-copy";
 import { useMemo, useState } from "react";
 import { RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 
@@ -29,8 +30,9 @@ export default function SellerMenuScreen() {
   const { user } = useAuth();
   const sellerQuery = useMySeller(Boolean(user));
   const seller = sellerQuery.data;
+  const copy = makerCopy(seller?.specialties);
 
-  const availQuery = useSellerAvailability(seller?.vendorId, seller?.id);
+  const availQuery = useSellerAvailability(seller?.vendorId, seller && (!copy.gifts || copy.food) ? seller.id : undefined);
   const toggleMutation = useToggleItemAvailability();
 
   const [filter, setFilter] = useState<Filter>("all");
@@ -102,7 +104,7 @@ export default function SellerMenuScreen() {
       <PageHeader
         eyebrow="What's available today?"
         title="Stock &amp; Availability"
-        lead="Turn off items you have sold out of today. Switch back on anytime."
+        lead={`Update what’s in stock for your ${copy.products}.`}
       />
 
       {error ? <Notice tone="danger">{error}</Notice> : null}
@@ -123,7 +125,7 @@ export default function SellerMenuScreen() {
           {`All (${rawItems.length})`}
         </Chip>
         <Chip selected={filter === "listing"} onPress={() => setFilter("listing")}>
-          {"Storefront Listings"}
+          {copy.food && !copy.gifts ? "Food listings" : copy.gifts && !copy.food ? "Gift listings" : "Storefront listings"}
         </Chip>
         {sellsFood ? (
           <Chip selected={filter === "menu"} onPress={() => setFilter("menu")}>

@@ -1,5 +1,6 @@
 "use client";
 
+import { makerCopy } from "@/lib/sell/kind-copy";
 import { useCallback, useEffect, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
@@ -22,6 +23,7 @@ import styles from "./SellerPayoutsClient.module.css";
 /** `/seller/payouts` (M10a) — earnings summary, a mock "request payout" action, and full `Payout` history. */
 export function SellerPayoutsClient() {
   const { seller, sellerDataReady } = useAuth();
+  const copy = makerCopy(seller?.specialties);
   const [page, setPage] = useState<SellerPayoutsPage | undefined>(undefined);
   const [loading, setLoading] = useState(true);
   const [requesting, setRequesting] = useState(false);
@@ -85,7 +87,7 @@ export function SellerPayoutsClient() {
 
   return (
     <div>
-      <SellerPageHeader title="Earnings & payouts" subtitle="What you have earned, what has been paid out, and how to request the rest." />
+      <SellerPageHeader title="Earnings & payouts" subtitle={`See earnings from your ${copy.products}, track payouts and request the balance.`} />
 
       <div className={styles.summaryGrid}>
         <StatCard label="Lifetime earned" value={formatCurrency(summary.lifetimeEarned)} />

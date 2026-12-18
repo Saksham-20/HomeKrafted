@@ -14,11 +14,13 @@ import {
 } from "@/lib/orders/resolution";
 import { ApiError } from "@/lib/api/http";
 import { formatDate } from "@/lib/format";
+import type { CopyKind } from "@/lib/kitchen-copy";
 import type { Order } from "@/lib/types";
 import styles from "./OrderResolutionPanel.module.css";
 
 export interface OrderResolutionPanelProps {
   order: Order;
+  kind?: CopyKind;
   /** Called with the updated order so the detail screen can re-render around it. */
   onUpdated: (order: Order) => void;
 }
@@ -57,8 +59,9 @@ function resolvedBody(order: Order): string {
  * rules are enforced server-side — this only decides what to *offer*, and
  * the server has the final word (its refusal messages are shown verbatim).
  */
-export function OrderResolutionPanel({ order, onUpdated }: OrderResolutionPanelProps) {
+export function OrderResolutionPanel({ order, kind, onUpdated }: OrderResolutionPanelProps) {
   const [mode, setMode] = useState<"idle" | "cancel" | "return">("idle");
+  const who = kind === "food" ? "kitchen" : kind === "craft" ? "maker" : "HomeKrafter";
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -155,8 +158,12 @@ export function OrderResolutionPanel({ order, onUpdated }: OrderResolutionPanelP
         <>
           <p className={styles.body}>
             {cancellable
-              ? "You can still cancel this — nothing has been packed yet."
-              : withinQualityWindow
+              ? kind === "food"
+                ? "You can still cancel this — the kitchen hasn’t packed it yet."
+                : kind === "craft"
+                  ? "You can still cancel this — the maker hasn’t packed it yet."
+                  : "You can still cancel this — nothing has been packed yet."
+              : withinQualityWindow && kind !== "craft"
                 ? `Delivered items can be returned within ${RETURN_WINDOW_DAYS} days. Fresh food quality issues can be reported under our ${FRESH_FOOD_QUALITY_WINDOW_HOURS}-hour guarantee.`
                 : `Delivered orders can be returned within ${RETURN_WINDOW_DAYS} days.`}
           </p>
@@ -167,7 +174,9 @@ export function OrderResolutionPanel({ order, onUpdated }: OrderResolutionPanelP
               </Button>
             ) : (
               <Button variant="secondary" size="sm" onClick={() => setMode("return")}>
-                {withinQualityWindow ? "Report issue / request refund" : "Request a return"}
+                {withinQualityWindow && kind !== "craft"
+                  ? "Report issue / request refund"
+                  : "Request a return"}
               </Button>
             )}
           </div>
@@ -187,7 +196,7 @@ export function OrderResolutionPanel({ order, onUpdated }: OrderResolutionPanelP
             }
             hint={
               mode === "return"
-                ? "At least a sentence. This goes to a person, and to the HomeKrafter."
+                ? `At least a sentence. This goes to a person, and to the ${who}.`
                 : undefined
             }
           />

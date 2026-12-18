@@ -1,5 +1,5 @@
 import { RouteSkeleton } from "@/components/feedback/RouteSkeleton";
-import { kitchenLoading } from "@/lib/kitchen-copy";
+import { FOOD_LOADING, kitchenLoading } from "@/lib/kitchen-copy";
 
 /**
  * Grid-shaped placeholder — `/shop` is a card grid, so a stack of slabs
@@ -20,5 +20,5 @@ import { kitchenLoading } from "@/lib/kitchen-copy";
  * on paths `robots.ts` disallows anyway.
  */
 export default function ShopLoading() {
-  return <RouteSkeleton variant="grid" count={8} message={kitchenLoading("shop")} />;
+  return <RouteSkeleton variant="grid" count={8} message={kitchenLoading("shop", FOOD_LOADING)} />;
 }

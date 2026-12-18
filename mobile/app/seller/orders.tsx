@@ -4,12 +4,15 @@
  * Live order feed filterable by fulfillment stage.
  * Zomato/Swiggy-style one-tap order advancement: Accept -> Pack -> Dispatch.
  */
+import { useQuery } from "@tanstack/react-query";
+import { getSellerListings } from "@shared/api/seller";
+import { makerCopy, makerOrderAction, makerOrderStatus, orderKind } from "@shared/sell/kind-copy";
 import { useMemo, useState } from "react";
 import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 import { router } from "expo-router";
 
 import { formatCurrency, formatDate } from "@shared/format";
-import type { OrderStatus, SellerOrder } from "@shared/types";
+import type { OrderStatus, ProductKind, SellerOrder } from "@shared/types";
 
 import { useAuth } from "@/auth/AuthContext";
 import { Button } from "@/components/Button";
@@ -42,6 +45,13 @@ export default function SellerOrdersScreen() {
   const { user } = useAuth();
   const sellerQuery = useMySeller(Boolean(user));
   const seller = sellerQuery.data;
+  const vendorId = seller?.vendorId;
+  const products = useQuery({
+    queryKey: ["seller", "listings", vendorId],
+    queryFn: () => getSellerListings(vendorId!),
+    enabled: Boolean(vendorId),
+  }).data;
+
   const ordersQuery = useSellerOrders(seller?.vendorId, 1);
   const advanceMutation = useAdvanceSellerOrder();
 
@@ -97,6 +107,9 @@ export default function SellerOrdersScreen() {
     );
   }
 
+  const copy = makerCopy(seller.specialties);
+  const sellerKind = copy.food === copy.gifts ? undefined : copy.food ? "food" : "craft";
+
   return (
     <ScrollView
       style={styles.screen}
@@ -105,8 +118,8 @@ export default function SellerOrdersScreen() {
     >
       <PageHeader
         eyebrow="HomeKrafter"
-        title="Shop Orders"
-        lead="Manage and advance your live orders."
+        title="Orders"
+        lead={`Manage orders for your ${copy.products}.`}
       />
 
       {/* Horizontal Filter Tabs with Badge Counts */}
@@ -124,7 +137,7 @@ export default function SellerOrdersScreen() {
               selected={selected}
               onPress={() => setFilter(f.value)}
             >
-              {`${f.label} (${count})`}
+              {`${f.value === "confirmed" || f.value === "packed" || f.value === "shipped" ? makerOrderStatus(f.value, sellerKind) : f.label} (${count})`}
             </Chip>
           );
         })}
@@ -137,21 +150,23 @@ export default function SellerOrdersScreen() {
           <Text variant="cardTitle">No orders in this stage</Text>
           <Text variant="small" color="muted">
             {filter === "open"
-              ? "All active shop orders have been prepared and dispatched!"
-              : `No orders marked as ${filter}.`}
+              ? "New orders appear here as soon as they’re placed."
+              : "Try another status to see your other orders."}
           </Text>
         </Card>
       ) : (
         filtered.map((order) => {
           const isAdvancing = advancingId === order.id;
-          const nextAction = getNextActionLabel(order);
+          const kind = orderKind(order.items, products);
+          const campus = order.deliveryMode === "isb-campus";
+          const nextAction = getNextActionLabel(order, kind, campus);
 
           return (
             <Card key={order.id} style={styles.orderCard}>
               {/* Card Header: Order Number, Date, Status Pill */}
               <View style={styles.orderHeader}>
                 <View style={styles.orderNumberBox}>
-                  <Text variant="cardTitle">{`Order #${order.orderNumber}`}</Text>
+                  <Text variant="cardTitle">{`${kind === "craft" ? "Gift order" : kind === "food" ? "Food order" : "Order"} #${order.orderNumber}`}</Text>
                   <View style={styles.timeBox}>
                     <Clock size={12} color={colors.muted} strokeWidth={1.8} />
                     <Text variant="small" color="muted">
@@ -161,7 +176,7 @@ export default function SellerOrdersScreen() {
                 </View>
                 <View style={[styles.statusBadge, getStatusStyle(order.status)]}>
                   <Text variant="small" color={getStatusTextColor(order.status)}>
-                    {formatStatus(order.status)}
+                    {makerOrderStatus(order.status, kind, campus)}
                   </Text>
                 </View>
               </View>
@@ -230,30 +245,11 @@ export default function SellerOrdersScreen() {
   );
 }
 
-function getNextActionLabel(order: SellerOrder): string | null {
-  if (order.status === "placed") return "Accept Order";
-  if (order.status === "confirmed") return "Mark as Packed";
-  if (order.status === "packed" && !order.multiVendor) return "Handover";
+function getNextActionLabel(order: SellerOrder, kind?: ProductKind, campus = false): string | null {
+  if (order.status === "placed") return makerOrderAction("confirmed", kind, campus);
+  if (order.status === "confirmed") return makerOrderAction("packed", kind, campus);
+  if (order.status === "packed" && !order.multiVendor) return makerOrderAction("shipped", kind, campus);
   return null;
-}
-
-function formatStatus(status: OrderStatus): string {
-  switch (status) {
-    case "placed":
-      return "New Order";
-    case "confirmed":
-      return "Preparing";
-    case "packed":
-      return "Packed";
-    case "shipped":
-      return "Dispatched";
-    case "delivered":
-      return "Delivered";
-    case "cancelled":
-      return "Cancelled";
-    default:
-      return status;
-  }
 }
 
 function getStatusStyle(status: OrderStatus) {

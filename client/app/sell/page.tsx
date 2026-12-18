@@ -11,7 +11,7 @@ export const metadata: Metadata = pageMetadata({
   // learns it is not for them before reaching the form.
   title: "Sell what you make — become a HomeKrafter",
   description:
-    "Turn what you make at home into a storefront — food, candles, ceramics, textiles, jewellery, anything homemade. List it, take orders from your own neighbourhood, and get paid — no shopfront, no commission on your first orders.",
+    "Sell homemade food or handcrafted gifts on Homekrafted. Set up a storefront, manage local food delivery or gift shipping, and get paid.",
   path: "/sell",
 });
 

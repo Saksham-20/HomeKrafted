@@ -80,6 +80,18 @@
   margin-top: 6px;
 }
 
+.emptyActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--hk-s4);
+  justify-content: center;
+  margin-top: 6px;
+}
+
+.emptyActions .shopLink {
+  margin-top: 0;
+}
+
 .grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));

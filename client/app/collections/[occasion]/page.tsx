@@ -10,6 +10,7 @@ import {
   getProductsByOccasion,
   getVendors,
 } from "@/lib/api";
+import { deriveItemsKind } from "@/lib/kitchen-copy";
 import { pageMetadata } from "@/lib/seo";
 import styles from "./Collection.module.css";
 
@@ -65,6 +66,19 @@ export default async function CollectionPage({ params }: CollectionPageProps) {
     : await getProductsByOccasion(occasion.id);
 
   const vendorNameById = Object.fromEntries(vendors.map((vendor) => [vendor.id, vendor.name]));
+  const collectionKind = deriveItemsKind(products);
+  const countNoun =
+    collectionKind === "craft"
+      ? products.length === 1
+        ? "gift"
+        : "gifts"
+      : collectionKind === "food"
+        ? products.length === 1
+          ? "dish"
+          : "dishes"
+        : products.length === 1
+          ? "item"
+          : "items";
 
   const title = collection?.title ?? `${occasion.name} Gifting Edit`;
   const description =
@@ -80,7 +94,7 @@ export default async function CollectionPage({ params }: CollectionPageProps) {
         <h1 className={styles.title}>{title}</h1>
         <p className={styles.description}>{description}</p>
         <p className={styles.count}>
-          {products.length} product{products.length === 1 ? "" : "s"}
+          {products.length} {countNoun}
         </p>
       </div>
 
@@ -88,8 +102,8 @@ export default async function CollectionPage({ params }: CollectionPageProps) {
         {products.length === 0 ? (
           <EmptyState
             title={`Nothing is tagged for ${occasion.name} yet.`}
-            body="Makers tag their listings to occasions as they add them, so this fills in as the date gets closer. The full catalogue has everything they sell in the meantime."
-            action={{ href: "/shop", label: "Browse everything" }}
+            body="Makers tag their listings to occasions as they add them, so this fills in as the date gets closer. Browse all handcrafted gifts in the meantime."
+            action={{ href: "/gifts", label: "Browse handcrafted gifts" }}
           />
         ) : (
           <div className={styles.grid}>

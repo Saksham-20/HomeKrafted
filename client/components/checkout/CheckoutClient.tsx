@@ -46,7 +46,11 @@ import {
 } from "@/lib/payments/complete-payment";
 import { useAuth } from "@/lib/auth/AuthContext";
 import { formatCurrency } from "@/lib/format";
-import { CHECKOUT_LOADING, kitchenLoading } from "@/lib/kitchen-copy";
+import {
+  checkoutLoadingForKind,
+  deriveItemsKind,
+  type CopyKind,
+} from "@/lib/kitchen-copy";
 import {
   DELIVERY_DATE_COUNT,
   deliveryDateOptions as buildDeliveryDates,
@@ -163,6 +167,12 @@ export function CheckoutClient() {
    */
   const isAllCraft = (list: typeof items) =>
     list.length > 0 && list.every((item) => lineInfo(item).kind === "craft");
+  const cartKind = deriveItemsKind(
+    items.map((item) => {
+      const info = lineInfo(item);
+      return { kind: info.kind, isHamper: info.isHamper };
+    }),
+  );
   // Live wallet balance (M6) — every balance-sufficiency check reads this
   // instead of a static prop, so a top-up/payment made in another tab/
   // screen this session is reflected immediately.
@@ -256,6 +266,7 @@ export function CheckoutClient() {
   const [placing, setPlacing] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [order, setOrder] = useState<Order | null>(null);
+  const [placedKind, setPlacedKind] = useState<CopyKind | undefined>(undefined);
   /**
    * The order this attempt created and could not get paid (2026-09-19) — a
    * dismissed or declined Razorpay sheet, or a wallet that could not cover
@@ -532,6 +543,7 @@ export function CheckoutClient() {
    */
   function keepUnpaidOrder(created: Order, feedback: PayFeedback | null = null) {
     if (mock) return;
+    setPlacedKind((current) => current ?? cartKind);
     setUnpaidOrder(created);
     setUnpaidFeedback(feedback);
     void refresh().catch(() => undefined);
@@ -749,6 +761,7 @@ export function CheckoutClient() {
     // 2026-09-19) — `pay` already refetched the balance after a wallet debit.
     const finalOrder = mock ? created : ((await getOrder(created.id).catch(() => undefined)) ?? created);
 
+    setPlacedKind(cartKind);
     setOrder(finalOrder);
     // The order exists and is paid; a failed cart clear must not take the
     // confirmation down with it. Same narrowing as the `getOrder` catch
@@ -760,9 +773,20 @@ export function CheckoutClient() {
   }
 
   if (order) {
+    const confirmedKind = placedKind ?? deriveItemsKind(order.items);
+    const continueHref =
+      confirmedKind === "food"
+        ? "/shop"
+        : confirmedKind === "craft" || !foodOrdersOpen
+          ? "/gifts"
+          : "/";
     return (
       <section className={clsx("container", styles.page)}>
-        <OrderConfirmation order={order} onContinueShopping={() => router.push("/shop")} />
+        <OrderConfirmation
+          order={order}
+          kind={confirmedKind}
+          onContinueShopping={() => router.push(continueHref)}
+        />
       </section>
     );
   }
@@ -837,8 +861,8 @@ export function CheckoutClient() {
             <Link href="/account/orders">check your orders</Link> before trying again. One that
             isn&rsquo;t paid yet can be finished there, or its items put back in your basket.
           </p>
-          <Button variant="primary" onClick={() => router.push("/shop")}>
-            Continue shopping
+          <Button variant="primary" onClick={() => router.push(foodOrdersOpen ? "/" : "/gifts")}>
+            {foodOrdersOpen ? "Continue shopping" : "Browse gifts"}
           </Button>
         </div>
       </section>
@@ -1241,7 +1265,7 @@ export function CheckoutClient() {
 
   const placingNote = placing && (
     <p className={styles.placingNote} role="status" aria-live="polite">
-      {kitchenLoading("checkout", CHECKOUT_LOADING)}
+      {checkoutLoadingForKind(cartKind)}
     </p>
   );
 
@@ -1252,13 +1276,16 @@ export function CheckoutClient() {
     </p>
   );
 
+  const giftOnly = cartKind === "craft";
+  const countNoun = giftOnly ? (itemCount === 1 ? "gift" : "gifts") : itemCount === 1 ? "item" : "items";
+
   const payBar = (
     <div className={clsx(styles.payBar, mode === "gift" && styles.payBarMobileOnly)}>
       <div className={styles.payBarInner}>
         <span className={styles.payBarTotal}>
           <span className={styles.payBarAmount}>{formatCurrency(total)}</span>
           <span className={styles.payBarHint}>
-            {mode === "food" ? <a href="#bill">View bill</a> : `${itemCount} item${itemCount === 1 ? "" : "s"}`}
+            {mode === "food" ? <a href="#bill">View bill</a> : `${itemCount} ${countNoun}`}
           </span>
         </span>
         <Button variant="primary" onClick={handlePlaceOrder} disabled={placeDisabled} className={styles.payBarButton}>
@@ -1395,7 +1422,7 @@ export function CheckoutClient() {
       <dl className={styles.bill}>
         <div className={styles.billRow}>
           <dt>
-            Items ({itemCount})
+            {giftOnly ? "Gifts" : "Items"} ({itemCount})
           </dt>
           <dd>{formatCurrency(subtotal)}</dd>
         </div>
@@ -1430,7 +1457,7 @@ export function CheckoutClient() {
     <section className={clsx("container", styles.page, styles.gift)}>
       <h1 className={styles.title}>Checkout</h1>
       <p className={styles.subtitle}>
-        {itemCount} item{itemCount === 1 ? "" : "s"}
+        {itemCount} {countNoun}
         {maker ? ` from ${maker.name}` : ""}
       </p>
       {mockBanner}
@@ -1439,7 +1466,7 @@ export function CheckoutClient() {
         <div className={styles.main}>
           <section className={styles.step} aria-labelledby="step-items">
             <h2 id="step-items" className={styles.stepTitle}>
-              <span className={styles.stepNumber}>1</span> Your items
+              <span className={styles.stepNumber}>1</span> {giftOnly ? "Your gifts" : "Your items"}
             </h2>
             <div className={styles.stepBody}>{itemsSection}</div>
           </section>

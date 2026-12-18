@@ -108,7 +108,7 @@ import { Text } from "@/components/Text";
 import { Checkbox } from "@/components/Checkbox";
 import { ChoiceGroup, ChoiceRow } from "@/components/ChoiceRow";
 import { ImageSlot } from "@/components/ImageSlot";
-import { CHECKOUT_LOADING, kitchenLoading } from "@/loading-copy";
+import { checkoutLoadingForKind, deriveItemsKind, type CopyKind } from "@shared/kitchen-copy";
 import { CompletePayment } from "@/orders/CompletePayment";
 import { confirmPayment } from "@/payments/confirm-payment";
 import { PaymentsUnavailableError, openRazorpay } from "@/payments/razorpay";
@@ -164,6 +164,8 @@ export default function CheckoutScreen() {
    */
   const [shipTo, setShipTo] = useState<Destination>(intent.shipToRecipient ? "gift" : "me");
   const mode = checkoutModeOf(cart.items);
+  const cartKind = deriveItemsKind(cart.items);
+  const makerNoun = cartKind === "food" ? "kitchen" : cartKind === "craft" ? "maker" : "HomeKrafter";
   const destination = resolveDestination(shipTo, mode);
   const isGift = destination === "gift";
   const isCampus = destination === "isb";
@@ -190,6 +192,7 @@ export default function CheckoutScreen() {
   const [placed, setPlaced] = useState<{
     order: Order;
     confirmed: boolean;
+    kind?: CopyKind;
   } | null>(null);
   /**
    * The order this screen created and could not get paid, and why. While it
@@ -200,6 +203,7 @@ export default function CheckoutScreen() {
     order: Order;
     reason: string;
     tone: "info" | "danger";
+    kind?: CopyKind;
   } | null>(null);
 
   const submitting = useRef(false);
@@ -356,7 +360,7 @@ export default function CheckoutScreen() {
    * live on the order.
    */
   function holdUnpaid(order: Order, reason: string, tone: "info" | "danger") {
-    setUnpaid({ order, reason, tone });
+    setUnpaid({ order, reason, tone, kind: cartKind });
     void cart.refresh();
     refreshOrders();
   }
@@ -368,8 +372,9 @@ export default function CheckoutScreen() {
 
   /** A payment made from the recovery panel took the order past `pending-payment`. */
   function finishRecovered(order: Order) {
+    const recoveredKind = unpaid?.kind ?? deriveItemsKind(order.items);
     setUnpaid(null);
-    setPlaced({ order, confirmed: true });
+    setPlaced({ order, confirmed: true, kind: recoveredKind });
     // Not `cart.clear()`: the server cart was emptied when the order was
     // created and this only needs to be re-read. `clear` would also wipe
     // anything put in the basket on another device since.
@@ -553,7 +558,7 @@ export default function CheckoutScreen() {
         };
       }
 
-      setPlaced(outcome);
+      setPlaced({ ...outcome, kind: cartKind });
       refreshOrders();
       // The order exists and is paid; a failed cart clear must not take
       // the confirmation down with it. `GET /cart` is the source of truth,
@@ -587,7 +592,7 @@ export default function CheckoutScreen() {
     }
   }
 
-  if (placed) return <Confirmation order={placed.order} confirmed={placed.confirmed} />;
+  if (placed) return <Confirmation order={placed.order} confirmed={placed.confirmed} kind={placed.kind} />;
 
   if (unpaid) {
     return (
@@ -610,6 +615,7 @@ export default function CheckoutScreen() {
         <CompletePayment
           lead={{ reason: unpaid.reason, tone: unpaid.tone }}
           order={unpaid.order}
+          kind={unpaid.kind}
           onUpdated={(fresh) => void recoveryUpdated(fresh)}
           onReturned={rotateIdempotencyKey}
           // Where "done" goes depends on how much came back (the form, or
@@ -790,7 +796,7 @@ export default function CheckoutScreen() {
           {cartError ? <Notice tone="danger">{cartError}</Notice> : null}
           {addressList.length === 0 ? (
             <Text variant="small" color="muted">
-              {"Add an address below — the maker needs somewhere to send this."}
+              {`Add an address below — the ${makerNoun} needs somewhere to send this.`}
             </Text>
           ) : null}
 
@@ -997,9 +1003,8 @@ export default function CheckoutScreen() {
         {placing ? (
           <Text variant="small" color="muted" accessibilityLiveRegion="polite">
             {/* The button label stays literal; this line is where the
-                atmosphere goes. This wait is the one moment somebody is
-                handing money to a stranger's kitchen. */}
-            {kitchenLoading("checkout", CHECKOUT_LOADING)}
+                atmosphere goes. */}
+            {checkoutLoadingForKind(cartKind)}
           </Text>
         ) : null}
       </Card>
@@ -1062,7 +1067,22 @@ function PaymentTile({
  * have landed inside the poll. Saying "payment failed" there invites a
  * second payment for the same basket.
  */
-function Confirmation({ order, confirmed }: { order: Order; confirmed: boolean }) {
+function Confirmation({
+  order,
+  confirmed,
+  kind,
+}: {
+  order: Order;
+  confirmed: boolean;
+  kind?: CopyKind;
+}) {
+  const resolvedKind = kind ?? deriveItemsKind(order.items);
+  const who =
+    resolvedKind === "food"
+      ? "kitchen"
+      : resolvedKind === "craft"
+        ? "maker"
+        : "HomeKrafter";
   return (
     <View style={styles.screen}>
       <View style={styles.content}>
@@ -1070,15 +1090,30 @@ function Confirmation({ order, confirmed }: { order: Order; confirmed: boolean }
         <Text variant="h1">{confirmed ? "That is on its way" : "Order placed"}</Text>
         <Text variant="body" color="muted">
           {confirmed
-            ? "The maker has it. You will hear from us as it moves."
+            ? `The ${who} has it. You will hear from us as it moves.`
             : "We are still confirming your payment with the bank. Your order is saved either way — it will show as paid in your orders shortly."}
         </Text>
         <SummaryLine label="Total" value={formatCurrency(order.total)} strong />
         <Button variant="primary" onPress={() => router.replace("/(tabs)/orders")}>
           Track this order
         </Button>
-        <Button variant="secondary" onPress={() => router.replace("/(tabs)")}>
-          Keep browsing
+        <Button
+          variant="secondary"
+          onPress={() =>
+            router.replace(
+              resolvedKind === "craft"
+                ? "/(tabs)/gifts"
+                : resolvedKind === "food"
+                  ? "/(tabs)/food"
+                  : "/(tabs)",
+            )
+          }
+        >
+          {resolvedKind === "craft"
+            ? "Browse more gifts"
+            : resolvedKind === "food"
+              ? "Browse more food"
+              : "Keep browsing"}
         </Button>
       </View>
     </View>

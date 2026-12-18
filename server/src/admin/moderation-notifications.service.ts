@@ -1,5 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { ProductModerationStatus } from '@prisma/client';
+import { ProductKind, ProductModerationStatus } from '@prisma/client';
 import { NotificationsDeliveryService } from '../notifications/notifications-delivery.service';
 import type { ModeratableKind } from '../catalog/moderation';
 
@@ -65,9 +65,10 @@ export class ModerationNotificationsService {
     status: ProductModerationStatus;
     reason?: string;
     kind?: ModeratableKind;
+    listingKind?: ProductKind;
   }): Promise<void> {
     const kind = input.kind ?? 'product';
-    const message = this.message(input.productName, input.status, input.reason, kind);
+    const message = this.message(input.productName, input.status, input.reason, kind, input.listingKind);
     if (!message) return;
 
     try {
@@ -100,9 +101,10 @@ export class ModerationNotificationsService {
     status: ProductModerationStatus,
     reason: string | undefined,
     kind: ModeratableKind,
+    listingKind?: ProductKind,
   ): { title: string; body: string } | null {
     const tab = TAB_FOR_KIND[kind];
-    const noun = NOUN_FOR_KIND[kind];
+    const noun = listingKind === 'food' ? 'food listing' : listingKind === 'craft' ? 'gift listing' : NOUN_FOR_KIND[kind];
     switch (status) {
       case 'active':
         return {

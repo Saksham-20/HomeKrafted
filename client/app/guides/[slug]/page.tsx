@@ -108,8 +108,8 @@ export default async function GuidePage({ params }: GuidePageProps) {
         {products.length === 0 ? (
           <p className={styles.empty}>
             Nothing in this guide is available right now. Try{" "}
-            <Link href="/shop" className={styles.occasionLink}>
-              the full catalogue
+            <Link href="/gifts" className={styles.occasionLink}>
+              all handcrafted gifts
             </Link>
             .
           </p>

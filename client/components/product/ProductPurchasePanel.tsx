@@ -391,7 +391,9 @@ export function ProductPurchasePanel({ product, crossSells = [] }: ProductPurcha
 
       {onBreak && (
         <p className={styles.soldOutNote} role="status">
-          {`This maker is taking a break and is back on ${backOnLabel}. You can order then.`}
+          {product.kind === "food"
+            ? `This kitchen is taking a break and is back on ${backOnLabel}. You can order then.`
+            : `This maker is taking a break and is back on ${backOnLabel}. You can order then.`}
         </p>
       )}
 

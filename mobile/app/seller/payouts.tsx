@@ -4,6 +4,7 @@
  * Transparent financial overview showing accrued pending payouts, platform take rate,
  * GST on commission, and historical bank settlements with transfer reference IDs.
  */
+import { makerCopy } from "@shared/sell/kind-copy";
 import { RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 
 import { formatCurrency, formatDate } from "@shared/format";
@@ -75,7 +76,7 @@ export default function SellerPayoutsScreen() {
       <PageHeader
         eyebrow="HomeKrafter Earnings"
         title="Payouts &amp; Settlements"
-        lead="Direct settlements to your verified bank account."
+        lead={`Earnings from your ${makerCopy(seller?.specialties).products} settle to your verified bank account.`}
       />
 
       {/* Hero Financial Balance Card */}

@@ -5,7 +5,7 @@ import type {
   ProductTag,
 } from "@/lib/types";
 import type { SellerListingInput } from "@/lib/api";
-import { FAMILY_FIELDS, type ListingFamily } from "./listing-families";
+import { asksFor, requires, type FamilyFieldKey, type ListingFamily } from "./listing-families";
 
 export interface ListingFormWeightRow {
   /** Present once persisted; a freshly-added row has none yet — its sku is derived from the product name + label on save. */
@@ -295,7 +295,8 @@ export function parseStock(raw: string): number {
 }
 
 /** Builds the `lib/api/seller` mutation payload from form state, deriving each weight row's `sku` (stable for existing rows, freshly slugified for new ones) and `defaultWeightSku` from the marked default row. */
-export function toSellerListingInput(values: ListingFormValues): SellerListingInput {
+export function toSellerListingInput(values: ListingFormValues, family?: ListingFamily): SellerListingInput {
+  const asks = (field: FamilyFieldKey) => family === undefined || asksFor(family, field);
   const weightOptions = values.weightRows.map((row, index) => {
     // Colour, when present, is a guided-flow-only capture that merges into
     // the label — "Small · Rose gold" — keeping everything downstream
@@ -332,12 +333,12 @@ export function toSellerListingInput(values: ListingFormValues): SellerListingIn
       return parsed === undefined ? undefined : values.kind === "craft" ? parsed * 1440 : parsed;
     })(),
     fulfilment: values.fulfilment || undefined,
-    isPersonalisable: values.isPersonalisable,
+    isPersonalisable: values.kind === "craft" ? values.isPersonalisable : undefined,
     // A prompt nobody will read while personalisation is off — sending it
     // anyway would let a maker toggle personalisation off and still have
     // an old question show up if the flag is ever turned back on by a
     // stale payload.
-    personalisationPrompt: values.isPersonalisable ? values.personalisationPrompt.trim() || undefined : undefined,
+    personalisationPrompt: values.kind === "craft" && values.isPersonalisable ? values.personalisationPrompt.trim() || undefined : undefined,
     description: values.description,
     isPackaged: values.isPackaged,
     isHamper: values.isHamper,
@@ -353,16 +354,15 @@ export function toSellerListingInput(values: ListingFormValues): SellerListingIn
     imagePaths: values.imagePaths,
     weightOptions,
     defaultWeightSku: weightOptions[values.defaultRowIndex]?.sku ?? weightOptions[0]?.sku ?? "",
-    // Dimensions, materials & care instructions — supported across all listings (food, crafts, gifts)
-    dimensions: values.dimensions.trim() || undefined,
-    material: values.material.trim() || undefined,
-    careInstructions: values.careInstructions.trim() || undefined,
-    ingredients: values.ingredients.trim() || undefined,
-    shelfLife: values.shelfLife.trim() || undefined,
-    storageInstructions: values.storageInstructions.trim() || undefined,
+    dimensions: values.kind === "craft" && asks("dimensions") ? values.dimensions.trim() || undefined : undefined,
+    material: values.kind === "craft" && asks("material") ? values.material.trim() || undefined : undefined,
+    careInstructions: values.kind === "craft" && asks("careInstructions") ? values.careInstructions.trim() || undefined : undefined,
+    ingredients: values.kind === "food" && asks("ingredients") ? values.ingredients.trim() || undefined : undefined,
+    shelfLife: values.kind === "food" && asks("shelfLife") ? values.shelfLife.trim() || undefined : undefined,
+    storageInstructions: values.kind === "food" && asks("storageInstructions") ? values.storageInstructions.trim() || undefined : undefined,
     disclaimer: values.disclaimer.trim() || undefined,
-    allergens: values.allergens.length > 0 ? values.allergens : undefined,
-    servingGuidance: values.servingGuidance.trim() || undefined,
+    allergens: values.kind === "food" && asks("allergens") && values.allergens.length > 0 ? values.allergens : undefined,
+    servingGuidance: values.kind === "food" && asks("servingGuidance") ? values.servingGuidance.trim() || undefined : undefined,
   };
 }
 
@@ -522,9 +522,11 @@ export function validateListingForm(
   family: ListingFamily,
 ): ListingFormErrors {
   const errors: ListingFormErrors = {};
-  if (!values.name.trim()) errors.name = "Give it a name.";
+  const isCraftKind = values.kind === "craft";
+  const kindLabel = values.categoryId ? isCraftKind ? "gift" : "food listing" : "listing";
+  if (!values.name.trim()) errors.name = `Give this ${kindLabel} a name.`;
   else errors.name = tooLong("The name", values.name, LISTING_LIMITS.name);
-  if (!values.categoryId) errors.categoryId = "Pick the shelf it belongs on.";
+  if (!values.categoryId) errors.categoryId = "Pick a food or gift shelf.";
   if (!values.description.trim()) errors.description = "A sentence or two is enough.";
   else errors.description = tooLong("The description", values.description, LISTING_LIMITS.description);
 
@@ -533,7 +535,6 @@ export function validateListingForm(
   // nobody has been shown and a field name nobody can see. The unit and
   // ceiling both flip for a craft listing, which types the same field in
   // days (`toSellerListingInput` scales it back to minutes).
-  const isCraftKind = values.kind === "craft";
   const prepUnit = isCraftKind ? "day" : "minute";
   const prepMax = isCraftKind ? PREP_TIME_MAX_DAYS : PREP_TIME_MAX_MINS;
   const prep = values.prepTimeMins.trim();
@@ -544,59 +545,39 @@ export function validateListingForm(
     // save would block a seller who opened the form to fix a typo. Once
     // "made to order" is the answer, though, giving no timeframe is the
     // one gap the plan calls out by name (schema comment on `Fulfilment`).
-    errors.prepTimeMins = `Say how many ${prepUnit}s you need to make and send it once it's ordered.`;
-  } else if (prep !== "") {
+    errors.prepTimeMins = isCraftKind
+      ? "Say how many days you need to make and ship the gift."
+      : "Say how many minutes you need to prepare the food.";
+  } else if (values.fulfilment === "made_to_order" && prep !== "") {
     const n = Number(prep);
-    if (!Number.isFinite(n) || n <= 0) {
-      errors.prepTimeMins = `Give the notice in whole ${prepUnit}s, or leave it blank.`;
+    if (!Number.isInteger(n) || n <= 0) {
+      errors.prepTimeMins = `Enter a positive number of whole ${prepUnit}s.`;
     } else if (n > prepMax) {
       errors.prepTimeMins = `That is more than 30 days of notice. The most we can hold is ${prepMax} ${prepUnit}s.`;
     }
   }
 
-  if (values.isPersonalisable && !values.personalisationPrompt.trim()) {
-    errors.personalisationPrompt = "Say what you want the buyer to tell you — a name, a date, a colour.";
-  } else {
-    errors.personalisationPrompt = tooLong(
-      "The question",
-      values.personalisationPrompt,
-      LISTING_LIMITS.personalisationPrompt,
-    );
+  if (isCraftKind && values.isPersonalisable) {
+    errors.personalisationPrompt = values.personalisationPrompt.trim()
+      ? tooLong("The question", values.personalisationPrompt, LISTING_LIMITS.personalisationPrompt)
+      : "Say what you want the buyer to tell you for this gift, such as a name or a colour.";
   }
 
-  errors.dimensions = tooLong("The size", values.dimensions, LISTING_LIMITS.dimensions);
-  errors.material = tooLong("The material", values.material, LISTING_LIMITS.material);
-  errors.careInstructions = tooLong("The care instructions", values.careInstructions, LISTING_LIMITS.careInstructions);
-  errors.storageInstructions = tooLong("The storage instructions", values.storageInstructions, LISTING_LIMITS.storageInstructions);
   errors.disclaimer = tooLong("The note", values.disclaimer, LISTING_LIMITS.disclaimer);
-  errors.servingGuidance = tooLong("The serving guidance", values.servingGuidance, LISTING_LIMITS.servingGuidance);
-
-  /*
-   * Which of the conditional questions are blocking depends on what is being
-   * listed, not on the food/craft flag.
-   *
-   * The old rule was `kind === "food"` requires ingredients and shelf life —
-   * which asked a thali for a shelf life it does not have, and asked a bar of
-   * soap for nothing at all even though it goes on somebody's skin.
-   */
-  const required = new Set<string>(FAMILY_FIELDS[family].required);
-
-  const blank = (value: string) => !value.trim();
-  if (required.has("ingredients") && blank(values.ingredients)) {
-    errors.ingredients = FIELD_REFUSAL.ingredients;
-  } else {
-    errors.ingredients = tooLong("The ingredients", values.ingredients, LISTING_LIMITS.ingredients);
-  }
-  if (required.has("shelfLife") && blank(values.shelfLife)) {
-    errors.shelfLife = FIELD_REFUSAL.shelfLife;
-  } else {
-    errors.shelfLife = tooLong("The shelf life", values.shelfLife, LISTING_LIMITS.shelfLife);
-  }
-  if (required.has("dimensions") && blank(values.dimensions)) {
-    errors.dimensions = FIELD_REFUSAL.dimensions;
-  }
-  if (required.has("material") && blank(values.material)) {
-    errors.material = FIELD_REFUSAL.material;
+  const fields = {
+    ingredients: "The ingredients",
+    shelfLife: "The shelf life",
+    storageInstructions: "The storage instructions",
+    servingGuidance: "The serving guidance",
+    dimensions: "The size",
+    material: "The material",
+    careInstructions: "The care instructions",
+  } as const;
+  for (const field of Object.keys(fields) as (keyof typeof fields)[]) {
+    if (!values.categoryId || !asksFor(family, field)) continue;
+    errors[field] = requires(family, field) && !values[field].trim()
+      ? FIELD_REFUSAL[field]
+      : tooLong(fields[field], values[field], LISTING_LIMITS[field]);
   }
   values.weightRows.forEach((row, index) => {
     /*
@@ -610,7 +591,7 @@ export function validateListingForm(
      * characters". A HomeKrafter cannot act on a DTO field path.
      */
     const problem = !row.label.trim()
-      ? "Every size needs a label — “250 g”, “One”, “Box of 6”."
+      ? isCraftKind ? "Label each gift option, for example “Small” or “Set of 2”." : "Label each portion or pack, for example “250 g” or “Box of 6”."
       : variantLabelError(row.label, row.colour);
     if (problem) {
       errors.weightRows = { ...(errors.weightRows ?? {}), [index]: problem };

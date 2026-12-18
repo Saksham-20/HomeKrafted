@@ -1,3 +1,5 @@
+import type { SellerSpecialty } from '@prisma/client';
+import { applicationOffer } from '../seller-applications/specialty-taxonomy';
 import * as crypto from 'crypto';
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
@@ -120,9 +122,11 @@ export class SellerInviteService {
     displayName: string;
     email?: string | null;
     phone?: string | null;
+    specialties?: SellerSpecialty[];
   }): Promise<InviteDeliveryReport> {
     const link = await this.createInviteLink(input.userId);
     const siteUrl = this.configService('siteUrl');
+    const offer = applicationOffer(input.specialties);
 
     const emailResult = input.email
       ? await this.trySend(() =>
@@ -131,12 +135,12 @@ export class SellerInviteService {
               input.email as string,
               'Your Homekrafted HomeKrafter account is ready',
               {
-                heading: 'Your shop is approved',
+                heading: offer ? `You’re approved to sell ${offer}` : 'Your shop is approved',
                 greeting: `Hi ${input.displayName},`,
                 paragraphs: [
-                  'Your application to sell on Homekrafted has been approved, and your storefront is live.',
+                  `Your application to sell${offer ? ` ${offer}` : ''} on Homekrafted has been approved, and your storefront is live.`,
                   `Set your password with the button below. The link works once and expires in ${INVITE_TTL_DAYS} days — after that you can sign in any time at ${siteUrl}/login with this email address.`,
-                  'Then add what you make: open Products in your portal, add your items with a photo and a price, and switch them on when you are ready to take orders.',
+                  `Open Products in your portal to list ${offer ?? 'what you make'}. Add photos and prices, then submit your listings for review.`,
                 ],
                 button: { label: 'Set your password', url: link },
                 footnote:
@@ -152,7 +156,7 @@ export class SellerInviteService {
           this.sms
             .send(
               input.phone as string,
-              `Homekrafted: your HomeKrafter account is approved. Set your password and sign in: ${link} ` +
+              `Homekrafted: you’re approved to sell${offer ? ` ${offer}` : ''}. Set your password and sign in: ${link} ` +
                 `(works once, expires in ${INVITE_TTL_DAYS} days)`,
             )
             .then((r) => r.mock),

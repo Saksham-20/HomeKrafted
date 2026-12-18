@@ -1,5 +1,6 @@
 "use client";
 
+import { makerCopy } from "@/lib/sell/kind-copy";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { EmptyState } from "@/components/feedback/EmptyState";
 import { LoadingRows } from "@/components/portal/LoadingRows";
@@ -18,6 +19,7 @@ import { Button } from "@/components/ui/Button";
 /** `/seller/reviews` (M10a) — reviews on this maker's products + vendor storefront, newest first, with a mock reply. */
 export function SellerReviewsClient() {
   const { ready, seller, sellerDataReady } = useAuth();
+  const copy = makerCopy(seller?.specialties);
   const [reviews, setReviews] = useState<Review[]>([]);
   const [productNames, setProductNames] = useState<Map<string, string>>(new Map());
   const [loading, setLoading] = useState(true);
@@ -130,7 +132,7 @@ export function SellerReviewsClient() {
     <div>
       <SellerPageHeader
         title="Reviews"
-        subtitle={`${reviews.length} review${reviews.length === 1 ? "" : "s"} on your products and storefront`}
+        subtitle={`${reviews.length} review${reviews.length === 1 ? "" : "s"} on your ${copy.products} and storefront`}
       />
 
       {reviews.length === 0 ? (

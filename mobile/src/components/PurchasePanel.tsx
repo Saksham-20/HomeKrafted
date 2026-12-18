@@ -216,7 +216,7 @@ export function PurchasePanel({ product, onAdd }: PurchasePanelProps) {
 
       {backOn ? (
         <Notice tone="info">
-          {`This maker is taking a break and is back on ${formatDate(backOn, { day: "numeric", month: "long" })}. You can order then.`}
+          {`This ${product.kind === "food" ? "kitchen" : "maker"} is taking a break and is back on ${formatDate(backOn, { day: "numeric", month: "long" })}. You can order then.`}
         </Notice>
       ) : notMakingToday ? (
         // Named, not merely disabled. "Not being made today" is the

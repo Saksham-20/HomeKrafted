@@ -1,5 +1,6 @@
 "use client";
 
+import { makerCopy } from "@/lib/sell/kind-copy";
 import { useEffect, useState } from "react";
 import clsx from "clsx";
 import { Card } from "@/components/ui/Card";
@@ -55,7 +56,8 @@ function formatDelta(value: number | null): { text: string; direction: "up" | "d
  * uses on the admin side — no chart library for six data series.
  */
 export function SellerAnalyticsClient() {
-  const { sellerDataReady } = useAuth();
+  const { seller, sellerDataReady } = useAuth();
+  const copy = makerCopy(seller?.specialties);
   const [days, setDays] = useState(30);
   const [snapshot, setSnapshot] = useState<SellerAnalytics | undefined>();
   const [unavailable, setUnavailable] = useState(false);
@@ -164,7 +166,7 @@ export function SellerAnalyticsClient() {
     <div>
       <SellerPageHeader
         title="Analytics"
-        subtitle="What is selling, and when — your share of every order, not the whole basket."
+        subtitle={`Track sales of your ${copy.products} and your share of each order.`}
         actions={
           <SegmentedFilter
             label="Range"

@@ -184,6 +184,8 @@ export function ListingForm({
   }
 
   const isCraft = values.kind === "craft";
+  const hasShelf = Boolean(values.categoryId);
+  const variantNoun = hasShelf ? isCraft ? "size" : "portion" : "option";
   const categoriesForKind = categories.filter((c) => (c.group ?? "food") === values.kind);
 
   /**
@@ -199,7 +201,7 @@ export function ListingForm({
   const family = resolveFamily({ kind: values.kind, categorySlug });
   const fam = FAMILY_FIELDS[family];
   const asks = (field: FamilyFieldKey) =>
-    fam.required.includes(field) || fam.encouraged.includes(field);
+    hasShelf && (fam.required.includes(field) || fam.encouraged.includes(field));
   const needs = (field: FamilyFieldKey) => fam.required.includes(field);
   const recipientShelf = isRecipientShelf(categorySlug);
   /**
@@ -269,7 +271,8 @@ export function ListingForm({
       kind,
       categoryIds: keptExtras,
       // Gifts are posted; only food asks how it travels (`toSellerListingInput`).
-      shippingScope: kind === "craft" ? "national" : values.shippingScope,
+      shippingScope: kind === "craft" ? "national" : isCraft ? "local" : values.shippingScope,
+      ...(kind !== values.kind ? { prepTimeMins: "", isHamper: false } : {}),
     });
   }
 
@@ -300,13 +303,13 @@ export function ListingForm({
       <FormSection
         id="listing-basics"
         title="Name, shelf and description"
-        description="The shelf you pick decides what the rest of this form asks — no separate food-or-gift question."
+        description="Choose a food or gift shelf to see the questions for your listing."
       >
-        <Field label="Product name" error={errors?.name} id={listingFieldId("name")}>
+        <Field label={hasShelf ? isCraft ? "Gift name" : "Food listing name" : "Listing name"} error={errors?.name} id={listingFieldId("name")}>
           <Input
             value={values.name}
             onChange={(event) => set("name", event.target.value)}
-            placeholder={isCraft ? "e.g. Handmade brass earrings" : "e.g. Mango Thokku Pickle"}
+            placeholder={hasShelf ? isCraft ? "e.g. Handmade brass earrings" : "e.g. Mango thokku pickle" : undefined}
           />
         </Field>
         <FieldGrid>
@@ -415,10 +418,10 @@ export function ListingForm({
           sale, on `/seller/storefront`.
         */}
         <Field
-          label="Description"
+          label={hasShelf ? isCraft ? "Describe the gift" : "Describe the food" : "Description"}
           error={errors?.description}
           id={listingFieldId("description")}
-          hint="Tell buyers what you make, how you make it and what makes it yours."
+          hint={hasShelf ? isCraft ? "Describe how you make the gift and what buyers will receive." : "Describe the flavour and how you prepare the food." : undefined}
         >
           <TextArea
             rows={4}
@@ -426,9 +429,9 @@ export function ListingForm({
             value={values.description}
             onChange={(event) => set("description", event.target.value)}
             placeholder={
-              isCraft
+              !hasShelf ? undefined : isCraft
                 ? "Describe the materials, technique, dimensions, and care instructions…"
-                : "Describe ingredients, flavour, texture, preparation method, and shelf life…"
+                : "Describe the flavour, texture and preparation…"
             }
           />
         </Field>
@@ -445,7 +448,7 @@ export function ListingForm({
             autoGrow
             value={values.disclaimer}
             onChange={(event) => set("disclaimer", event.target.value)}
-            placeholder="e.g. Colours may vary slightly from the photos, or from batch to batch."
+            placeholder={hasShelf ? isCraft ? "e.g. The glaze varies slightly from piece to piece." : "e.g. Spice level may vary slightly between batches." : undefined}
           />
         </Field>
       </FormSection>
@@ -453,9 +456,9 @@ export function ListingForm({
       <FormSection
         id="listing-prices"
         title="Sizes and prices"
-        description="One row per size you sell. The default row is the price shown on the product card. Leave stock blank for a sensible default; type 0 to show it as sold out."
+        description={`Add a row for each ${isCraft ? "gift size" : "portion or pack"} you sell. The default row sets the price on the listing card. Leave stock blank for the default or enter 0 for sold out.`}
       >
-        <div className={styles.weightTable} role="group" aria-label="Sizes and prices">
+        <div className={styles.weightTable} role="group" aria-label={hasShelf ? isCraft ? "Gift sizes and prices" : "Food portions and prices" : "Options and prices"}>
           <div className={clsx(styles.weightHeadRow, styles.weightHeadRowCraft)} aria-hidden="true">
             <span className={styles.weightHead}>Default</span>
             <span className={styles.weightHead}>Size</span>
@@ -474,19 +477,19 @@ export function ListingForm({
                   className={styles.defaultRadio}
                   checked={values.defaultRowIndex === index}
                   onChange={() => set("defaultRowIndex", index)}
-                  aria-label={`Make "${row.label || `size ${index + 1}`}" the default`}
+                  aria-label={`Make "${row.label || `${variantNoun} ${index + 1}`}" the default`}
                 />
                 <span className={styles.cellLabel}>Default</span>
               </label>
               <Field
-                label="Size"
+                label={hasShelf ? isCraft ? "Size" : "Weight or portion" : "Option label"}
                 className={styles.cell}
                 error={errors?.weightRows?.[index]}
                 id={listingFieldId("weightRows", index)}
               >
                 <Input
                   dense
-                  placeholder={isCraft ? "Standard" : "250 g"}
+                  placeholder={hasShelf ? isCraft ? "Standard" : "250 g" : undefined}
                   value={row.label}
                   onChange={(event) => updateRow(index, { label: event.target.value })}
                 />
@@ -554,7 +557,7 @@ export function ListingForm({
                 className={styles.removeRowButton}
                 onClick={() => removeRow(index)}
                 disabled={values.weightRows.length <= 1}
-                aria-label={`Remove size ${row.label || index + 1}`}
+                aria-label={`Remove ${variantNoun} ${row.label || index + 1}`}
               >
                 <Trash2 size={14} strokeWidth={1.8} aria-hidden="true" />
               </button>
@@ -563,7 +566,7 @@ export function ListingForm({
         </div>
         <button type="button" className={styles.addRowButton} onClick={addRow}>
           <Plus size={15} strokeWidth={2} aria-hidden="true" />
-          Add another size
+          Add another {variantNoun}
         </button>
         {defaultRowPrice > 0 && commissionRate.enabled ? (
           <p className={styles.earnings} aria-live="polite">
@@ -618,7 +621,7 @@ export function ListingForm({
           />
         </Field>
 
-        {/* Dimensions, Materials and Care — general for all products */}
+        {/* Gift specifications. */}
         <FieldGrid columns={2}>
           {asks("dimensions") && (
           <Field
@@ -629,30 +632,28 @@ export function ListingForm({
             hint={
               family === "worn"
                 ? "Length, and whether it adjusts. Fit is the commonest reason a gift comes back."
-                : isCraft
-                  ? "e.g. 15 × 10 × 5 cm — the first thing somebody asks about a piece for their home."
-                  : "e.g. 8\" dia, 500 ml jar, 20 × 15 cm box"
+                : "e.g. 15 × 10 × 5 cm"
             }
           >
             <Input
               value={values.dimensions}
               onChange={(event) => set("dimensions", event.target.value)}
-              placeholder={isCraft ? "15 × 10 × 5 cm" : "8\" dia or 20 × 15 × 5 cm"}
+              placeholder="15 × 10 × 5 cm"
             />
           </Field>
           )}
           {asks("material") && (
           <Field
-            label={family === "jarred" ? "Packaging" : "Material"}
+            label="Material"
             optional={!needs("material")}
             error={errors?.material}
             id={listingFieldId("material")}
-            hint={isCraft ? "e.g. 100% Soy Wax, Brass" : "e.g. Glass jar, Tin box, Eco packaging"}
+            hint={family === "skin" ? "List what the gift is made from, including oils and fragrances." : "e.g. 100% soy wax, brass"}
           >
             <Input
               value={values.material}
               onChange={(event) => set("material", event.target.value)}
-              placeholder={isCraft ? "100% Soy Wax" : "Glass jar / Tin box"}
+              placeholder={family === "skin" ? "e.g. Shea butter, coconut oil" : "100% soy wax"}
             />
           </Field>
           )}
@@ -662,13 +663,13 @@ export function ListingForm({
             optional
             error={errors?.careInstructions}
             id={listingFieldId("careInstructions")}
-            hint={isCraft ? "e.g. Hand wash only, keep away from direct sunlight" : "e.g. Keep refrigerated, consume within 3 days"}
+            hint="e.g. Hand wash only, keep away from direct sunlight"
             className={styles.fullWidth}
           >
             <Input
               value={values.careInstructions}
               onChange={(event) => set("careInstructions", event.target.value)}
-              placeholder={isCraft ? "Hand wash only" : "Keep refrigerated, consume within 3 days"}
+              placeholder="Hand wash only"
             />
           </Field>
           )}
@@ -709,27 +710,19 @@ export function ListingForm({
             optional={!needs("ingredients")}
             error={errors?.ingredients}
             id={listingFieldId("ingredients")}
-            hint={
-              family === "skin"
-                ? "Everything in it. This goes on somebody's skin, and people with sensitivities read it before they buy."
-                : "List key ingredients and allergens (e.g. peanuts, mustard, milk). Buyers with allergies rely on this."
-            }
+            hint="List the key ingredients. Buyers with allergies rely on this information."
           >
             <Input
               value={values.ingredients ?? ""}
               onChange={(event) => set("ingredients", event.target.value)}
-              placeholder={
-                family === "skin"
-                  ? "e.g. Shea butter, coconut oil, lavender essential oil"
-                  : "e.g. Roasted peanuts, jaggery, cardamom, pure ghee"
-              }
+              placeholder="e.g. Roasted peanuts, jaggery, cardamom, pure ghee"
             />
           </Field>
         )}
 
         {asks("allergens") && (
           <Fieldset
-            legend="Does it contain any of these?"
+            legend="Food allergens"
             optional
             hint="The eight FSSAI names a label has to declare, plus sesame and mustard. Tick every one it contains, or say none — leaving it blank reads as “we never asked”, and somebody with an allergy cannot tell the difference."
           >
@@ -771,15 +764,11 @@ export function ListingForm({
           <FieldGrid columns={2}>
             {asks("shelfLife") && (
               <Field
-                label={family === "skin" ? "Use within" : "Shelf life"}
+                label="Shelf life"
                 optional={!needs("shelfLife")}
                 error={errors?.shelfLife}
                 id={listingFieldId("shelfLife")}
-                hint={
-                  family === "skin"
-                    ? "How long it keeps once opened."
-                    : "How long it stays fresh after receipt."
-                }
+                hint="How long it stays fresh after receipt."
               >
                 <Input
                   value={values.shelfLife ?? ""}
@@ -874,11 +863,11 @@ export function ListingForm({
               {
                 value: "ready_to_ship",
                 title: isCraft ? "Ready to ship" : "Available now",
-                hint: "It’s in stock or can be prepared without advance notice.",
+                hint: isCraft ? "It’s in stock and ready to pack." : "It’s in stock or can be prepared without advance notice.",
               },
               {
                 value: "made_to_order",
-                title: "Made to order",
+                title: isCraft ? "Made to order" : "Prepared to order",
                 hint: isCraft
                   ? "You make each one once it's bought."
                   : "You need advance notice before you can cook it.",
@@ -915,16 +904,16 @@ export function ListingForm({
           own entry point for it (typing the actual name/date/message) is
           a separate feature (G4) and is not built by this.
         */}
-        <div className={styles.options}>
+        {hasShelf && isCraft && <div className={styles.options}>
           <CheckRow
             label="Can the buyer ask for a personal touch?"
             help="A name, date, colour or short message they'd tell you before checkout — a candle's scent choice, a cushion's monogram."
             checked={values.isPersonalisable}
             onChange={(event) => set("isPersonalisable", event.target.checked)}
           />
-        </div>
+        </div>}
 
-        {values.isPersonalisable && (
+        {hasShelf && isCraft && values.isPersonalisable && (
           <Field
             label="What should we ask them for?"
             error={errors?.personalisationPrompt}
@@ -950,7 +939,7 @@ export function ListingForm({
         */}
 
         <div className={styles.options}>
-          {!isCraft && (
+          {hasShelf && !isCraft && (
             <CheckRow
               label="Also list it on my snacks menu"
               help="Snacks are ordered over WhatsApp rather than checked out on the site. It stays in the main shop either way."
@@ -958,12 +947,12 @@ export function ListingForm({
               onChange={(event) => set("isSnack", event.target.checked)}
             />
           )}
-          <CheckRow
+          {hasShelf && isCraft && <CheckRow
             label="This is a ready-made gift hamper"
             help="Also lists it on the Gift hampers page. It stays in the main shop either way — a hamper is a listing like any other, priced and packed by you."
             checked={values.isHamper}
             onChange={(event) => set("isHamper", event.target.checked)}
-          />
+          />}
         </div>
       </FormSection>
     </div>

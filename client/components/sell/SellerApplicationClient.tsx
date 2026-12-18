@@ -1,5 +1,6 @@
 "use client";
 
+import { makerCopy } from "@/lib/sell/kind-copy";
 import { useState } from "react";
 import Link from "next/link";
 import clsx from "clsx";
@@ -117,7 +118,9 @@ export function SellerApplicationClient({
     setForm((current) => ({ ...current, [key]: value }));
   }
 
+  const copy = makerCopy(specialties);
   const sellsFood = makesFood(specialties);
+  const submittedCopy = makerCopy(application?.specialties ?? specialties);
 
   /**
    * Where they work from — **a pincode, anywhere in India (M36).**
@@ -226,7 +229,7 @@ export function SellerApplicationClient({
         pickupPhone: form.pickupPhone.trim() || undefined,
         // Undefined, not 0 or 10 — an omitted radius is what lets the
         // platform default apply at approval.
-        deliveryRadiusKm: form.deliveryRadiusKm ? Number(form.deliveryRadiusKm) : undefined,
+        deliveryRadiusKm: sellsFood && form.deliveryRadiusKm ? Number(form.deliveryRadiusKm) : undefined,
         description: form.description.trim(),
         // Empty stays undefined all the way down: "didn't say" is a state
         // the admin screens render, and it is not the same as zero.
@@ -309,14 +312,14 @@ export function SellerApplicationClient({
             applicant would wait for an email that never comes.
           */}
           <span className={styles.confirmationBadge}>
-            {application.areaLabel ? "You're on the list" : "Application submitted"}
+            {application.areaLabel ? "You're on the list" : submittedCopy.label ? `${submittedCopy.label} application submitted` : "Application submitted"}
           </span>
           <p className={styles.confirmationTitle}>Thanks, {application.contactName.split(" ")[0]}!</p>
           {application.areaLabel ? (
             <p className={styles.confirmationCopy}>
-              We don&rsquo;t deliver in <b>{application.areaLabel}</b> yet, so we can&rsquo;t open{" "}
-              <b>{application.businessName}</b> today. We&rsquo;ve saved your details and we&rsquo;ll
-              email {application.email} when we start delivering there.
+              We&rsquo;ve saved your application{submittedCopy.label ? ` to sell ${submittedCopy.products}` : ""} from{" "}
+              <b>{application.areaLabel}</b>. We&rsquo;ll email {application.email} when we can set up{" "}
+              {submittedCopy.gifts && !submittedCopy.food ? "courier pickup" : "delivery"} for <b>{application.businessName}</b>.
             </p>
           ) : (
             <p className={styles.confirmationCopy}>
@@ -327,7 +330,7 @@ export function SellerApplicationClient({
                 now under review". Same fix the waitlist branch above already
                 uses — don't "tidy" it back into a bare space.
               */}
-              We&rsquo;ve received your application for <b>{application.businessName}</b>{" "}
+              We&rsquo;ve received your application{submittedCopy.label ? ` to sell ${submittedCopy.products}` : ""} for <b>{application.businessName}</b>{" "}
               and it&rsquo;s now under review. We&rsquo;ll email {application.email} once a
               decision is made.
             </p>
@@ -348,7 +351,7 @@ export function SellerApplicationClient({
         <Card id="apply" className={styles.formCard}>
           <div className={styles.formHeader}>
             <Store size={20} strokeWidth={1.6} aria-hidden="true" />
-            <span>Apply to sell</span>
+            <span>{copy.label ? `Apply to sell ${copy.products}` : "Apply to sell"}</span>
           </div>
 
           {/*
@@ -374,8 +377,46 @@ export function SellerApplicationClient({
           )}
 
           <div className={styles.formGrid}>
+            {/* One question about what they make, grouped rather than a
+                flat wall of eighteen chips, and even-handed across the two
+                halves of the marketplace.
+
+                The separate "Category" question that used to sit below
+                this is gone (M22). It asked every applicant to file
+                themselves as a maker/baker/artist/home chef before they
+                could say what they actually made — a food-shaped taxonomy
+                that sent a candle maker to "other" — and its only purpose
+                was to pick a `VendorType` that is rendered on no screen.
+                The server derives both from these chips now. */}
+            <div className={clsx(styles.field, styles.fieldWide)}>
+              <span className={styles.fieldLabel}>What do you make?</span>
+              <span className={styles.fieldHelp}>
+                Pick at least one specialty to help buyers find you. You can change your choices later.
+              </span>
+              {APPLY_SPECIALTY_GROUPS.map((group) => (
+                <div key={group.label} className={styles.specialtyGroup}>
+                  <span className={styles.specialtyGroupLabel}>{group.label}</span>
+                  <div className={styles.chipRow}>
+                    {group.values.map((option) => (
+                      <Chip
+                        key={option}
+                        label={SPECIALTY_LABELS[option]}
+                        selected={specialties.includes(option)}
+                        onClick={() =>
+                          setSpecialties((current) =>
+                            current.includes(option)
+                              ? current.filter((x) => x !== option)
+                              : [...current, option],
+                          )
+                        }
+                      />
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </div>
             <TextField
-              label="Business / maker name"
+              label={copy.food && !copy.gifts ? "Kitchen or food business name" : copy.gifts && !copy.food ? "Gift shop or maker name" : "Business name"}
               help="The name buyers will see on your storefront."
               autoComplete="organization"
               value={form.businessName}
@@ -459,7 +500,7 @@ export function SellerApplicationClient({
                 {lookup.data && `We'll list you in ${lookup.data.district}, ${lookup.data.state}.`}
                 {/* Their problem, phrased as theirs. */}
                 {lookup.unknown &&
-                  "We don't recognise that pincode. Check it against the address you post from."}
+                  "We don’t recognise that pincode. Check it against your pickup address."}
                 {/* Ours, and never phrased as theirs — see docs/ERROR-HANDLING.md.
                     The application still submits: the server checks the
                     pincode again, so a failed lookup must not block a
@@ -470,7 +511,7 @@ export function SellerApplicationClient({
                   !lookup.data &&
                   !lookup.unknown &&
                   !lookup.unreachable &&
-                  "Wherever you are in India. This is what places you on the map for nearby buyers."}
+                  copy.gifts && !copy.food ? "The pincode you ship gifts from." : "This helps us place your business on the map for nearby buyers."}
               </span>
             </label>
 
@@ -493,7 +534,7 @@ export function SellerApplicationClient({
             <div className={styles.addressGroup}>
               <label className={styles.field}>
                 <span className={styles.fieldLabel}>
-                  Where should we collect from?
+                  {copy.gifts && !copy.food ? "Where should the courier collect your gifts?" : sellsFood && !copy.gifts ? "Where should we collect food orders?" : "Where should we collect orders?"}
                 </span>
                 <input
                   className={styles.input}
@@ -507,7 +548,7 @@ export function SellerApplicationClient({
                 />
                 {touched.addressLine1 && form.addressLine1.trim().length < 6 && (
                   <span className={styles.fieldError}>
-                    Add the house or shop number and the street, so a rider can find you.
+                    Add the building number and street so we can find your pickup address.
                   </span>
                 )}
               </label>
@@ -576,7 +617,7 @@ export function SellerApplicationClient({
               is not public, so this page cannot read it. Left blank, the
               application stores NULL and approval applies the platform value.
             */}
-            <div className={styles.field}>
+            {sellsFood && <div className={styles.field}>
               <button
                 type="button"
                 className={styles.disclosureTrigger}
@@ -606,45 +647,8 @@ export function SellerApplicationClient({
                   change it later from your storefront settings.
                 </span>
               </div>
-            </div>
-            {/* One question about what they make, grouped rather than a
-                flat wall of eighteen chips, and even-handed across the two
-                halves of the marketplace.
+            </div>}
 
-                The separate "Category" question that used to sit below
-                this is gone (M22). It asked every applicant to file
-                themselves as a maker/baker/artist/home chef before they
-                could say what they actually made — a food-shaped taxonomy
-                that sent a candle maker to "other" — and its only purpose
-                was to pick a `VendorType` that is rendered on no screen.
-                The server derives both from these chips now. */}
-            <div className={clsx(styles.field, styles.fieldWide)}>
-              <span className={styles.fieldLabel}>What do you make?</span>
-              <span className={styles.fieldHelp}>
-                Pick at least one specialty to help buyers find you. You can change your choices later.
-              </span>
-              {APPLY_SPECIALTY_GROUPS.map((group) => (
-                <div key={group.label} className={styles.specialtyGroup}>
-                  <span className={styles.specialtyGroupLabel}>{group.label}</span>
-                  <div className={styles.chipRow}>
-                    {group.values.map((option) => (
-                      <Chip
-                        key={option}
-                        label={SPECIALTY_LABELS[option]}
-                        selected={specialties.includes(option)}
-                        onClick={() =>
-                          setSpecialties((current) =>
-                            current.includes(option)
-                              ? current.filter((x) => x !== option)
-                              : [...current, option],
-                          )
-                        }
-                      />
-                    ))}
-                  </div>
-                </div>
-              ))}
-            </div>
           </div>
 
           {/*
@@ -684,7 +688,7 @@ export function SellerApplicationClient({
           <div className={styles.formGrid}>
             <TextField
               label="Instagram"
-              placeholder="@your.shop"
+              placeholder={sellsFood && !copy.gifts ? "@your.kitchen" : "@your.shop"}
               help="The fastest way for us to see what you make."
               value={form.instagramUrl}
               onChange={(v) => set("instagramUrl", v)}
@@ -700,14 +704,14 @@ export function SellerApplicationClient({
               error={touched.websiteUrl ? fieldErrors.websiteUrl : null}
             />
             <TextField
-              label="Years making this"
+              label={sellsFood && !copy.gifts ? "Years preparing food" : copy.gifts && !sellsFood ? "Years making gifts" : "Years making your products"}
               inputMode="numeric"
               placeholder="e.g. 3"
               value={form.yearsMaking}
               onChange={(v) => set("yearsMaking", v.replace(/\D/g, "").slice(0, 2))}
             />
             <TextField
-              label="Orders a day you can take"
+              label={sellsFood && !copy.gifts ? "Food orders you can take per day" : copy.gifts && !sellsFood ? "Gift orders you can pack per day" : "Orders you can take per day"}
               inputMode="numeric"
               placeholder="e.g. 10"
               help="A rough number. You can change it any time."
@@ -742,9 +746,9 @@ export function SellerApplicationClient({
           </div>
 
           <Textarea
-            label="Tell us a bit about it"
+            label={copy.label ? `Tell us about your ${copy.products}` : "Tell us what you make"}
             rows={4}
-            placeholder="Tell us about your products, how long you've been making them, and where you sell today…"
+            placeholder={copy.food && copy.gifts ? "What food and gifts do you make, and where do you sell them?" : copy.food ? "What dishes, bakes or snacks do you make, and where do you sell them?" : copy.gifts ? "What gifts do you make, which materials do you use, and where do you sell them?" : "What do you make and where do you sell it?"}
             value={form.description}
             onChange={(event) => set("description", event.target.value)}
           />
@@ -760,7 +764,7 @@ export function SellerApplicationClient({
           </div>
 
           <Button variant="primary" onClick={handleSubmit} disabled={!valid || busy} className={styles.submitButton}>
-            Submit application
+            {copy.label ? `Submit ${copy.label.toLowerCase()} application` : "Submit application"}
           </Button>
         </Card>
       )}

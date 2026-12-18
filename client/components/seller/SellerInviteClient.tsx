@@ -1,5 +1,7 @@
 "use client";
 
+import { useAuth } from "@/lib/auth/AuthContext";
+import { makerCopy } from "@/lib/sell/kind-copy";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
@@ -17,6 +19,8 @@ import styles from "./SellerInviteClient.module.css";
  */
 export function SellerInviteClient() {
   const [data, setData] = useState<SellerInvites | null>(null);
+  const { seller } = useAuth();
+  const copyForMaker = makerCopy(seller?.specialties);
   const [error, setError] = useState<string | null>(null);
   const [reload, setReload] = useState(0);
   const [copied, setCopied] = useState(false);
@@ -32,7 +36,7 @@ export function SellerInviteClient() {
   }, [reload]);
 
   const message = data
-    ? `I sell my handmade things on Homekrafted. You should too! Apply with my link and once your shop has ${data.liveListingsForReward} products, we both get featured for a week: ${data.link}`
+    ? `I sell ${copyForMaker.label ? copyForMaker.products : "what I make"} on Homekrafted. You should too! Apply with my link and once your shop has ${data.liveListingsForReward} listings on sale, we both get featured for a week: ${data.link}`
     : "";
 
   async function copy() {

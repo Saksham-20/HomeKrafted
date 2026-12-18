@@ -8,6 +8,7 @@ import { getProducts, getVendors } from "@/lib/api";
 import { useCart } from "@/lib/cart/CartContext";
 import { purchasableSku } from "@/lib/cart/purchasable-sku";
 import { formatCurrency } from "@/lib/format";
+import { deriveItemsKind } from "@/lib/kitchen-copy";
 import type { Product, Vendor } from "@/lib/types";
 import styles from "./CartSuggestions.module.css";
 
@@ -122,9 +123,26 @@ export function CartSuggestions() {
     [sameKitchenProducts]
   );
 
+  const suggestionsKind = useMemo(() => {
+    const cartKind = deriveItemsKind(
+      items.map((item) => {
+        if (item.hamperId) return { isHamper: true };
+        const prod = catalog.find((p) => p.id === item.productId);
+        return { kind: prod?.kind, isHamper: prod?.isHamper };
+      }),
+    );
+    return cartKind ?? deriveItemsKind(sameKitchenProducts);
+  }, [items, catalog, sameKitchenProducts]);
+
   const availableTabs = useMemo(() => {
+    const allLabel =
+      suggestionsKind === "craft"
+        ? "All gifts"
+        : suggestionsKind === "food"
+          ? "All dishes"
+          : "All items";
     const tabs: { key: TabKey; label: string; Icon: LucideIcon }[] = [
-      { key: "all", label: "All items", Icon: Sparkles },
+      { key: "all", label: allLabel, Icon: Sparkles },
     ];
     if (cakeItems.length > 0) {
       tabs.push({ key: "cakes", label: "Cakes & Bakes", Icon: Cake });
@@ -136,7 +154,7 @@ export function CartSuggestions() {
       tabs.push({ key: "gifts", label: "Gifts & Craft", Icon: Gift });
     }
     return tabs;
-  }, [cakeItems.length, comboItems.length, giftItems.length]);
+  }, [suggestionsKind, cakeItems.length, comboItems.length, giftItems.length]);
 
   const effectiveTab = availableTabs.some((t) => t.key === activeTab) ? activeTab : "all";
 
@@ -183,7 +201,13 @@ export function CartSuggestions() {
         <div className={styles.titleRow}>
           <Sparkles className={styles.sparkleIcon} size={15} aria-hidden="true" />
           <h2 className={styles.title}>
-            {kitchenName ? `More from ${kitchenName}` : "More from this HomeKrafter"}
+            {kitchenName
+              ? `More from ${kitchenName}`
+              : suggestionsKind === "food"
+                ? "More from this kitchen"
+                : suggestionsKind === "craft"
+                  ? "More from this maker"
+                  : "More from this HomeKrafter"}
           </h2>
         </div>
         {availableTabs.length > 1 && (

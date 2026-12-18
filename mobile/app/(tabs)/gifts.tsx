@@ -28,6 +28,10 @@ export default function GiftsScreen() {
     () => new Map((vendors.data ?? []).map((v) => [v.id, v.name])),
     [vendors.data],
   );
+  const craftCategories = useMemo(
+    () => (categories.data ?? []).filter((cat) => cat.group === "craft"),
+    [categories.data],
+  );
 
   return (
     <ProductGridScreen
@@ -36,13 +40,13 @@ export default function GiftsScreen() {
       noun={{ one: "gift", many: "gifts" }}
       surface="gifts"
       products={products.data ?? []}
-      categories={categories.data ?? []}
+      categories={craftCategories}
       occasions={occasions.data ?? []}
       vendorNameById={vendorNameById}
       loading={!ready || products.isPending || vendors.isPending || categories.isPending}
       error={products.error ?? vendors.error ?? categories.error ?? occasions.error}
       onRetry={() => void products.refetch()}
-      emptyBody="We are still signing up makers who ship to you. Change your area to see who is working elsewhere in the tricity."
+      emptyBody="We are still adding handcrafted gifts here. Try changing your area or check back soon."
     />
   );
 }

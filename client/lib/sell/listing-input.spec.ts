@@ -149,7 +149,7 @@ describe("toSellerListingInput", () => {
     expect(input.careInstructions).toBe("Keep away from direct sunlight");
   });
 
-  it("supports dimensions and specs across food and craft listings alike", () => {
+  it("omits craft-only specifications from a food listing", () => {
     const values: ListingFormValues = {
       ...EMPTY_LISTING_FORM,
       name: "Besan Ladoo Gift Box",
@@ -164,9 +164,9 @@ describe("toSellerListingInput", () => {
     };
 
     const input = toSellerListingInput(values);
-    expect(input.dimensions).toBe("20 × 15 × 5 cm");
-    expect(input.material).toBe("Tin box with gold foil");
-    expect(input.careInstructions).toBe("Store in a cool dry place");
+    expect(input.dimensions).toBeUndefined();
+    expect(input.material).toBeUndefined();
+    expect(input.careInstructions).toBeUndefined();
     expect(input.prepTimeMins).toBe(120);
   });
 
@@ -429,6 +429,7 @@ describe("every server limit is mirrored", () => {
       categoryId: "c",
       description: "d",
       kind: "craft",
+      fulfilment: "made_to_order",
       prepTimeMins: String(PREP_TIME_MAX_MINS + 1),
       weightRows: [{ label: "One", price: "1", mrp: "1", stock: "1" }],
     }, "general");

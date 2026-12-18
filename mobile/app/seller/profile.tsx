@@ -4,6 +4,7 @@
  * Customize kitchen name, cooking story bio, chef avatar portrait,
  * and hygiene/FSSAI registration credentials.
  */
+import { makerCopy } from "@shared/sell/kind-copy";
 import { useState } from "react";
 import { RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 
@@ -102,6 +103,7 @@ export default function SellerProfileScreen() {
   }
 
   const sellsFood = makesFood(seller.specialties);
+  const copy = makerCopy(seller.specialties);
 
   return (
     <ScrollView
@@ -112,7 +114,7 @@ export default function SellerProfileScreen() {
       <PageHeader
         eyebrow="HomeKrafter Storefront"
         title="Shop Profile &amp; Bio"
-        lead="Your maker story and storefront persona as seen by buyers."
+        lead={`Introduce your ${copy.products} to buyers.`}
       />
 
       {statusMessage ? <Notice tone="info">{statusMessage}</Notice> : null}
@@ -135,10 +137,10 @@ export default function SellerProfileScreen() {
       <Card style={styles.section}>
         <Eyebrow color="pine">Shop Identity</Eyebrow>
         <Field
-          label="Shop / Business Name"
+          label={sellsFood && !copy.gifts ? "Kitchen name" : "Shop name"}
           value={name}
           onChangeText={setName}
-          example={sellsFood ? "e.g. Dadi's Rasoi" : "e.g. Wax & Wick Studio"}
+          example={sellsFood && copy.gifts ? "e.g. Meera’s Food & Crafts" : sellsFood ? "e.g. Dadi’s Rasoi" : copy.gifts ? "e.g. Wax & Wick Studio" : undefined}
           help="The public name of your shop shown on cards and storefronts."
         />
 
@@ -155,13 +157,13 @@ export default function SellerProfileScreen() {
           value={bio}
           onChangeText={setBio}
           example={
-            sellsFood
-              ? "e.g. Cooking authentic small-batch Punjabi food using family heritage recipes..."
-              : "e.g. Hand-poured soy candles and small-batch ceramic gifts made at home..."
+            copy.food && copy.gifts ? "e.g. Family-recipe pickles and hand-poured candles."
+              : copy.food ? "e.g. Punjabi food made from family recipes."
+              : copy.gifts ? "e.g. Hand-poured soy candles and handmade ceramics." : undefined
           }
           multiline
           numberOfLines={4}
-          help="Share how you make your products, your materials or ingredients, and your care approach."
+          help={copy.food && copy.gifts ? "Share your recipes, craft materials and what you make by hand." : copy.food ? "Share what you cook and the ingredients you use." : copy.gifts ? "Share what you make by hand and the materials you use." : "Tell buyers what you make."}
         />
       </Card>
 

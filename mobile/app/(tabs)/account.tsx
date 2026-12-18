@@ -38,12 +38,12 @@ import {
   Heart,
   LifeBuoy,
   MapPin2,
+  Sparkles,
   Star,
   ShieldCheck,
   Ticket,
   Truck,
   User,
-  UtensilsCrossed,
 } from "@/components/icons";
 import { LinkList, LinkRow } from "@/components/LinkList";
 import { PageHeader } from "@/components/PageHeader";
@@ -118,7 +118,7 @@ export default function AccountTab() {
         >
           <View style={styles.chefHeader}>
             <View style={styles.chefBadge}>
-              <UtensilsCrossed size={16} color={colors.pine} strokeWidth={2} />
+              <Sparkles size={16} color={colors.pine} strokeWidth={2} />
               <Eyebrow color="terracotta">HomeKrafter Portal</Eyebrow>
             </View>
             <Text variant="small" color="pine">{"🟢 Live"}</Text>
@@ -138,8 +138,8 @@ export default function AccountTab() {
           <LinkList>
             <LinkRow
               first
-              label="Make &amp; sell on HomeKrafted"
-              icon={<UtensilsCrossed size={18} color={colors.ink2} strokeWidth={1.7} />}
+              label="Make & sell on HomeKrafted"
+              icon={<Sparkles size={18} color={colors.ink2} strokeWidth={1.7} />}
               onPress={() => router.push("/seller" as never)}
             />
           </LinkList>
@@ -179,7 +179,7 @@ export default function AccountTab() {
           />
           <LinkRow
             label="HomeKrafters you follow"
-            icon={<UtensilsCrossed size={18} color={colors.ink2} strokeWidth={1.7} />}
+            icon={<Sparkles size={18} color={colors.ink2} strokeWidth={1.7} />}
             onPress={() => router.push("/account/following")}
           />
           <LinkRow
@@ -205,7 +205,7 @@ export default function AccountTab() {
             onPress={() => router.push("/account/notifications")}
           />
           <LinkRow
-            label="Referrals &amp; loyalty"
+            label="Referrals & loyalty"
             icon={<Ticket size={18} color={colors.ink2} strokeWidth={1.7} />}
             onPress={() => router.push("/account/referrals")}
           />

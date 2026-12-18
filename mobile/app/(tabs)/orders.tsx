@@ -221,7 +221,7 @@ export default function OrdersTab() {
         <EmptyState
           title="No orders yet"
           body="Anything you order shows up here, with its delivery date and where it has got to."
-          action={{ label: "Browse food", onPress: () => router.push("/(tabs)/food") }}
+          action={{ label: "Browse the marketplace", onPress: () => router.push("/(tabs)") }}
         />
       }
     />

@@ -5,6 +5,7 @@ import { formatCurrency } from "@/lib/format";
 import { needsPayment } from "@/lib/orders/pending-payment";
 import { isAwaitingConfirmation } from "@/lib/payments/complete-payment";
 import type { ReturnToCartResult } from "@/lib/api/orders";
+import type { CopyKind } from "@/lib/kitchen-copy";
 import type { Order } from "@/lib/types";
 import { PendingOrderActions } from "./PendingOrderActions";
 import { useCompletePayment } from "./useCompletePayment";
@@ -13,6 +14,7 @@ import styles from "./CompletePaymentPanel.module.css";
 
 export interface CompletePaymentPanelProps {
   order: Order;
+  kind?: CopyKind;
   /** Called with the re-read order once payment lands, so the screen re-renders around it. */
   onUpdated: (order: Order) => void;
   /** Called the moment the server commits a return-to-cart, so the screen can show the order as cancelled. */
@@ -51,9 +53,10 @@ export interface CompletePaymentPanelProps {
  *   *stopped* being pending, and all would vanish with the card the moment
  *   the parent re-rendered around the new status.
  */
-export function CompletePaymentPanel({ order, onUpdated, onReturned }: CompletePaymentPanelProps) {
+export function CompletePaymentPanel({ order, kind, onUpdated, onReturned }: CompletePaymentPanelProps) {
   const payment = useCompletePayment(order, onUpdated);
   const returning = useReturnToCart(order, { onUpdated, onReturned });
+  const who = kind === "food" ? "kitchen" : kind === "craft" ? "maker" : "HomeKrafter";
 
   const pending = needsPayment(order);
   const reporting = returning.step === "report";
@@ -80,7 +83,7 @@ export function CompletePaymentPanel({ order, onUpdated, onReturned }: CompleteP
         </span>
         {pending && !reporting && !settling && (
           <p className={styles.copy}>
-            Nothing has been charged and the maker hasn&rsquo;t started it yet. Your items are held on
+            Nothing has been charged and the {who} hasn&rsquo;t started it yet. Your items are held on
             this order — finish paying and it goes straight to them, or put them back in your
             basket.
           </p>

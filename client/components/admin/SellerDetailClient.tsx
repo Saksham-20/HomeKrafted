@@ -1,5 +1,6 @@
 "use client";
 
+import { makerCopy } from "@/lib/sell/kind-copy";
 import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { Star } from "lucide-react";
@@ -145,6 +146,7 @@ export function SellerDetailClient({ sellerId }: SellerDetailClientProps) {
   }
 
   const { seller, vendor, contact, signIn, activity, application } = detail;
+  const copy = makerCopy(seller.specialties);
   const foodSeller = makesFood(seller.specialties);
   const applicationSpecialties = application?.specialties?.map((specialty) => SPECIALTY_LABELS[specialty]).join(" · ");
   const suspended = seller.status === "suspended";
@@ -169,7 +171,7 @@ export function SellerDetailClient({ sellerId }: SellerDetailClientProps) {
         back={{ href: "/admin/sellers", label: "HomeKrafters" }}
         eyebrow="HomeKrafter"
         title={seller.displayName}
-        subtitle={`${seller.specialties.map((s) => SPECIALTY_LABELS[s]).join(" · ") || "HomeKrafter"} · Since ${formatDate(seller.createdAt)}`}
+        subtitle={`${copy.label ? `${copy.label} · ` : ""}${seller.specialties.map((s) => SPECIALTY_LABELS[s]).join(" · ") || "HomeKrafter"} · Since ${formatDate(seller.createdAt)}`}
         actions={
           <>
             {/* Their public page, as a buyer sees it — the fastest check on
@@ -324,7 +326,7 @@ export function SellerDetailClient({ sellerId }: SellerDetailClientProps) {
                 {application.capacityPerDay !== undefined && (
                   <Fact label="Orders a day" value={String(application.capacityPerDay)} />
                 )}
-                {application.fssaiNumber && (
+                {makerCopy(application.specialties).food && application.fssaiNumber && (
                   <Fact label="FSSAI (unverified)" value={application.fssaiNumber} mono />
                 )}
                 {application.instagramUrl && <Fact label="Instagram" value={application.instagramUrl} />}

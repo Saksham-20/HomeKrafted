@@ -1,5 +1,6 @@
 "use client";
 
+import { makerCopy } from "@/lib/sell/kind-copy";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { MoreLink } from "@/components/ui/MoreLink";
@@ -88,6 +89,7 @@ const SECTIONS = [
 
 export function SellerStorefrontClient() {
   const { ready, seller, sellerDataReady } = useAuth();
+  const copy = makerCopy(seller?.specialties);
   const [vendor, setVendor] = useState<Vendor | undefined>(undefined);
   const [form, setForm] = useState<FormState>({
     name: "",
@@ -267,7 +269,7 @@ export function SellerStorefrontClient() {
     <div>
       <SellerPageHeader
         title="Shop page"
-        subtitle="What shoppers see at the top of your storefront and on every one of your product cards."
+        subtitle={`Update what shoppers see on your storefront and across your ${copy.listings}.`}
         actions={
           <MoreLink href={`/storefront/${vendor.slug}`} newTab>
             View live storefront
@@ -310,7 +312,7 @@ export function SellerStorefrontClient() {
               somebody would otherwise fear losing by renaming.
             */}
             <Field
-              label="Shop name"
+              label={copy.food && !copy.gifts ? "Kitchen name" : "Shop name"}
               hint={
                 <>
                   On every listing and order. Another shop may have the same name. Your storefront
@@ -325,7 +327,7 @@ export function SellerStorefrontClient() {
               <Input value={form.location} onChange={(event) => edit({ location: event.target.value })} />
             </Field>
           </FieldGrid>
-          <Field label="Bio" hint="Two or three sentences. The longer story lives under About you.">
+          <Field label="Bio" hint={`Introduce your ${copy.products} in two or three sentences. Add your longer story in About you.`}>
             <TextArea rows={3} autoGrow value={form.bio} onChange={(event) => edit({ bio: event.target.value })} />
           </Field>
         </FormSection>

@@ -112,7 +112,7 @@ export const FAMILY_FIELDS: Record<ListingFamily, FamilyFields> = {
    */
   jarred: {
     required: ["ingredients", "shelfLife"],
-    encouraged: ["dietary", "allergens", "storageInstructions", "dimensions", "servingGuidance"],
+    encouraged: ["dietary", "allergens", "storageInstructions", "servingGuidance"],
   },
 
   /** Jewellery, textiles. Worn, so fit is the return reason. */
@@ -127,17 +127,10 @@ export const FAMILY_FIELDS: Record<ListingFamily, FamilyFields> = {
     encouraged: ["material", "careInstructions"],
   },
 
-  /**
-   * Soap, balm, bath salts. **This is where the food/craft binary breaks.**
-   *
-   * A bath-and-body maker is filed as `craft`, so the form has been hiding
-   * the ingredient question from exactly the people whose product goes on
-   * somebody's skin. Allergens matter here for the same reason they matter
-   * in a kitchen, and neither was ever asked.
-   */
+  /** Bath and body gifts. Materials can describe what the piece is made from. */
   skin: {
-    required: ["ingredients"],
-    encouraged: ["allergens", "dimensions", "material", "shelfLife", "careInstructions"],
+    required: [],
+    encouraged: ["dimensions", "material", "careInstructions"],
   },
 
   /**
@@ -214,6 +207,8 @@ const SLUG_FAMILY: Record<string, ListingFamily> = {
   "prints-and-posters": "room",
   "art-prints": "room",
   "custom-prints": "room",
+  "self-care": "skin",
+  "bath-body": "skin",
   crochet: "room",
   flowers: "room",
 
@@ -274,15 +269,20 @@ export function resolveFamily({ kind, categorySlug, specialties }: FamilyInput):
   // product type — RECIPIENT_SLUGS exists to document that this is a
   // decision, not an oversight.
   const bySlug = categorySlug ? SLUG_FAMILY[categorySlug] : undefined;
-  if (bySlug) return bySlug;
+  if (bySlug) {
+    const foodFamily = bySlug === "cooked" || bySlug === "baked" || bySlug === "jarred";
+    if (foodFamily === (kind === "food")) return bySlug;
+  }
 
-  if (specialties?.length) {
-    if (specialties.includes("bath_body")) return "skin";
+  if (kind === "food" && specialties?.length) {
     if (specialties.includes("bakery") || specialties.includes("sweets")) return "baked";
     if (specialties.includes("pickles_preserves") || specialties.includes("snacks") || specialties.includes("beverages")) {
       return "jarred";
     }
     if (specialties.includes("homemade_food")) return "cooked";
+  }
+  if (kind === "craft" && specialties?.length) {
+    if (specialties.includes("bath_body")) return "skin";
     if (specialties.includes("jewellery") || specialties.includes("textiles")) return "worn";
     if (specialties.includes("ceramics") || specialties.includes("candles") || specialties.includes("home_decor") || specialties.includes("art_prints") || specialties.includes("stationery")) {
       return "room";

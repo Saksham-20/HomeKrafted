@@ -4,12 +4,15 @@
  * Full itemized breakdown of a specific order with fulfillment progress rail
  * and one-tap status advancement.
  */
+import { useQuery } from "@tanstack/react-query";
+import { getSellerListings } from "@shared/api/seller";
+import { makerOrderAction, makerOrderStatus, orderKind } from "@shared/sell/kind-copy";
 import { useState } from "react";
 import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 
 import { formatCurrency, formatDate } from "@shared/format";
-import type { OrderStatus } from "@shared/types";
+import type { OrderStatus, ProductKind } from "@shared/types";
 
 import { useAuth } from "@/auth/AuthContext";
 import { Button } from "@/components/Button";
@@ -25,19 +28,19 @@ import { ArrowLeft } from "@/components/icons";
 import { useAdvanceSellerOrder, useMySeller, useSellerOrder } from "@/query/seller";
 import { colors, space } from "@/theme";
 
-const FULFILLMENT_STAGES: { status: OrderStatus; label: string }[] = [
-  { status: "placed", label: "Order Placed" },
-  { status: "confirmed", label: "Confirmed & Preparing" },
-  { status: "packed", label: "Packed & Ready" },
-  { status: "shipped", label: "Dispatched / Handed Over" },
-  { status: "delivered", label: "Delivered to Buyer" },
-];
+const FULFILLMENT_STAGES: OrderStatus[] = ["placed", "confirmed", "packed", "shipped", "delivered"];
 
 export default function SellerOrderDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { user } = useAuth();
   const sellerQuery = useMySeller(Boolean(user));
   const seller = sellerQuery.data;
+  const vendorId = seller?.vendorId;
+  const products = useQuery({
+    queryKey: ["seller", "listings", vendorId],
+    queryFn: () => getSellerListings(vendorId!),
+    enabled: Boolean(vendorId),
+  }).data;
 
   const orderQuery = useSellerOrder(seller?.vendorId, id);
   const advanceMutation = useAdvanceSellerOrder();
@@ -78,8 +81,10 @@ export default function SellerOrderDetailScreen() {
     );
   }
 
-  const steps: TrailStep[] = buildSteps(order.status, order.placedAt);
-  const nextAction = getNextActionLabel(order.status, order.multiVendor);
+  const kind = orderKind(order.items, products);
+  const campus = order.deliveryMode === "isb-campus";
+  const steps: TrailStep[] = buildSteps(order.status, order.placedAt, kind, campus);
+  const nextAction = getNextActionLabel(order.status, order.multiVendor, kind, campus);
 
   return (
     <ScrollView
@@ -99,7 +104,7 @@ export default function SellerOrderDetailScreen() {
 
       <PageHeader
         eyebrow="Order Details"
-        title={`Order #${order.orderNumber}`}
+        title={`${kind === "craft" ? "Gift order" : kind === "food" ? "Food order" : "Order"} #${order.orderNumber}`}
         lead={`Placed on ${formatDate(order.placedAt)}`}
       />
 
@@ -125,12 +130,16 @@ export default function SellerOrderDetailScreen() {
 
       {/* Items Ordered */}
       <Card style={styles.card}>
-        <Eyebrow>Items to Prepare</Eyebrow>
+        <Eyebrow>{kind === "food" ? "Your food" : kind === "craft" ? "Your gifts" : "Your items"}</Eyebrow>
         <View style={styles.itemsList}>
           {order.items.map((item, idx) => (
             <View key={idx} style={styles.itemRow}>
               <View style={styles.itemInfo}>
                 <Text variant="body">{`${item.quantity} × ${item.name}`}</Text>
+                {item.giftWrap && <Text variant="small" color="muted">Gift wrap requested</Text>}
+                {item.personalisation && (
+                  <Text variant="small" color="muted">{`Personalisation: “${item.personalisation}”`}</Text>
+                )}
               </View>
               <Text variant="body" color="ink">
                 {formatCurrency(item.price * item.quantity)}
@@ -150,7 +159,7 @@ export default function SellerOrderDetailScreen() {
       {/* Multi-Vendor Order Explanation */}
       {order.multiVendor ? (
         <Notice tone="info">
-          This order contains items from another artisan or kitchen. Dispatch and courier tracking are coordinated centrally by HomeKrafted.
+          {`This order includes another HomeKrafter’s items. Homekrafted coordinates ${kind === "craft" && !campus ? "shipping" : kind === "food" ? "delivery" : "fulfilment"} for the whole order.`}
         </Notice>
       ) : null}
 
@@ -168,13 +177,13 @@ export default function SellerOrderDetailScreen() {
   );
 }
 
-function buildSteps(currentStatus: OrderStatus, placedAt: string): TrailStep[] {
-  const currentIndex = FULFILLMENT_STAGES.findIndex((s) => s.status === currentStatus);
+function buildSteps(currentStatus: OrderStatus, placedAt: string, kind?: ProductKind, campus = false): TrailStep[] {
+  const currentIndex = FULFILLMENT_STAGES.indexOf(currentStatus);
   return FULFILLMENT_STAGES.map((stage, idx) => {
     const done = currentIndex >= idx;
     const current = currentIndex === idx;
     return {
-      label: stage.label,
+      label: makerOrderStatus(stage, kind, campus),
       done,
       current,
       meta: idx === 0 ? formatDate(placedAt) : undefined,
@@ -182,10 +191,10 @@ function buildSteps(currentStatus: OrderStatus, placedAt: string): TrailStep[] {
   });
 }
 
-function getNextActionLabel(status: OrderStatus, multiVendor: boolean): string | null {
-  if (status === "placed") return "Accept Order & Start Prep";
-  if (status === "confirmed") return "Mark Order as Packed & Ready";
-  if (status === "packed" && !multiVendor) return "Handover to Courier / Dispatched";
+function getNextActionLabel(status: OrderStatus, multiVendor: boolean, kind?: ProductKind, campus = false): string | null {
+  if (status === "placed") return makerOrderAction("confirmed", kind, campus);
+  if (status === "confirmed") return makerOrderAction("packed", kind, campus);
+  if (status === "packed" && !multiVendor) return makerOrderAction("shipped", kind, campus);
   return null;
 }
 

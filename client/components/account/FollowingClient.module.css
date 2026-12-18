@@ -67,6 +67,35 @@
   opacity: 0.92;
 }
 
+.emptyActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--hk-s3);
+  justify-content: center;
+  margin-top: var(--hk-s4);
+}
+
+.emptyActions .emptyCta,
+.emptyCtaSecondary {
+  margin-top: 0;
+}
+
+.emptyCtaSecondary {
+  display: inline-block;
+  border: 1px solid var(--hk-border);
+  background: var(--hk-surface);
+  color: var(--hk-ink);
+  border-radius: var(--hk-r-pill);
+  padding: 11px 22px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.emptyCtaSecondary:hover {
+  border-color: var(--hk-pine);
+  color: var(--hk-pine);
+}
+
 .list {
   list-style: none;
   display: flex;

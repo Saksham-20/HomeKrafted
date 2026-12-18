@@ -1,3 +1,4 @@
+import Link from "next/link";
 import clsx from "clsx";
 import { getHamperProducts, getVendors } from "@/lib/api";
 import { getBuyerCoords } from "@/lib/location/server";
@@ -103,13 +104,12 @@ export default async function HamperPage() {
           <div className={styles.empty}>
             <p className={styles.emptyLead}>No hampers listed right now.</p>
             <p className={styles.emptyBody}>
-              Hampers come and go with the season. In the meantime, the full
-              catalogue is open — or tell a maker what you have in mind and
-              they&rsquo;ll usually put something together.
+              Hampers come and go with the season. In the meantime, browse handcrafted gifts — or
+              tell a maker what you have in mind and they&rsquo;ll usually put something together.
             </p>
-            <a href="/shop" className={styles.emptyLink}>
-              Browse everything
-            </a>
+            <Link href="/gifts" className={styles.emptyLink}>
+              Browse handcrafted gifts
+            </Link>
           </div>
         ) : (
           <div className={styles.grid}>

@@ -1,5 +1,6 @@
 "use client";
 
+import { makerCopy } from "@/lib/sell/kind-copy";
 import { useEffect, useState } from "react";
 import { MoreLink } from "@/components/ui/MoreLink";
 import { Button } from "@/components/ui/Button";
@@ -20,7 +21,7 @@ export interface SellerVerificationPanelProps {
 const CHECKS = [
   { key: "identityVerified", label: "Identity" },
   { key: "addressVerified", label: "Pickup address" },
-  { key: "fssaiVerified", label: "FSSAI licence" },
+  { key: "fssaiVerified", label: "FSSAI food licence" },
 ] as const;
 
 type CheckKey = (typeof CHECKS)[number]["key"];
@@ -99,6 +100,7 @@ export function SellerVerificationPanel({ sellerId, specialties, onChanged }: Se
     return pending[key] ?? Boolean(profile?.[key]);
   }
 
+  const copy = makerCopy(specialties);
   const foodSeller = makesFood(specialties);
   const checks = CHECKS.filter(({ key }) => key !== "fssaiVerified" || foodSeller);
   const dirty = checks.some(({ key }) => pending[key] !== undefined) || note.trim() !== "";
@@ -147,6 +149,7 @@ export function SellerVerificationPanel({ sellerId, specialties, onChanged }: Se
     <div className={styles.panel}>
       <div className={styles.evidence}>
         <h3 className={styles.heading}>What they submitted</h3>
+        {copy.label && <p>{copy.label}</p>}
         <dl className={styles.facts}>
           {foodSeller && (
             <>

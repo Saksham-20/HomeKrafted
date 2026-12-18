@@ -14,6 +14,7 @@ import { computeShipping, freeDeliveryHint } from "@/lib/cart/pricing";
 import { usePublicSettings } from "@/components/settings/usePublicSettings";
 import { cartUpdateErrorMessage } from "@/lib/cart/add-error";
 import { formatCurrency } from "@/lib/format";
+import { deriveItemsKind } from "@/lib/kitchen-copy";
 import styles from "@/app/cart/Cart.module.css";
 
 /**
@@ -45,13 +46,31 @@ export function CartPageClient() {
   const shipping = deliveryRule ? computeShipping(subtotal, deliveryRule) : 0;
   const freeOver = freeDeliveryHint(deliveryRule, shipping);
   const total = subtotal + shipping;
+  const cartKind = deriveItemsKind(
+    items.map((item) => {
+      const info = lineInfo(item);
+      return { kind: info.kind, isHamper: info.isHamper };
+    }),
+  );
+  const countNoun =
+    cartKind === "craft"
+      ? count === 1
+        ? "gift"
+        : "gifts"
+      : cartKind === "food"
+        ? count === 1
+          ? "dish"
+          : "dishes"
+        : count === 1
+          ? "item"
+          : "items";
 
   return (
     <section className={clsx("container", styles.page)}>
       <div className={styles.header}>
         <h1 className={styles.title}>Your cart</h1>
         <span className={styles.count}>
-          {count} item{count === 1 ? "" : "s"}
+          {count} {countNoun}
         </span>
       </div>
 
@@ -151,8 +170,15 @@ export function CartPageClient() {
                 Proceed to checkout →
               </Button>
             </StickySummary>
-            <Link href="/shop" className={styles.continueLink}>
-              ← Continue shopping
+            <Link
+              href={cartKind === "food" ? "/shop" : cartKind === "craft" ? "/gifts" : "/"}
+              className={styles.continueLink}
+            >
+              {cartKind === "food"
+                ? "← Browse more food"
+                : cartKind === "craft"
+                  ? "← Browse more gifts"
+                  : "← Continue shopping"}
             </Link>
           </aside>
         </div>

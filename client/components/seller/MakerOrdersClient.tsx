@@ -1,5 +1,7 @@
 "use client";
 
+import { makerCopy, makerOrderStatus, orderKind } from "@/lib/sell/kind-copy";
+import { useSellerOrderProducts } from "./useSellerOrderProducts";
 import { useEffect, useMemo, useState } from "react";
 import { EmptyState } from "@/components/feedback/EmptyState";
 import { LoadingRows } from "@/components/portal/LoadingRows";
@@ -33,7 +35,7 @@ const FILTERS: { value: Filter; label: string }[] = [
   { value: "placed", label: "Placed" },
   { value: "confirmed", label: "Confirmed" },
   { value: "packed", label: "Packed" },
-  { value: "shipped", label: "Shipped" },
+  { value: "shipped", label: "On the way" },
   { value: "delivered", label: "Delivered" },
   { value: "cancelled", label: "Cancelled" },
 ];
@@ -41,6 +43,9 @@ const FILTERS: { value: Filter; label: string }[] = [
 /** `/seller/orders` — orders containing at least one of this seller's products, filterable by fulfilment status, newest first. */
 export function MakerOrdersClient() {
   const { ready, seller } = useAuth();
+  const products = useSellerOrderProducts(seller?.vendorId);
+  const copy = makerCopy(seller?.specialties);
+  const sellerKind = copy.food === copy.gifts ? undefined : copy.food ? "food" : "craft";
   const [orders, setOrders] = useState<SellerOrder[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
@@ -139,7 +144,7 @@ export function MakerOrdersClient() {
     <div>
       <SellerPageHeader
         title="Orders"
-        subtitle={`${total} order${total === 1 ? "" : "s"} containing your products${
+        subtitle={`${total} order${total === 1 ? "" : "s"} containing your ${copy.products}${
           counts.open > 0 ? ` · ${counts.open} need a hand` : ""
         }`}
       />
@@ -149,7 +154,13 @@ export function MakerOrdersClient() {
           label="Filter by status"
           value={filter}
           onChange={setFilter}
-          options={FILTERS.map((f) => ({ ...f, count: counts[f.value] }))}
+          options={FILTERS.map((f) => ({
+            ...f,
+            label: f.value === "confirmed" || f.value === "packed" || f.value === "shipped"
+              ? makerOrderStatus(f.value, sellerKind)
+              : f.label,
+            count: counts[f.value],
+          }))}
         />
       </Toolbar>
 
@@ -159,9 +170,9 @@ export function MakerOrdersClient() {
           body={
             filter === "open"
               ? "Every order you have is on its way or done. New ones land here the moment they are placed."
-              : "Orders move through placed, packed, shipped and delivered — try another filter. If every one is empty, nothing has come in yet; sharing your storefront is the fastest way to change that."
+              : "Try another status, or share your storefront to bring in new orders."
           }
-          action={filter === "open" ? undefined : { href: "/seller/listings", label: "Your products" }}
+          action={filter === "open" ? undefined : { href: "/seller/listings", label: `Your ${copy.listings}` }}
         />
       ) : (
         <div className={styles.list}>
@@ -169,6 +180,7 @@ export function MakerOrdersClient() {
             <OrderRow
               key={order.id}
               order={order}
+              kind={orderKind(order.items, products)}
               itemsLabel={describeSellerOrderItems(order)}
               href={`/seller/orders/${order.id}`}
             />

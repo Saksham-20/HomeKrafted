@@ -295,6 +295,14 @@ per channel, and marking it read keeps it read. The maker's order email
 button says **Open the order** and opens `/seller/orders/…`, not the
 shopper's order page.
 
+**Food vs gifts on every screen (2026-12-18):** buy a gift (or hamper) and
+a food item in separate orders. The gift order should say gifts / made /
+packed / shipped in the cart, checkout, confirmation, order page and its
+messages; the food order should say dishes / cooked / delivered. A mixed
+cart stays neutral. On the maker side, a new listing on a gift shelf asks
+for materials, size and care; on a food shelf it asks for ingredients,
+allergens and shelf life.
+
 **On a phone (2026-12-04)** the sidebar is replaced by a bar along the
 bottom: **Today · Orders · Products · Earnings · More**. Check:
 - the tab for the page you are on is lit; on a page the bar lacks (About

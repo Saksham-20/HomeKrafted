@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/Button";
 import { Textarea } from "@/components/ui/Textarea";
 import { createReview } from "@/lib/api";
 import { ApiError } from "@/lib/api/http";
-import type { Review, ReviewTargetType } from "@/lib/types";
+import type { ProductKind, Review, ReviewTargetType } from "@/lib/types";
 import styles from "./ReviewForm.module.css";
 
 export interface ReviewFormProps {
@@ -16,6 +16,8 @@ export interface ReviewFormProps {
   targetId: string;
   /** What is being reviewed, for the heading — "Mango Thokku Pickle". */
   targetName: string;
+  /** Optional kind so placeholders and confirmation copy match food vs handcrafted gifts. */
+  kind?: ProductKind;
   /** Called with the saved review so the caller can drop it into its list without a refetch. */
   onSubmitted?: (review: Review) => void;
   onCancel?: () => void;
@@ -38,6 +40,7 @@ export function ReviewForm({
   targetType,
   targetId,
   targetName,
+  kind,
   onSubmitted,
   onCancel,
   className,
@@ -87,13 +90,30 @@ export function ReviewForm({
     }
   }
 
+  const titlePlaceholder =
+    kind === "food"
+      ? "Tastes like my grandmother's"
+      : kind === "craft"
+        ? "Beautifully made and thoughtfully packed"
+        : "Worth sharing";
+  const bodyPlaceholder =
+    kind === "food"
+      ? "How was it? Freshness, taste, packaging, whether you'd order again."
+      : kind === "craft"
+        ? "How was it? Finish, materials, packaging, whether you'd buy or gift again."
+        : "How was it? Quality, packaging, whether you'd order again.";
+
   if (done) {
     return (
       <div className={clsx(styles.form, styles.done, className)} role="status">
         <span className={styles.doneTitle}>Thanks — your review is live.</span>
         <p className={styles.doneBody}>
-          {targetName}&apos;s rating has been updated. HomeKrafters can reply to reviews from
-          their portal.
+          {targetName}&apos;s rating has been updated.{" "}
+          {kind === "food"
+            ? "Home kitchens can reply to reviews from their portal."
+            : kind === "craft"
+              ? "Makers can reply to reviews from their portal."
+              : "HomeKrafters can reply to reviews from their portal."}
         </p>
       </div>
     );
@@ -135,7 +155,7 @@ export function ReviewForm({
           value={title}
           maxLength={120}
           onChange={(event) => setTitle(event.target.value)}
-          placeholder="Tastes like my grandmother's"
+          placeholder={titlePlaceholder}
         />
       </label>
 
@@ -145,7 +165,7 @@ export function ReviewForm({
         maxLength={2000}
         rows={5}
         onChange={(event) => setBody(event.target.value)}
-        placeholder="How was it? Freshness, packaging, whether you'd order again."
+        placeholder={bodyPlaceholder}
         hint={`${body.length}/2000`}
       />
 

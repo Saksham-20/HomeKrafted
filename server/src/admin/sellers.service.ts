@@ -17,7 +17,7 @@ import { VendorProfileService } from '../catalog/vendor-profile.service';
 import { SetVerificationDto } from './dto/set-verification.dto';
 import { AdminSettingsService } from './settings.service';
 import { SellerInviteService, type InviteDeliveryReport } from './seller-invite.service';
-import { vendorTypeForSpecialties } from '../seller-applications/specialty-taxonomy';
+import { applicationOffer, vendorTypeForSpecialties } from '../seller-applications/specialty-taxonomy';
 import { notAbandonedSql, notAbandonedWhere } from '../common/orders/order-money';
 
 function slugify(value: string): string {
@@ -1150,6 +1150,7 @@ export class AdminSellersService {
       displayName: result.seller.displayName,
       email: application.email,
       phone: application.phone,
+      specialties: application.specialties,
     });
 
     // And a password, issued in the same breath (M32) — **unless** the
@@ -1184,14 +1185,16 @@ export class AdminSellersService {
     // what they find waiting once the invite has got them inside — in-app
     // only: on the email channel it was a second, differently-worded
     // approval email beside the invite, and people asked which was real.
+    const offer = applicationOffer(application.specialties);
+    const nextStep = `Open Products to list ${offer ?? 'what you make'} and submit your listings for review.`;
     await this.deliverQuietly({
       userId: result.seller.userId,
       channels: ['inapp'],
       category: 'account',
-      title: 'You are a HomeKrafter',
+      title: offer ? `You’re approved to sell ${offer}` : 'You are a HomeKrafter',
       body: result.reusedAccountHadCredentials
-        ? `${result.seller.displayName} is approved and live. Sign in the way you already do — your password has not changed. Add your first items from Products, then switch them on when you are ready to take orders.`
-        : `${result.seller.displayName} is approved and live. Add your first items from Products, then switch them on when you are ready to take orders.`,
+        ? `${result.seller.displayName} is approved and live. Sign in the way you already do. ${nextStep}`
+        : `${result.seller.displayName} is approved and live. ${nextStep}`,
       refType: 'seller',
       refId: result.seller.id,
     });
@@ -1263,11 +1266,12 @@ export class AdminSellersService {
     // predate one (there's no userId FK), so this is best-effort.
     const applicantUser = await this.prisma.user.findUnique({ where: { email: application.email } });
     if (applicantUser) {
+      const offer = applicationOffer(application.specialties);
       await this.deliverQuietly({
         userId: applicantUser.id,
         category: 'account',
-        title: 'About your HomeKrafter application',
-        body: 'We could not take your application forward this time. Reply to this and we will explain what would change our mind.',
+        title: offer ? `About your application to sell ${offer}` : 'About your HomeKrafter application',
+        body: `We couldn’t approve your application${offer ? ` to sell ${offer}` : ''} this time. Reply to this message for feedback.`,
         refType: 'seller_application',
         refId: applicationId,
       });
@@ -1325,6 +1329,7 @@ export class AdminSellersService {
       displayName: seller.displayName,
       email: seller.user.email,
       phone: seller.user.phone,
+      specialties: seller.specialties,
     });
 
     await this.auditLog.log({

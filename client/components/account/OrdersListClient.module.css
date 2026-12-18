@@ -70,6 +70,36 @@
   background: var(--hk-pine-deep);
 }
 
+.emptyActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--hk-s3);
+  justify-content: center;
+  margin-top: var(--hk-s4);
+}
+
+.emptyActions .emptyAction,
+.emptyActionSecondary {
+  margin-top: 0;
+}
+
+.emptyActionSecondary {
+  display: inline-block;
+  padding: 10px 18px;
+  border: 1px solid var(--hk-border);
+  border-radius: var(--hk-r-pill);
+  background: var(--hk-surface);
+  color: var(--hk-ink);
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.emptyActionSecondary:hover {
+  border-color: var(--hk-pine);
+  color: var(--hk-pine);
+}
+
 .list {
   display: flex;
   flex-direction: column;

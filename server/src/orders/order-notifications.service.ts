@@ -85,7 +85,7 @@ function makersOf(items: OrderItemWithMaker[], exceptVendorId?: string): Map<str
 /** `food` when every line is food, `craft` when every line is craft or a hamper; otherwise unknown (plain copy). */
 export function orderKind(items: { hamperId: string | null; product: { kind: ProductKind } | null }[]): 'food' | 'craft' | undefined {
   if (items.length === 0) return undefined;
-  if (items.every((i) => i.product?.kind === 'food')) return 'food';
+  if (items.every((i) => !i.hamperId && i.product?.kind === 'food')) return 'food';
   if (items.every((i) => i.hamperId || i.product?.kind === 'craft')) return 'craft';
   return undefined;
 }
@@ -146,9 +146,9 @@ export class OrderNotificationsService {
         // rider and one dish the kitchen still brings over itself.
         // "Order 1234 has a rider" would tell that buyer their dinner was
         // with a courier.
-        title: `Order ${consignment.order.orderNumber}: a parcel is on its way`,
+        title: `Order ${consignment.order.orderNumber}: a gift parcel is on its way`,
         body:
-          `${carrier} is collecting it from the kitchen. Waybill ${consignment.awbNumber} — ` +
+          `${carrier} is collecting it from the maker. Waybill ${consignment.awbNumber} — ` +
           `quote that number if you need to ask the courier about it. ` +
           `${consignment.trackingUrl ?? this.trackLink()}`,
         refType: 'order',
@@ -338,33 +338,38 @@ export class OrderNotificationsService {
       });
       if (!order) return;
 
-      const byUser = new Map<string, { lines: string[]; count: number }>();
+      const byUser = new Map<string, OrderItemWithMaker[]>();
       for (const item of order.items) {
         const seller = makerSellerFor(item);
         if (!seller) continue;
-        const entry = byUser.get(seller.userId) ?? { lines: [], count: 0 };
-        entry.lines.push(`${item.name} ×${item.quantity}`);
-        entry.count += item.quantity;
-        byUser.set(seller.userId, entry);
+        const items = byUser.get(seller.userId) ?? [];
+        items.push(item);
+        byUser.set(seller.userId, items);
       }
 
       const portal = `${this.siteUrl()}/seller/orders`;
       const makers = makersOf(order.items);
+      const kind = orderKind(order.items);
+      const title = kind === 'food'
+        ? `New food order ${order.orderNumber}`
+        : kind === 'craft' ? `New gift order ${order.orderNumber}` : `New order ${order.orderNumber}`;
+      const action = kind === 'food'
+        ? 'Accept and prepare the food for delivery'
+        : kind === 'craft' ? 'Accept and pack the gifts for shipping' : 'Review and accept the order';
 
       await Promise.all(
-        [...byUser.entries()].map(([userId, { lines, count }]) =>
-          this.delivery.deliver({
+        [...byUser.entries()].map(([userId, items]) => {
+          const lines = items.map((item) => `${item.name} ×${item.quantity}`).join(', ');
+          return this.delivery.deliver({
             userId,
             fallbackPhone: makers.get(userId),
             category: 'order',
-            title: `New order ${order.orderNumber}`,
-            body:
-              `${count} item${count === 1 ? '' : 's'}: ${lines.join(', ')}. ` +
-              `Confirm and start packing: ${portal}`,
+            title,
+            body: `${lines}. ${action}: ${portal}`,
             refType: 'sellerOrder',
             refId: order.id,
-          }),
-        ),
+          });
+        }),
       );
     } catch (err) {
       this.logger.warn(`Could not notify HomeKrafters for order ${orderId}: ${String(err)}`);
@@ -385,6 +390,7 @@ export class OrderNotificationsService {
       });
       if (!order) return;
 
+      const kind = orderKind(order.items);
       await Promise.all(
         [...makersOf(order.items)].map(([userId, fallbackPhone]) =>
           this.delivery.deliver({
@@ -392,7 +398,11 @@ export class OrderNotificationsService {
             fallbackPhone,
             category: 'order',
             title: `Order ${order.orderNumber} was cancelled`,
-            body: 'Stop work on this one if you had started. Nothing is owed for it.',
+            body: kind === 'food'
+              ? 'Stop preparing the food if you had started. Nothing is owed for this order.'
+              : kind === 'craft'
+                ? 'Stop making or packing the gifts if you had started. Nothing is owed for this order.'
+                : 'Stop work on this one if you had started. Nothing is owed for it.',
             refType: 'sellerOrder',
             refId: order.id,
           }),
@@ -418,7 +428,7 @@ export class OrderNotificationsService {
         include: { items: { include: ORDER_ITEM_MAKER_INCLUDE } },
       });
       if (!order) return;
-      const message = makerOrderMessage(status, order.orderNumber, actingVendorId !== undefined);
+      const message = makerOrderMessage(status, order.orderNumber, actingVendorId !== undefined, orderKind(order.items));
       if (!message) return;
 
       await Promise.all(
